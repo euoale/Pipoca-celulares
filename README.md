@@ -149,9 +149,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v14)
+## Limites conhecidos (v15)
 
-- Sem teste em aparelhos reais da v14: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v15: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

@@ -613,9 +613,15 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 
 /* ---------- ações / fim de rodada ---------- */
+/* frase de aviso um pouquinho abaixo das cartas escolhidas
+   (tem espaço) e com a quebra equilibrada: nada de uma palavra
+   sozinha na segunda linha */
 .acoes-dica {
   min-height: 22px; text-align: center; font-size: 15px;
-  font-weight: 700; color: #ffe9bd; margin: .2rem 0 .35rem;
+  font-weight: 700; color: #ffe9bd; line-height: 1.3;
+  max-width: min(92vw, 34ch);
+  margin: .85rem auto .35rem;
+  text-wrap: balance;
 }
 .acoes-dica .fraco { color: #ff9d7a; }
 /* aviso de declarar valor: pílula flutuante por cima de tudo
@@ -740,7 +746,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .escolhidas .carta.escolhida { width: min(16vw, 60px, 6.5dvh); }
   .escolhidas-vazio { width: min(16vw, 60px, 6.5dvh); }
   .acoes-dica { min-height: 18px; font-size: 14px;
-    margin: .1rem 0 .2rem; }
+    margin: .5rem auto .2rem; }
   .panela-zona { height: 92px; }
   .panela-carta { width: min(18vw, 72px, 9.5dvh); }
   .fora-leque .carta.fora-atras { width: min(18vw, 72px, 9.5dvh); }
