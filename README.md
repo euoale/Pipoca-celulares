@@ -47,6 +47,17 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   subiu sem virar curinga, escreve *Evoluiu*; só quando vira curinga
   (Nível 4) escreve *Estourou* (duas juntas, cada uma com a sua).
   Estourar já no Nível 4 sai definitivamente e nunca volta.
+- **Trinca de 16 é insuperável** (manual págs. 4–6: a resposta
+  precisa superar, empate não vale, valores 1–16 e trinca é a
+  categoria mais forte; conferida a Escalada, é a única formação
+  sem resposta — par de 16 ainda recebe trinca, 2→3). O jogo
+  mostra a jogada por 3 segundos para todos, declara que o dono
+  ganhou a disputa e não libera jogar por cima: o próximo só
+  passa, com o botão **Passar piscando** e a escolha da carta
+  **de fora** que volta para dentro da Panela abrindo sozinha
+  (sem carta elegível fora, abre estourar uma de dentro ou
+  confirmar o passe). Trinca de 16 esvaziando a Panela vence a
+  rodada na hora, sem passe.
 - **Um passe encerra a disputa**: quem passa escolhe uma carta de
   fora para voltar para dentro no mesmo nível (curinga nunca volta;
   sem carta elegível fora, estoura uma de dentro à escolha dele). O
@@ -131,15 +142,16 @@ node tests/test.js
 `tests/test.js` cobre hierarquia, escalada, sequência sem volta,
 declarar N3/N4, estouro inclusive N4 saindo, passar
 voltando/escolhendo/sem elegível estourando, fim de disputa e
-abridor (2 e 4+), vitória/estrela/2ª vitória, par/ímpar pra começar
+abridor (2 e 4+), formação insuperável (trinca de 16,
+com/sem escalada e passe de quem perdeu), vitória/estrela/2ª vitória, par/ímpar pra começar
 (até 20), distribuição por decks sem misturar, sorteio e rotação do
 starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v11)
+## Limites conhecidos (v12)
 
-- Sem teste em aparelhos reais da v11: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v12: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

@@ -295,6 +295,21 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   font-size: 15px; font-weight: 800; line-height: 1.2;
 }
 .botao.passar.topo.passar-espaco { visibility: hidden; }
+/* formação insuperável: quem perdeu inevitavelmente passa —
+   o Passar pisca chamando a ação (inclusive fechando a escolha
+   da carta de fora que volta, pra reabrir por ele) */
+.botao.passar.topo.piscando {
+  animation: pisca-passar 1s ease-in-out infinite;
+}
+@keyframes pisca-passar {
+  0%, 100% { transform: scale(1); background: transparent;
+    color: #ffe9bd; border-color: #8a5a1e;
+    box-shadow: none; }
+  50% { transform: scale(1.13); background: #c2410c;
+    color: #fff7e6; border-color: #ffd23e;
+    box-shadow: 0 0 0 3px rgba(255, 210, 62, .8),
+      0 6px 22px rgba(234, 88, 12, .8); }
+}
 .rodada-info { font-size: 17px; font-weight: 800; color: #ffe9bd; }
 .vez-info { margin-left: auto; font-size: 17px; font-weight: 800;
   color: #ffe9bd; white-space: nowrap; }
@@ -362,6 +377,14 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .formacao-nome {
   font-weight: 800; font-size: 15px; color: #1d1206;
   background: #ffd23e; padding: 3px 14px; border-radius: 999px;
+}
+/* declaração da formação insuperável, embaixo das cartas da mesa */
+.insuperavel-selo {
+  font-weight: 900; font-size: 15px; color: #fff7e6;
+  background: linear-gradient(180deg, #ea580c, #c2410c);
+  border: 2px solid #ffd23e; padding: 4px 16px; border-radius: 999px;
+  box-shadow: 0 6px 22px rgba(234, 88, 12, .55);
+  text-align: center;
 }
 
 /* área da frente: cartas escolhidas lá em cima, visíveis */
@@ -704,6 +727,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .centro-rotulo { font-size: 15px; }
   .centro-cartas .carta { width: min(23vw, 96px, 12.5dvh); }
   .formacao-nome { font-size: 14px; padding: 2px 12px; }
+  .insuperavel-selo { font-size: 13px; padding: 3px 12px; }
   .centro-vazio { padding: 18px 10px; }
   .escolhidas-wrap { height: 64px; }
   .escolhidas .carta.escolhida { width: min(16vw, 60px, 6.5dvh); }
@@ -726,6 +750,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .status-bolinha.tentando, .aviso-nome.brilha,
   .cabecalho, .cabecalho-botao.surgiu, .vez-info .sua-vez,
   .borda-vez.ativa, .botao.jogar.ao-lado.piscando,
+  .botao.passar.topo.piscando,
   .declarar-aviso,
   .panela-carta.com-fora, .mao-leque .carta.na-mao.voltou,
   .fora-frente-cartas .carta.fora-frente-carta { animation: none; }

@@ -21,7 +21,10 @@
  * carta única < sequência de duas < sequência de três < par < trinca;
  * na mesma categoria, maior valor (sequência pelo maior número, sem
  * dar a volta). Opção Escalada ao criar a sala: a resposta mantém a
- * quantidade ou acrescenta só uma. Formação superada: o dono recolhe
+ * quantidade ou acrescenta só uma. A trinca de 16 é insuperável
+ * (nem outra trinca de 16 empata: a resposta precisa superar) —
+ * o dono ganha a disputa e o próximo só pode passar. Formação
+ * superada: o dono recolhe
  * e ESTOURA cada carta (sobe de nível; Nível 4 sai definitivamente).
  * Um passe encerra a disputa: quem passa traz uma carta de fora para
  * dentro (curinga N4 nunca volta; sem carta elegível fora, estoura
@@ -117,6 +120,32 @@
     if (escalada && nova.qtd !== ativa.qtd &&
         nova.qtd !== ativa.qtd + 1) return false;
     return compareFormation(nova, ativa) > 0;
+  }
+  /* A formação ativa é insuperável? Manual (págs. 4–6): a resposta
+     precisa ser MAIS FORTE (empate não supera), valores vão de 1 a
+     16 e a trinca é a categoria mais forte — logo a trinca de 16
+     não tem resposta, nem outra trinca de 16. Conferindo também a
+     Escalada: basta testar a resposta mais forte de cada quantidade
+     permitida (1 carta: única de 16; 2: par de 16; 3: trinca de
+     16); se nenhuma supera, nenhuma formação supera. É a única
+     insuperável: carta única de 16 recebe sequência/par/trinca,
+     sequência de três 14–15–16 e par de 16 recebem trinca (com
+     Escalada, 2→3 e 3→3), trinca de 15 recebe trinca de 16. */
+  function formacaoInsuperavel(ativa, escalada) {
+    if (!ativa) return false;
+    var quantidades = escalada
+      ? [ativa.qtd, ativa.qtd + 1].filter(function (q) {
+          return q >= 1 && q <= 3;
+        })
+      : [1, 2, 3];
+    var maisForte = {
+      1: classifyFormation([16]),
+      2: classifyFormation([16, 16]),
+      3: classifyFormation([16, 16, 16])
+    };
+    return !quantidades.some(function (q) {
+      return superaFormacao(maisForte[q], ativa, escalada);
+    });
   }
 
   /* ---------------- Cor de cada jogador ----------------
@@ -314,7 +343,7 @@
       round: 1,
       starterIdx: 0, // quem abre a rodada (sorteio na 1ª, gira depois)
       currentIdx: 0, // de quem é a vez
-      active: null, // {playerId, cards:[...], declared:[...], cat, nome, valor, qtd}
+      active: null, // {playerId, cards, declared, cat, nome, valor, qtd, insuperavel}
       sorteio: null, // {round, starterId} da 1ª rodada, p/ avisar todos
       roundWinnerId: null,
       matchWinnerId: null,
@@ -551,13 +580,17 @@
         atual.dentro = atual.dentro.filter(function (c) {
           return !uidsJogadas[c.uid];
         });
+        var insuperavel = formacaoInsuperavel(formacao,
+          state.escalada);
         state.active = { playerId: atual.id, cards: cartas,
           declared: declarados, cat: formacao.cat, nome: formacao.nome,
-          valor: formacao.valor, qtd: formacao.qtd };
+          valor: formacao.valor, qtd: formacao.qtd,
+          insuperavel: insuperavel };
         var evento = { kind: 'play', actorId: atual.id,
           formacao: { cat: formacao.cat, nome: formacao.nome,
             valor: formacao.valor, qtd: formacao.qtd },
-          superouId: superouId, estouradas: estouradas, vitoria: false };
+          superouId: superouId, estouradas: estouradas, vitoria: false,
+          insuperavel: false };
         state.lastEvent = evento;
         /* vitória da rodada imediata: apresentou e ficou sem Pipoca
            dentro da Panela — sem esperar passe */
@@ -566,6 +599,8 @@
           atual.star = atual.wins >= 1;
           state.roundWinnerId = atual.id;
           evento.vitoria = true;
+          /* vitória imediata dispensa o passe: não é o caso da
+             formação insuperável esperando quem perde passar */
           if (atual.wins >= 2) {
             state.matchWinnerId = atual.id;
             state.phase = 'matchEnd';
@@ -574,6 +609,11 @@
           }
           return OK;
         }
+        /* insuperável (trinca de 16): o dono já ganhou a disputa;
+           o próximo não pode jogar por cima — só faz a ação de
+           quem passa (trazer carta de fora de volta para dentro
+           da Panela, ou estourar uma de dentro sem elegível) */
+        evento.insuperavel = insuperavel;
         state.currentIdx = (state.currentIdx + 1) % state.players.length;
         return OK;
       }
@@ -764,7 +804,9 @@
             nivel: c.nivel, declared: state.active.declared[i] };
         }),
         cat: state.active.cat, nome: state.active.nome,
-        valor: state.active.valor, qtd: state.active.qtd
+        valor: state.active.valor, qtd: state.active.qtd,
+        insuperavel: state.phase === 'playing' &&
+          formacaoInsuperavel(state.active, state.escalada)
       } : null,
       passOptions: (eu && state.phase === 'playing' && atual &&
           atual.id === playerId) ? passOptions(eu) : null,
@@ -1083,7 +1125,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 11;
+  var VERSAO_ATUAL = 12;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1410,6 +1452,7 @@
     validDeclared: validDeclared, fixedValue: fixedValue,
     classifyFormation: classifyFormation,
     compareFormation: compareFormation, superaFormacao: superaFormacao,
+    formacaoInsuperavel: formacaoInsuperavel,
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     canStart: canStart, passOptions: passOptions,
     findPlayer: findPlayer, currentPlayer: currentPlayer,
@@ -1492,6 +1535,9 @@
     jogarAssinatura: '',  // escolha jogável atual (mudar reinicia)
     declararDesde: 0,     // desde quando falta declarar valor
     declararAssinatura: '', // cartas sem valor (mudar reinicia)
+    insuperavelChave: '', // formação insuperável já apresentada
+    insuperavelAte: 0,    // até quando a jogada fica em apresentação
+    insuperavelAbriu: '', // chave cuja ação de passar já abriu sozinha
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     buscaCodigo: null,
@@ -2100,7 +2146,8 @@
     if (ev.kind === 'play') {
       ui.ultimaAcaoHtml = quem(ev.actorId) + ' jogou ' +
         esc(formacaoEventoTexto(ev.formacao)) +
-        (ev.vitoria ? ' e ganhou a rodada ★' : '');
+        (ev.vitoria ? ' e ganhou a rodada ★'
+          : ev.insuperavel ? ' e ganhou a disputa' : '');
     } else if (ev.kind === 'pass') {
       ui.ultimaAcaoHtml = quem(ev.actorId) + ' passou';
     } else if (ev.kind === 'sorteio') {
@@ -2134,6 +2181,17 @@
       if (ev.superouId === ui.myId && ev.estouradas &&
           ev.estouradas.length) {
         animarEstouro(ev.estouradas);
+      }
+      if (ev.insuperavel && !ev.vitoria) {
+        /* todos veem a jogada e a declaração; quem perdeu só
+           faz a ação de passar (Passar piscando, escolha da
+           carta de fora que volta abrindo sozinha) */
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) + ' jogou ' +
+          esc(formacaoEventoTexto(ev.formacao)) +
+          ' — formação insuperável, ganhou a disputa!' +
+          (view.currentId === ui.myId
+            ? ' Você passa.' : ''), 4200);
       } else if (ev.superouId && ev.actorId !== ui.myId) {
         toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
           corDoJogador(view, ev.actorId)) + ' superou a formação de ' +
@@ -3124,6 +3182,14 @@
       'dos dois valores impressos; o curinga vale qualquer número ' +
       'de 1 a 16. Tocando de novo no valor declarado, ele desclica ' +
       'e fica sem nenhum, pra pensar de novo.</p>' +
+      '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
+      'trinca de 16 empata, porque a resposta precisa superar. O ' +
+      'jogo mostra a jogada, declara que o dono ganhou a disputa e ' +
+      'o próximo só passa — o botão Passar pisca e já abre a ' +
+      'escolha da carta <em>de fora</em> que volta para dentro da ' +
+      'Panela (sem carta elegível fora, estoura uma de dentro). ' +
+      'É a única formação insuperável: par de 16, por exemplo, ' +
+      'ainda pode receber uma trinca.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma sobe de nível (gira ou vira a face): a ' +
       'animação escreve <em>Evoluiu</em> na frente dela, e só ' +
@@ -3352,6 +3418,74 @@
         return c.declared;
       }).sort(function (a, b) { return a - b; }) };
   }
+  /* Formação insuperável na mesa (trinca de 16): a jogada fica
+     em apresentação por 3 segundos para todos verem, com a
+     declaração de que o dono ganhou a disputa; depois, quem
+     perdeu faz a ação de passar — o botão Passar pisca e a
+     escolha da carta de fora que volta para dentro da Panela
+     já abre sozinha (sem elegível fora, abre estourar uma de
+     dentro / confirmar). Jogar por cima não é liberado:
+     seleção e Jogar ficam bloqueados. */
+  function ativaInsuperavel(view) {
+    return !!(view && view.phase === 'playing' && view.active &&
+      view.active.insuperavel);
+  }
+  function chaveInsuperavel(view) {
+    if (!ativaInsuperavel(view)) return '';
+    return view.round + '|' + view.active.playerId + '|' +
+      view.currentId + '|' + view.active.cards.map(function (c) {
+        return c.uid;
+      }).join(',');
+  }
+  function apresentandoInsuperavel(view) {
+    return ativaInsuperavel(view) &&
+      ui.insuperavelChave === chaveInsuperavel(view) &&
+      Date.now() < ui.insuperavelAte;
+  }
+  function prepararInsuperavel(view) {
+    if (!ativaInsuperavel(view)) {
+      ui.insuperavelChave = '';
+      ui.insuperavelAte = 0;
+      ui.insuperavelAbriu = '';
+      return;
+    }
+    var chave = chaveInsuperavel(view);
+    if (ui.insuperavelChave === chave) return;
+    ui.insuperavelChave = chave;
+    ui.insuperavelAte = Date.now() + 3000;
+    /* todos veem a jogada: fecha leque de fora/carta flutuante
+       que estivessem cobrindo a mesa */
+    ui.foraAberta = false;
+    ui.foraModo = 'ver';
+    ui.evidenciaUid = null;
+    if (minhaVez(view)) ui.selecionadas = [];
+    setTimeout(terminarApresentacaoInsuperavel, 3050);
+  }
+  function terminarApresentacaoInsuperavel() {
+    var view = ui.view;
+    if (!ativaInsuperavel(view)) return;
+    if (Date.now() < ui.insuperavelAte) {
+      setTimeout(terminarApresentacaoInsuperavel,
+        ui.insuperavelAte - Date.now() + 50);
+      return;
+    }
+    render();
+    view = ui.view;
+    if (!ativaInsuperavel(view) || !minhaVez(view)) return;
+    var chave = chaveInsuperavel(view);
+    if (ui.insuperavelAbriu === chave) return;
+    if (ui.animando || ui.evidenciaUid ||
+        (typeof arrasto !== 'undefined' &&
+          (arrasto || arrastoEv || arrastoEsc)) ||
+        $modal.classList.contains('aberto')) {
+      setTimeout(terminarApresentacaoInsuperavel, 500);
+      return;
+    }
+    /* já abre a ação de quem perdeu: escolher a carta de fora
+       que volta para dentro da Panela (ou estourar/confirmar) */
+    ui.insuperavelAbriu = chave;
+    abrirPassar();
+  }
   function linhaVezHtml(view) {
     var vez;
     if (view.phase === 'playing' && view.currentId === view.youId) {
@@ -3369,8 +3503,11 @@
     /* Passar fica no topo, entre a rodada e a vez; fora da vez,
        um espaço do mesmo tamanho mantém a linha sem pular */
     var passar = minhaVez(view)
-      ? '<button type="button" class="botao passar topo" ' +
-        'data-action="passar">Passar</button>'
+      ? '<button type="button" class="botao passar topo' +
+        (ativaInsuperavel(view) ? ' piscando' : '') + '" ' +
+        'data-action="passar"' +
+        (apresentandoInsuperavel(view) ? ' disabled' : '') +
+        '>Passar</button>'
       : '<span class="botao passar topo passar-espaco" ' +
         'aria-hidden="true">Passar</span>';
     return '<div class="linha-vez">' +
@@ -3399,7 +3536,16 @@
           declared: c.declared });
       }).join('') + '</div>' +
       '<span class="formacao-nome">' +
-      esc(formacaoTexto(formacaoAtiva(view))) + '</span></section>';
+      esc(formacaoTexto(formacaoAtiva(view))) + '</span>' +
+      (a.insuperavel
+        ? '<span class="insuperavel-selo" role="status">' +
+          'Insuperável — ' +
+          (a.playerId === view.youId
+            ? 'você ganhou a disputa'
+            : nomeIdHtml(view, a.playerId) + ' ganhou a disputa') +
+          '</span>'
+        : '') +
+      '</section>';
   }
   /* seleção atual -> formação (ou null) e se pode jogar */
   function selecaoFormacao(view) {
@@ -3412,7 +3558,8 @@
   }
   function podeJogar(view) {
     if (!view || view.phase !== 'playing' ||
-        view.currentId !== view.youId) {
+        view.currentId !== view.youId ||
+        ativaInsuperavel(view)) {
       return false;
     }
     var f = selecaoFormacao(view);
@@ -3441,7 +3588,8 @@
               'deg);z-index:' + (10 + j) + '"'
           });
         }).join('')
-      : '<div class="escolhidas-vazio" aria-hidden="true">↑</div>';
+      : '<div class="escolhidas-vazio" aria-hidden="true">' +
+        (ativaInsuperavel(view) ? '' : '↑') + '</div>';
     /* Jogar ao lado das cartas escolhidas (não mais embaixo):
        fica claro que é pra jogar aquilo. Habilitado só quando a
        formação supera; demorando, pisca aos 10/20/30s e para —
@@ -3467,7 +3615,8 @@
     }
     var atrasoJogar = ui.jogarDesde
       ? -((Date.now() - ui.jogarDesde) / 1000) : 0;
-    var botaoJogar = minhaVez(view) && cartas.length
+    var botaoJogar = minhaVez(view) && cartas.length &&
+        !ativaInsuperavel(view)
       ? '<button type="button" class="botao jogar ao-lado' +
         (jogavel ? ' piscando' : '') + '" data-action="jogar"' +
         (jogavel ? '' : ' disabled') +
@@ -3675,10 +3824,13 @@
       return c.uid === ui.evidenciaUid;
     })[0];
     if (!carta) return '';
-    var dica = minhaVez(view)
-      ? 'Arraste para cima para escolher' +
-        '<small>para baixo para desistir · toque fora para voltar</small>'
-      : 'Toque fora para voltar';
+    var dica = ativaInsuperavel(view) && minhaVez(view)
+      ? 'Formação insuperável — não dá para jogar por cima' +
+        '<small>toque fora para voltar</small>'
+      : minhaVez(view)
+        ? 'Arraste para cima para escolher' +
+          '<small>para baixo para desistir · toque fora para voltar</small>'
+        : 'Toque fora para voltar';
     return '<div class="evidencia" data-action="fechar-evidencia" ' +
       'role="dialog" aria-label="Carta em evidência">' +
       '<div class="evidencia-carta-wrap">' +
@@ -3746,7 +3898,20 @@
     var f = selecaoFormacao(view);
     var ativa = formacaoAtiva(view);
     var dica = '';
-    if (!view.you.dentro.length) {
+    if (ativaInsuperavel(view)) {
+      var opcoesPassar = view.passOptions || { tipo: 'nada' };
+      dica = apresentandoInsuperavel(view)
+        ? 'Formação insuperável: ' +
+          nomeIdHtml(view, view.active.playerId) +
+          ' ganhou a disputa.'
+        : opcoesPassar.tipo === 'volta'
+          ? 'Você passa: escolha a carta de fora que volta ' +
+            'para a Panela.'
+          : opcoesPassar.tipo === 'estoura'
+            ? 'Você passa: escolha uma carta de dentro ' +
+              'para estourar.'
+            : 'Você passa sem trazer carta.';
+    } else if (!view.you.dentro.length) {
       dica = 'Sem Pipoca dentro: você só pode passar.';
     } else if (ui.selecionadas.length && !f &&
         !ui.selecionadas.some(function (s) {
@@ -3812,15 +3977,17 @@
   function renderGame() {
     document.body.classList.add('na-mesa');
     ajustarTelaVisivel();
-    atualizarBordaVez();
     var view = ui.view;
+    prepararInsuperavel(view);
+    atualizarBordaVez();
     $app.innerHTML =
       '<section class="mesa">' +
       linhaVezHtml(view) +
       formacaoAtivaHtml(view) +
       fimHtml(view) +
       escolhidasHtml(view) +
-      (minhaVez(view) ? declararHtml(view) : '') +
+      (minhaVez(view) && !ativaInsuperavel(view)
+        ? declararHtml(view) : '') +
       statusHtml(view) +
       maoHtml(view) +
       '</section>' +
@@ -3907,6 +4074,7 @@
   function abrirFora(modo) {
     var view = ui.view;
     if (!view || !view.you || ui.animando || ui.evidenciaUid) return;
+    if (modo === 'passar' && apresentandoInsuperavel(view)) return;
     if (!view.you.fora.length) {
       toast('Nenhuma carta fora da Panela');
       return;
@@ -3942,16 +4110,24 @@
   function abrirPassar() {
     var view = ui.view;
     if (!view || view.currentId !== view.youId) return;
+    if (apresentandoInsuperavel(view)) return;
     var opcoes = view.passOptions || { tipo: 'nada', uids: [] };
     if (opcoes.tipo === 'volta') { abrirFora('passar'); return; }
-    var titulo = view.active
-      ? 'Passar e encerrar a disputa?'
-      : 'Passar a abertura?';
-    var explicacao = view.active
-      ? 'A formação de ' + nomeIdHtml(view, view.active.playerId) +
-        ' fica: aquelas cartas vão para fora da Panela dele(a), sem ' +
+    var titulo = ativaInsuperavel(view)
+      ? 'Formação insuperável'
+      : view.active
+        ? 'Passar e encerrar a disputa?'
+        : 'Passar a abertura?';
+    var explicacao = ativaInsuperavel(view)
+      ? nomeIdHtml(view, view.active.playerId) +
+        ' ganhou a disputa com a trinca de 16. Você passa: ' +
+        'a formação dele(a) vai para fora da Panela dele(a), sem ' +
         'mudar de nível.'
-      : 'Você não tem Pipoca dentro para abrir.';
+      : view.active
+        ? 'A formação de ' + nomeIdHtml(view, view.active.playerId) +
+          ' fica: aquelas cartas vão para fora da Panela dele(a), sem ' +
+          'mudar de nível.'
+        : 'Você não tem Pipoca dentro para abrir.';
     var escolha = '';
     if (opcoes.tipo === 'estoura') {
       escolha = '<p class="legenda">Sem carta elegível fora, escolha ' +
@@ -3989,6 +4165,8 @@
     ui.selecionadas = []; ui.evidenciaUid = null;
     ui.foraAberta = false; ui.foraModo = 'ver'; ui.animando = false;
     limparVoltou(); ui.ultimaAcaoHtml = ''; ui.placarVisivel = false;
+    ui.insuperavelChave = ''; ui.insuperavelAte = 0;
+    ui.insuperavelAbriu = '';
     ui.qrAberto = false;
     ui.ultimoEventoSeq = -1;
     limparHashConvite();
@@ -4044,7 +4222,9 @@
   }
   function escolherCarta(uid) {
     var view = ui.view;
-    if (!view || !minhaVez(view)) return false;
+    if (!view || !minhaVez(view) || ativaInsuperavel(view)) {
+      return false;
+    }
     if (ui.selecionadas.some(function (s) { return s.uid === uid; })) {
       return false;
     }
@@ -4241,9 +4421,11 @@
       a.el.style.width = a.w + 'px';
       a.el.style.height = a.h + 'px';
       a.el.style.zIndex = 80;
-      ativarModoArrasto(minhaVez(ui.view) && a.my < 0 &&
+      ativarModoArrasto(minhaVez(ui.view) &&
+        !ativaInsuperavel(ui.view) && a.my < 0 &&
         -a.my >= Math.abs(a.mx) ? 'escolher' : 'reordenar');
     } else if (a.modo === 'reordenar' && minhaVez(ui.view) &&
+        !ativaInsuperavel(ui.view) &&
         a.my < -80 && -a.my > Math.abs(a.mx) * 1.2) {
       ativarModoArrasto('escolher');
     } else if (a.modo === 'escolher' && a.my > -25 &&
@@ -4277,7 +4459,7 @@
       return;
     }
     var escolher = soltou && a.modo === 'escolher' && a.my < -55 &&
-      ui.selecionadas.length < 3;
+      !ativaInsuperavel(ui.view) && ui.selecionadas.length < 3;
     if (soltou && a.modo === 'escolher' && a.my < -55 && !escolher) {
       toast('No máximo 3 cartas');
     }
@@ -4335,7 +4517,7 @@
     a.el.style.transform = 'translate(' + (a.dx * 0.45) + 'px,' +
       a.dy + 'px) rotate(' +
       Math.max(-6, Math.min(6, a.dx * 0.03)) + 'deg)';
-    var pode = minhaVez(ui.view);
+    var pode = minhaVez(ui.view) && !ativaInsuperavel(ui.view);
     a.el.classList.toggle('vai-escolher', pode && a.dy < -45);
     a.el.classList.toggle('vai-desistir', a.dy > 45);
     if (pode && a.dy < -45) {
@@ -4358,7 +4540,8 @@
   function soltarArrastoEvidencia(ev) {
     if (!arrastoEv || ev.pointerId !== arrastoEv.id) return;
     var a = encerrarArrastoEvidencia();
-    if (minhaVez(ui.view) && a.dy < -55) fecharEvidencia(true);
+    if (minhaVez(ui.view) && !ativaInsuperavel(ui.view) &&
+        a.dy < -55) fecharEvidencia(true);
     else if (a.dy > 55) fecharEvidencia(false);
     else {
       a.el.classList.remove('vai-escolher', 'vai-desistir');
@@ -4366,7 +4549,7 @@
         'transform .28s cubic-bezier(.22,1.2,.36,1)';
       a.el.style.transform = 'none';
       if (ui.renderPendente) { render(); return; }
-      if (minhaVez(ui.view)) {
+      if (minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
         dicaEvidencia('Arraste para cima para escolher');
       }
     }
@@ -4546,6 +4729,11 @@
       case 'menu-jogo': abrirMenuJogo(); break;
       case 'mostrar-placar': abrirPlacar(); break;
       case 'abrir-fora':
+        if (minhaVez(ui.view) &&
+            apresentandoInsuperavel(ui.view)) {
+          toast('Formação insuperável — veja a jogada.');
+          break;
+        }
         /* na sua vez, com carta elegível, tocar na Panela já é o
            caminho de escolher a que volta ao passar */
         abrirFora(minhaVez(ui.view) && ui.view.passOptions &&
@@ -4560,6 +4748,7 @@
         if (!ui.animando) fecharEvidencia(false);
         break;
       case 'declarar': {
+        if (ativaInsuperavel(ui.view)) break;
         /* liga/desliga: tocar no mesmo valor desclica e fica sem
            nenhum, pra pensar de novo; tocar no outro troca */
         var uidD = el.getAttribute('data-uid');
