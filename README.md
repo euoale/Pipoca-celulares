@@ -31,7 +31,10 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
 - Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
   botão *Criar uma sala*, acende dourado), regra da casa de
   Alexandre (diferente do manual): quem abre a disputa começa
-  **sempre com uma carta só**, de qualquer valor; a resposta é
+  **sempre com uma carta só**, de qualquer valor — exceção: se a
+  apresentação esvazia a Panela (últimas cartas de dentro), pode
+  abrir com a formação inteira e vencer a rodada na hora; a
+  resposta é
   qualquer formação mais forte na hierarquia, sem trava de
   quantidade (par supera sequência de três). Sem Escalada, a
   abertura pode ter qualquer formação válida.

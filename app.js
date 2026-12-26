@@ -22,7 +22,10 @@
  * na mesma categoria, maior valor (sequência pelo maior número, sem
  * dar a volta). Opção Escalada ao criar a sala (regra da casa de
  * Alexandre, diferente do manual): quem abre a disputa começa
- * SEMPRE com uma carta só, de qualquer valor. A resposta é
+ * SEMPRE com uma carta só, de qualquer valor — exceção: se a
+ * apresentação esvazia a Panela (são as últimas cartas de dentro),
+ * pode abrir com a formação inteira e vencer a rodada na hora
+ * (manual pág. 09/18). A resposta é
  * qualquer formação MAIS FORTE na hierarquia, sem trava de
  * quantidade — par (2 cartas iguais) supera sequência de três
  * (3 diferentes). Sem Escalada, a abertura pode ter qualquer
@@ -120,13 +123,19 @@
      disputa: sem Escalada, qualquer formação válida serve; com
      Escalada (regra da casa), quem abre começa sempre com UMA carta
      só, de qualquer valor — é uma escalada, não se entra direto na
-     potência máxima. Com formação ativa, a resposta precisa ser
+     potência máxima. Exceção: `esvaziaPanela` (a apresentação usa
+     TODAS as cartas de dentro e vence a rodada na hora, manual
+     pág. 09/18) abre com a formação inteira mesmo com Escalada —
+     senão quem só tem curinga + 5 nunca conseguiria bater com o
+     par de 5. Com formação ativa, a resposta precisa ser
      mais forte na hierarquia (única < seq2 < seq3 < par < trinca),
      sem trava de quantidade: par supera sequência de três mesmo
      com menos cartas. */
-  function superaFormacao(nova, ativa, escalada) {
+  function superaFormacao(nova, ativa, escalada, esvaziaPanela) {
     if (!nova) return false;
-    if (!ativa) return !escalada || nova.qtd === 1;
+    if (!ativa) {
+      return !escalada || nova.qtd === 1 || !!esvaziaPanela;
+    }
     return compareFormation(nova, ativa) > 0;
   }
   /* A formação ativa é insuperável? Manual (págs. 4–6): a resposta
@@ -570,7 +579,8 @@
           return err('Isso não é uma formação válida: carta única, ' +
             'sequência de duas ou três, par ou trinca.');
         }
-        if (!superaFormacao(formacao, state.active, state.escalada)) {
+        if (!superaFormacao(formacao, state.active, state.escalada,
+            cartas.length === atual.dentro.length)) {
           return err(!state.active
             ? 'Com Escalada, quem abre a disputa começa com uma ' +
               'carta só.'
@@ -1149,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 27;
+  var VERSAO_ATUAL = 28;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3290,7 +3300,10 @@
           'mais forte na hierarquia, sem trava de quantidade: ' +
           'carta única maior supera carta única, sequência de ' +
           'duas supera carta única, par supera sequência de três ' +
-          'mesmo com menos cartas, e assim por diante.</p>'
+          'mesmo com menos cartas, e assim por diante. Única ' +
+          'exceção da abertura: se forem as suas últimas cartas ' +
+          'de dentro, pode apresentar a formação inteira pra ' +
+          'esvaziar a Panela e vencer a rodada.</p>'
         : '<p><strong>Sem Escalada:</strong> a abertura pode ter ' +
           'qualquer tamanho e pode responder com qualquer formação ' +
           'mais forte, de qualquer tamanho.</p>') +
@@ -3693,6 +3706,12 @@
     if (declarados.some(function (d) { return d == null; })) return null;
     return classifyFormation(declarados);
   }
+  /* a seleção usa TODAS as cartas de dentro? Apresentar esvazia
+     a Panela e vence a rodada — libera a abertura com Escalada */
+  function selecaoEsvazia(view) {
+    return !!(view && view.you && ui.selecionadas.length &&
+      ui.selecionadas.length === view.you.dentro.length);
+  }
   function podeJogar(view) {
     if (!view || view.phase !== 'playing' ||
         view.currentId !== view.youId ||
@@ -3700,7 +3719,8 @@
       return false;
     }
     var f = selecaoFormacao(view);
-    return !!f && superaFormacao(f, view.active, view.escalada);
+    return !!f && superaFormacao(f, view.active, view.escalada,
+      selecaoEsvazia(view));
   }
   function minhaVez(view) {
     return view.phase === 'playing' && view.currentId === view.youId;
@@ -3760,7 +3780,8 @@
     if (!f) {
       return { texto: 'Isso não é uma formação', supera: false };
     }
-    if (superaFormacao(f, ui.view.active, ui.view.escalada)) {
+    if (superaFormacao(f, ui.view.active, ui.view.escalada,
+        selecaoEsvazia(ui.view))) {
       return { texto: formacaoTexto(f) + ' ✓ supera',
         supera: true };
     }
@@ -4195,11 +4216,13 @@
          flutuante que aparece a cada 10s e some
          (declararAvisoHtml) */
       dica = '<span class="fraco">Isso não é uma formação</span>';
-    } else if (f && !ativa && view.escalada && f.qtd > 1) {
+    } else if (f && !ativa && view.escalada && f.qtd > 1 &&
+        !selecaoEsvazia(view)) {
       dica = 'Com Escalada, quem abre a disputa começa com ' +
         'uma carta só.';
     } else if (f && ativa &&
-        !superaFormacao(f, ativa, view.escalada)) {
+        !superaFormacao(f, ativa, view.escalada,
+          selecaoEsvazia(view))) {
       dica = '<span class="fraco">' + esc(formacaoTexto(f)) +
         ' não supera o ' +
         esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
