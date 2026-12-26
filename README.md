@@ -49,8 +49,7 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
   o relógio; reduced-motion sem piscada).
 - Formação superada: o dono recolhe e cada carta sobe de nível, com
-  animação girando/virando e a palavra **bem no meio de cada carta**,
-  em cinza com letra pesada:
+  animação girando/virando e a palavra **no topo de cada carta**:
   subiu sem virar curinga, escreve *Evoluiu*; só quando vira curinga
   (Nível 4) escreve *Estourou* (duas juntas, cada uma com a sua).
   Estourar já no Nível 4 sai definitivamente e nunca volta.

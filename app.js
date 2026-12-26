@@ -1142,7 +1142,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 21;
+  var VERSAO_ATUAL = 22;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3246,7 +3246,7 @@
       'ainda pode receber uma trinca.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma sobe de nível (gira ou vira a face): a ' +
-      'animação escreve <em>Evoluiu</em> bem no meio dela, e só ' +
+      'animação escreve <em>Evoluiu</em> no topo dela, e só ' +
       'quando ela vira curinga (Nível 4) escreve <em>Estourou</em>. ' +
       'Estourar já no Nível 4: a carta sai de vez e nunca volta.</p>' +
       '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
