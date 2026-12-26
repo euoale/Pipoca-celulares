@@ -22,9 +22,11 @@
  * na mesma categoria, maior valor (sequência pelo maior número, sem
  * dar a volta). Opção Escalada ao criar a sala (regra da casa de
  * Alexandre, diferente do manual): quem abre a disputa começa
- * SEMPRE com uma carta só, de qualquer valor, e a resposta mantém
- * a quantidade ou acrescenta só uma (1→1 ou 2; 2→2 ou 3; 3→3).
- * Sem Escalada, a abertura pode ter qualquer tamanho. A trinca de 16 é insuperável
+ * SEMPRE com uma carta só, de qualquer valor. A resposta é
+ * qualquer formação MAIS FORTE na hierarquia, sem trava de
+ * quantidade — par (2 cartas iguais) supera sequência de três
+ * (3 diferentes). Sem Escalada, a abertura pode ter qualquer
+ * tamanho e a resposta também é qualquer formação mais forte. A trinca de 16 é insuperável
  * (nem outra trinca de 16 empata: a resposta precisa superar) —
  * o dono ganha a disputa e o próximo só pode passar. Formação
  * superada: o dono recolhe
@@ -117,33 +119,29 @@
      disputa: sem Escalada, qualquer formação válida serve; com
      Escalada (regra da casa), quem abre começa sempre com UMA carta
      só, de qualquer valor — é uma escalada, não se entra direto na
-     potência máxima. Com formação ativa, a resposta precisa superar
-     de verdade e, com Escalada, manter a quantidade ou acrescentar
-     só uma (1→1 ou 2; 2→2 ou 3; 3→3). */
+     potência máxima. Com formação ativa, a resposta precisa ser
+     mais forte na hierarquia (única < seq2 < seq3 < par < trinca),
+     sem trava de quantidade: par supera sequência de três mesmo
+     com menos cartas. */
   function superaFormacao(nova, ativa, escalada) {
     if (!nova) return false;
     if (!ativa) return !escalada || nova.qtd === 1;
-    if (escalada && nova.qtd !== ativa.qtd &&
-        nova.qtd !== ativa.qtd + 1) return false;
     return compareFormation(nova, ativa) > 0;
   }
   /* A formação ativa é insuperável? Manual (págs. 4–6): a resposta
      precisa ser MAIS FORTE (empate não supera), valores vão de 1 a
      16 e a trinca é a categoria mais forte — logo a trinca de 16
-     não tem resposta, nem outra trinca de 16. Conferindo também a
-     Escalada: basta testar a resposta mais forte de cada quantidade
-     permitida (1 carta: única de 16; 2: par de 16; 3: trinca de
-     16); se nenhuma supera, nenhuma formação supera. É a única
-     insuperável: carta única de 16 recebe sequência/par/trinca,
-     sequência de três 14–15–16 e par de 16 recebem trinca (com
-     Escalada, 2→3 e 3→3), trinca de 15 recebe trinca de 16. */
+     não tem resposta, nem outra trinca de 16. Basta testar a
+     resposta mais forte de cada quantidade (1 carta: única de 16;
+     2: par de 16; 3: trinca de 16); se nenhuma supera, nenhuma
+     formação supera — a Escalada só restringe a abertura, não a
+     resposta. É a única insuperável: carta única de 16 recebe
+     sequência/par/trinca, sequência de três 14–15–16 recebe par
+     ou trinca, par de 16 recebe trinca, trinca de 15 recebe
+     trinca de 16. */
   function formacaoInsuperavel(ativa, escalada) {
     if (!ativa) return false;
-    var quantidades = escalada
-      ? [ativa.qtd, ativa.qtd + 1].filter(function (q) {
-          return q >= 1 && q <= 3;
-        })
-      : [1, 2, 3];
+    var quantidades = [1, 2, 3];
     var maisForte = {
       1: classifyFormation([16]),
       2: classifyFormation([16, 16]),
@@ -564,12 +562,7 @@
           return err(!state.active
             ? 'Com Escalada, quem abre a disputa começa com uma ' +
               'carta só.'
-            : state.escalada &&
-                formacao.qtd !== state.active.qtd &&
-                formacao.qtd !== state.active.qtd + 1
-              ? 'Com Escalada, a resposta mantém a quantidade ou ' +
-                'acrescenta só uma carta.'
-              : 'A formação precisa superar a que está na mesa.');
+            : 'A formação precisa superar a que está na mesa.');
         }
         /* formação anterior superada: o dono recolhe e estoura cada
            carta (sobe de nível; N4 sai definitivamente) */
@@ -1138,7 +1131,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 18;
+  var VERSAO_ATUAL = 19;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3214,11 +3207,11 @@
         ? '<p><strong>Escalada ligada:</strong> quem abre a ' +
           'disputa começa sempre com <strong>uma carta só</strong>, ' +
           'de qualquer valor — é uma escalada, não se entra direto ' +
-          'na potência máxima. A resposta precisa ser mais forte, ' +
-          'mantendo a quantidade de cartas ou acrescentando só uma ' +
-          '(1→1 ou 2; 2→2 ou 3; 3→3): carta única maior supera ' +
-          'carta única, sequência de duas supera carta única, par ' +
-          'supera sequência de duas, e assim por diante.</p>'
+          'na potência máxima. A resposta é qualquer formação ' +
+          'mais forte na hierarquia, sem trava de quantidade: ' +
+          'carta única maior supera carta única, sequência de ' +
+          'duas supera carta única, par supera sequência de três ' +
+          'mesmo com menos cartas, e assim por diante.</p>'
         : '<p><strong>Sem Escalada:</strong> a abertura pode ter ' +
           'qualquer tamanho e pode responder com qualquer formação ' +
           'mais forte, de qualquer tamanho.</p>') +
@@ -3320,8 +3313,8 @@
       (ui.escaladaCriar ? ' ligada' : '') +
       '" data-action="alternar-escalada" role="switch" ' +
       'aria-checked="' + (ui.escaladaCriar ? 'true' : 'false') +
-      '" aria-label="Escalada: a resposta mantém a quantidade ou ' +
-      'acrescenta só uma carta">' +
+      '" aria-label="Escalada: quem abre a disputa começa com ' +
+      'uma carta só">' +
       '<span class="escalada-texto">Escalada</span>' +
       '<span class="escalada-interruptor" aria-hidden="true">' +
       '<span class="escalada-bolinha"></span></span></button>' +
@@ -3984,12 +3977,9 @@
         'uma carta só.';
     } else if (f && ativa &&
         !superaFormacao(f, ativa, view.escalada)) {
-      dica = view.escalada &&
-          f.qtd !== ativa.qtd && f.qtd !== ativa.qtd + 1
-        ? 'Com Escalada, mantenha a quantidade ou acrescente uma.'
-        : '<span class="fraco">' + esc(formacaoTexto(f)) +
-          ' não supera o ' +
-          esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
+      dica = '<span class="fraco">' + esc(formacaoTexto(f)) +
+        ' não supera o ' +
+        esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
     }
     return '<p class="acoes-dica">' + dica + '</p>';
   }
