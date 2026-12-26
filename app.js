@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 10;
+  var VERSAO_ATUAL = 11;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2160,9 +2160,16 @@
     var p = view.players.filter(function (x) { return x.id === id; })[0];
     return p ? p.color : 'azul';
   }
+  /* Rótulo da animação, na frente de cada carta: subiu de nível sem
+     virar curinga é "Evoluiu"; só virou curinga (chegou ao Nível 4)
+     — ou já era curinga e saiu de vez — é "Estourou". */
+  function rotuloEstouro(e) {
+    return e && (e.para === 4 || e.saiu) ? 'Estourou' : 'Evoluiu';
+  }
   /* Animação de estouro: a carta gira 180° (N1→N2, N3→N4) ou vira a
      face (N2→N3); estourou no N4, ela sai de vez. Mostra a carta no
-     nível de antes, anima, e troca para o nível novo no meio. */
+     nível de antes, anima, e troca para o nível novo no meio. Cada
+     carta leva o seu rótulo (Evoluiu/Estourou) na frente dela. */
   function animarEstouro(estouradas) {
     var caixa = document.getElementById('estouro-animacao');
     if (!caixa) {
@@ -2171,11 +2178,16 @@
       caixa.className = 'estouro-animacao';
       document.body.appendChild(caixa);
     }
-    caixa.innerHTML = '<div class="estouro-titulo">Estourou!</div>' +
+    caixa.innerHTML =
       '<div class="estouro-cartas">' + estouradas.map(function (e) {
-        return cartaHtml({ uid: e.uid, deck: e.deck, idx: e.idx,
-          nivel: e.de }, { classe: 'estourando' +
-            (e.de === 2 ? ' virando' : ' girando') });
+        var rotulo = rotuloEstouro(e);
+        return '<div class="estouro-item">' +
+          cartaHtml({ uid: e.uid, deck: e.deck, idx: e.idx,
+            nivel: e.de }, { classe: 'estourando' +
+              (e.de === 2 ? ' virando' : ' girando') }) +
+          '<div class="estouro-rotulo ' +
+            (rotulo === 'Estourou' ? 'estourou' : 'evoluiu') + '">' +
+            rotulo + '</div></div>';
       }).join('') + '</div>' +
       (estouradas.some(function (e) { return e.saiu; })
         ? '<div class="estouro-sub">Curinga estourou: saiu de vez.</div>'
@@ -3113,13 +3125,15 @@
       'de 1 a 16. Tocando de novo no valor declarado, ele desclica ' +
       'e fica sem nenhum, pra pensar de novo.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
-      'cartas e cada uma <em>estoura</em> — sobe de nível (gira ou ' +
-      'vira a face). Estourar no Nível 4: a carta sai de vez e ' +
-      'nunca volta.</p>' +
+      'cartas e cada uma sobe de nível (gira ou vira a face): a ' +
+      'animação escreve <em>Evoluiu</em> na frente dela, e só ' +
+      'quando ela vira curinga (Nível 4) escreve <em>Estourou</em>. ' +
+      'Estourar já no Nível 4: a carta sai de vez e nunca volta.</p>' +
       '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
       'uma carta de fora para dentro, no mesmo nível (curinga nunca ' +
-      'volta; sem carta elegível fora, estoura uma de dentro). O ' +
-      'dono da formação põe aquelas cartas fora, sem mudar de ' +
+      'volta; sem carta elegível fora, evolui/estoura uma de ' +
+      'dentro). O dono da formação põe aquelas cartas fora, sem ' +
+      'mudar de ' +
       'nível, e abre-se uma nova disputa.</p>' +
       '<p><strong>Começo:</strong> na 1ª rodada, sorteio. Nas ' +
       'seguintes, quem abre gira para o próximo da ordem. Nova ' +

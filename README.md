@@ -42,9 +42,11 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   respeitar a Escalada); demorando com a formação jogável, ele
   pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
   o relógio; reduced-motion sem piscada).
-- Formação superada: o dono recolhe e **estoura** cada carta (sobe de
-  nível, com animação girando/virando; Nível 4 sai definitivamente e
-  nunca volta).
+- Formação superada: o dono recolhe e cada carta sobe de nível, com
+  animação girando/virando e a frasezinha **na frente de cada carta**:
+  subiu sem virar curinga, escreve *Evoluiu*; só quando vira curinga
+  (Nível 4) escreve *Estourou* (duas juntas, cada uma com a sua).
+  Estourar já no Nível 4 sai definitivamente e nunca volta.
 - **Um passe encerra a disputa**: quem passa escolhe uma carta de
   fora para voltar para dentro no mesmo nível (curinga nunca volta;
   sem carta elegível fora, estoura uma de dentro à escolha dele). O
@@ -135,9 +137,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v10)
+## Limites conhecidos (v11)
 
-- Sem teste em aparelhos reais da v10: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v11: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

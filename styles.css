@@ -658,11 +658,25 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   transition: opacity .25s;
 }
 .estouro-animacao.show { opacity: 1; }
-.estouro-titulo { font-size: 2rem; font-weight: 900;
-  color: var(--amarelo); text-shadow: 0 3px 0 var(--laranja-escuro); }
 .estouro-sub { color: var(--texto); font-weight: 700; }
 .estouro-cartas { display: flex; gap: .7rem; flex-wrap: wrap;
   justify-content: center; padding: 0 1rem; }
+.estouro-item { position: relative; flex: none; }
+/* frasezinha na frente da carta correspondente (não gira com ela) */
+.estouro-rotulo {
+  position: absolute; z-index: 3; left: 50%; top: .5rem;
+  transform: translateX(-50%) rotate(-4deg);
+  padding: .12rem .7rem; border-radius: 999px; white-space: nowrap;
+  font-size: clamp(.95rem, 5vw, 1.3rem); font-weight: 900;
+  color: var(--amarelo); background: rgba(36, 19, 5, .85);
+  border: 2px solid var(--laranja-escuro);
+  text-shadow: 0 2px 0 var(--laranja-escuro);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .55); pointer-events: none;
+}
+.estouro-rotulo.estourou {
+  color: #fff3d6; background: rgba(194, 65, 12, .92);
+  border-color: var(--amarelo);
+}
 .carta.estourando { width: min(29vw, 128px); }
 .carta.estourando.girando { animation: estoura-gira .9s ease-in-out 1; }
 .carta.estourando.virando { animation: estoura-vira .9s ease-in-out 1; }
