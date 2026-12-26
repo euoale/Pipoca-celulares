@@ -1,0 +1,113 @@
+# Pipoca — versão celulares
+
+Jogo de cartas **Pipoca** (Arthur Lacerda) para jogar nos celulares,
+cada um no seu aparelho, na mesma sala. Página estática (pensada para
+GitHub Pages, ainda **não publicada**), sem servidor próprio: a
+partida é peer-to-peer, com o estado replicado em todos os aparelhos
+e mensagens cifradas (AES-GCM) por um relay MQTT público
+(EMQX/HiveMQ/Mosquitto), que só repassa texto cifrado.
+
+## Como joga
+
+- Sala com **código de 3 letras** (só letras) ou **QR Code**; nome
+  obrigatório e cor do jogador (nomes na cor, nunca dois iguais —
+  paleta de 20 cores, trocar pela cor de outra pessoa troca entre os
+  dois).
+- **Número par de jogadores** (2, 4, 6, 8... até 20). Ímpar na sala
+  aguarda com o aviso “precisa ser número par pra começar”; o botão
+  Começar só habilita no par.
+- **1 deck por par**, embaralhado separado (decks nunca se misturam):
+  8 Pipocas no Nível 1 + Panela sem estrela por pessoa. Reorganize a
+  mão arrastando ou tocando em *Reorganizar* e tocando em duas cartas.
+- Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
+  botão *Criar uma sala*, acende dourado): a resposta mantém a
+  quantidade de cartas ou acrescenta só uma (1→1 ou 2; 2→2 ou 3;
+  3→3). A abertura pode ter qualquer formação válida.
+- Hierarquia: **carta única < sequência de duas < sequência de três
+  < par < trinca**; na mesma categoria, maior valor (sequência pelo
+  maior número, **não dá a volta** — 16 é o maior).
+- Na sua vez, apresente uma formação de dentro da Panela declarando os
+  valores (Nível 3: um dos dois impressos; curinga do Nível 4:
+  qualquer 1–16) ou passe. Seleção manual; **Enviar só habilita** se
+  a formação superar a ativa (e respeitar a Escalada).
+- Formação superada: o dono recolhe e **estoura** cada carta (sobe de
+  nível, com animação girando/virando; Nível 4 sai definitivamente e
+  nunca volta).
+- **Um passe encerra a disputa**: quem passa escolhe uma carta de
+  fora para voltar para dentro no mesmo nível (curinga nunca volta;
+  sem carta elegível fora, estoura uma de dentro à escolha dele). O
+  dono da formação põe aquelas cartas fora, sem mudar de nível. Nova
+  abertura: com 4+, o próximo depois de quem passou (pulando o dono,
+  se for ele); a 2, o dono abre. Quem deve abrir/responder sem carta
+  dentro só pode passar (volta uma de fora; se só tiver curinga fora
+  ou nada, passa sem voltar nada — não trava).
+- **Vitória da rodada imediata** ao apresentar uma formação e ficar
+  sem Pipoca dentro: 1ª vitória põe a estrela ★ na Panela, 2ª vence
+  a partida. Nova rodada redistribui no Nível 1 mantendo as estrelas.
+- 1ª rodada: quem começa é **sorteado** e informado a todos; nas
+  seguintes, quem abre gira para o próximo na ordem.
+- **Ninguém vê quantas cartas o outro tem** (nem dentro, nem fora) —
+  só nome/cor/estrela/vez e a formação ativa pública.
+
+O *Como jogar* dentro do jogo é sucinto e acompanha estas regras.
+
+## Arquitetura
+
+Mesma arquitetura provada no Sea Salt & Paper (projeto separado; o
+Sea Salt não foi tocado):
+
+- `index.html` + `styles.css` + `app.js` — página estática, modo
+  escuro só, tema pipoca amarelo/laranja. `app.js` tem (1) motor puro,
+  (2) convite/tópicos/criptografia + núcleo peer-to-peer e (3)
+  interface; as partes 1–2 rodam em Node para os testes
+  (`module.exports` com guarda, sem DOM no `require`).
+- `cards-data.js` — faces das cartas (WebP em data URL):
+  `PIPOCA_CARTAS = { deck: [{n1, n2, n3: [a, b], frente, verso} × 16],
+  panelaSem, panelaCom }`. Carta em pé, metade ativa em cima e
+  metade inativa esmaecida embaixo: N1 frente 0°, N2 frente 180°,
+  N3 verso 0°, N4 verso 180°. Sem
+  esse arquivo o jogo continua jogável com blocos de valores.
+- `vendor/` — `mqtt.js`, `qrcode.js` (gerar QR) e `jsqr.js` (ler QR
+  pela câmera), copiados do projeto do Sea Salt.
+- Sala: segredo de 128 bits só no convite (QR) ou no convite retido
+  cifrado pela chave do código de 3 letras (PBKDF2); tópicos MQTT
+  derivados de hash do segredo; código publicado retido, republicado
+  por quem estiver presente; ↻ gera código novo sem desconectar
+  ninguém; colisão de código resolve escolhendo pelos nomes.
+- Ações com número de sequência + snapshot para entrar/reconectar;
+  empate de sequência resolve pelo menor id de ator; presença por
+  heartbeat (5s, desconectado após 15s); persistência local e
+  *Continuar partida salva*; auto-atualização fora de partida (na
+  tela inicial/sala recarrega, no meio da partida só avisa).
+- RNG semeado no estado replicado (xoshiro128**): distribuição e
+  sorteio iguais em todos os aparelhos, sem anfitrião-autoridade —
+  quem cria a sala é só o primeiro jogador e sair não derruba os
+  outros. Nomes sempre escapados na tela.
+
+## Testes
+
+```sh
+node --check app.js
+node tests/test.js
+```
+
+`tests/test.js` cobre hierarquia, escalada, sequência sem volta,
+declarar N3/N4, estouro inclusive N4 saindo, passar
+voltando/escolhendo/sem elegível estourando, fim de disputa e
+abridor (2 e 4+), vitória/estrela/2ª vitória, par/ímpar pra começar
+(até 20), distribuição por decks sem misturar, sorteio e rotação do
+starter, privacidade da visão, peer-to-peer (sequência/snapshot/
+presença) e convite/código/criptografia.
+
+## Limites conhecidos (v1)
+
+- Ainda **não publicado** (sem repositório/página no GitHub) e sem
+  teste em aparelhos reais: câmera do QR, brokers públicos e layout
+  no celular precisam de conferência ao vivo.
+- Como no Sea Salt, o estado completo replica em todos os aparelhos
+  (a tela esconde a mão alheia; um jogador determinado com acesso ao
+  código da página conseguiria inspecionar o estado).
+- Caso raro sem regra no manual: se todos ficarem sem carta dentro e
+  só com curinga fora, ninguém consegue abrir — o jogo não trava a
+  tela (sempre dá para passar), mas a rodada não anda. Ver
+  `BACKLOG.md`.

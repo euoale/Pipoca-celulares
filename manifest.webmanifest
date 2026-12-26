@@ -1,0 +1,14 @@
+{
+  "name": "Pipoca",
+  "short_name": "Pipoca",
+  "lang": "pt-BR",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1d1206",
+  "theme_color": "#1d1206",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

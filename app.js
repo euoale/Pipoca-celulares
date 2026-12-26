@@ -1,0 +1,3784 @@
+/*
+ * Pipoca — versão celulares (página estática, futuro GitHub Pages)
+ *
+ * A partida é peer-to-peer: TODOS os celulares guardam o estado completo
+ * e aplicam as mesmas ações, na mesma ordem (número de sequência da
+ * partida). Não há anfitrião-autoridade: quem criou a sala é só o
+ * primeiro jogador, e sair não derruba os outros. Os celulares trocam
+ * mensagens criptografadas (AES-GCM) por um servidor MQTT público, que
+ * só repassa texto cifrado. Convite único por código de 3 letras ou
+ * QR Code. Na tela, cada um só vê a própria mão (dentro/fora da Panela)
+ * e a formação ativa pública — ninguém vê quantas cartas o outro tem.
+ *
+ * Este arquivo contém: (1) motor do jogo puro, (2) convite/tópicos/
+ * criptografia do relay + núcleo peer-to-peer, (3) interface do
+ * navegador. As partes 1–2 também rodam em Node para os testes
+ * (module.exports no fim da parte 2, sem DOM no require).
+ *
+ * Regras conferidas no manual (competitivo): número PAR de jogadores
+ * (2, 4, 6, 8... até 20), 1 deck por par embaralhado separado, 8
+ * Pipocas no Nível 1 + Panela sem estrela por pessoa. Hierarquia:
+ * carta única < sequência de duas < sequência de três < par < trinca;
+ * na mesma categoria, maior valor (sequência pelo maior número, sem
+ * dar a volta). Opção Escalada ao criar a sala: a resposta mantém a
+ * quantidade ou acrescenta só uma. Formação superada: o dono recolhe
+ * e ESTOURA cada carta (sobe de nível; Nível 4 sai definitivamente).
+ * Um passe encerra a disputa: quem passa traz uma carta de fora para
+ * dentro (curinga N4 nunca volta; sem carta elegível fora, estoura
+ * uma de dentro). Ficar sem Pipoca dentro ao apresentar vence a
+ * rodada na hora: 1ª vitória põe a estrela na Panela, 2ª vence a
+ * partida.
+ */
+(function (global) {
+  'use strict';
+
+  /* ---------------- Cartas: tabela de valores do deck ----------------
+   * Cada Pipoca tem 4 níveis, dois por face (carta em pé, metade
+   * ativa em cima): N1 frente 0° (valor único), N2 frente 180°
+   * (outro valor único), N3 verso 0° (dois valores, declara um),
+   * N4 verso 180° (curinga "?", declara qualquer 1–16).
+   * DECK_TABLE[idx] = [n1, n2, [n3a, n3b]] — conferida nas imagens do
+   * manual; N1, N2 e os dois valores do N3 são permutações de 1–16.
+   * As imagens vêm de cards-data.js (global PIPOCA_CARTAS); o motor
+   * não depende delas, só desta tabela. */
+  var DECK_TABLE = [
+    [1, 14, [3, 16]], [2, 16, [1, 15]], [3, 13, [4, 14]], [4, 15, [2, 13]],
+    [5, 10, [7, 12]], [6, 12, [5, 11]], [7, 9, [8, 10]], [8, 11, [6, 9]],
+    [9, 6, [11, 8]], [10, 8, [9, 7]], [11, 5, [12, 6]], [12, 7, [10, 5]],
+    [13, 2, [15, 4]], [14, 4, [13, 3]], [15, 1, [16, 2]], [16, 3, [14, 1]]
+  ];
+  function cardValues(idx) {
+    var t = DECK_TABLE[idx];
+    return t ? { n1: t[0], n2: t[1], n3: [t[2][0], t[2][1]] } : null;
+  }
+  /* Valores que uma carta pode declarar no nível em que está.
+     N1/N2: o impresso em pé. N3: um dos dois impressos. N4: 1–16. */
+  function declaredOptions(card) {
+    var v = cardValues(card.idx);
+    if (!v) return [];
+    if (card.nivel === 1) return [v.n1];
+    if (card.nivel === 2) return [v.n2];
+    if (card.nivel === 3) return [v.n3[0], v.n3[1]];
+    var todos = [];
+    for (var i = 1; i <= 16; i++) todos.push(i);
+    return todos;
+  }
+  function validDeclared(card, valor) {
+    return declaredOptions(card).indexOf(valor) !== -1;
+  }
+  /* Valor fixo da carta quando não há escolha (N1/N2); null no N3/N4. */
+  function fixedValue(card) {
+    var op = declaredOptions(card);
+    return op.length === 1 ? op[0] : null;
+  }
+
+  /* ---------------- Formações e hierarquia ----------------
+   * cat 1 carta única < 2 sequência de duas < 3 sequência de três <
+   * 4 par < 5 trinca. Mesma categoria: maior valor ganha (sequência
+   * pelo maior número; NÃO dá a volta — 16 é o maior, 15-16 vale,
+   * 16-1 não é sequência). */
+  var FORMACAO_NOMES = {
+    1: 'carta única', 2: 'sequência de duas', 3: 'sequência de três',
+    4: 'par', 5: 'trinca'
+  };
+  function classifyFormation(valores) {
+    if (!Array.isArray(valores) || valores.length < 1 ||
+        valores.length > 3) return null;
+    for (var i = 0; i < valores.length; i++) {
+      if (typeof valores[i] !== 'number' || valores[i] % 1 !== 0 ||
+          valores[i] < 1 || valores[i] > 16) return null;
+    }
+    var s = valores.slice().sort(function (a, b) { return a - b; });
+    var cat = null, valor = s[s.length - 1];
+    if (s.length === 1) cat = 1;
+    else if (s.length === 2) {
+      if (s[0] === s[1]) cat = 4;
+      else if (s[1] - s[0] === 1) cat = 2;
+    } else {
+      if (s[0] === s[1] && s[1] === s[2]) cat = 5;
+      else if (s[1] - s[0] === 1 && s[2] - s[1] === 1) cat = 3;
+    }
+    if (!cat) return null;
+    return { cat: cat, nome: FORMACAO_NOMES[cat], valor: valor,
+      qtd: s.length, valores: s };
+  }
+  /* >0 se a supera b, 0 se empata na força, <0 se perde. */
+  function compareFormation(a, b) {
+    if (a.cat !== b.cat) return a.cat - b.cat;
+    return a.valor - b.valor;
+  }
+  /* A formação nova pode responder à ativa? Precisa superar de verdade
+     e, com Escalada ligada, manter a quantidade ou acrescentar só uma
+     (1→1 ou 2; 2→2 ou 3; 3→3). Sem formação ativa (abertura),
+     qualquer formação válida serve. */
+  function superaFormacao(nova, ativa, escalada) {
+    if (!nova) return false;
+    if (!ativa) return true;
+    if (escalada && nova.qtd !== ativa.qtd &&
+        nova.qtd !== ativa.qtd + 1) return false;
+    return compareFormation(nova, ativa) > 0;
+  }
+
+  /* ---------------- Cor de cada jogador ----------------
+   * Nunca duas pessoas com a mesma cor; escolher a cor de outra pessoa
+   * troca as cores entre os dois. Como a sala vai até 20 jogadores, a
+   * paleta tem 20 cores bem distintas. O nome aparece na cor escolhida
+   * (variante clareada `texto`, legível no fundo escuro); a bolinha
+   * usa a cor pura (`hex`). */
+  var PLAYER_COLORS = [
+    { id: 'preto', name: 'Preto', hex: '#141414' },
+    { id: 'vermelho', name: 'Vermelho', hex: '#e5392e' },
+    { id: 'azul', name: 'Azul', hex: '#1e88e5' },
+    { id: 'amarelo', name: 'Amarelo', hex: '#f5c400' },
+    { id: 'verde', name: 'Verde', hex: '#1faa59' },
+    { id: 'roxo', name: 'Roxo', hex: '#8e44ec' },
+    { id: 'laranja', name: 'Laranja', hex: '#f07d12' },
+    { id: 'rosa', name: 'Rosa', hex: '#ec2f8f' },
+    { id: 'turquesa', name: 'Turquesa', hex: '#00a8a8' },
+    { id: 'marrom', name: 'Marrom', hex: '#8d5a2b' },
+    { id: 'cinza', name: 'Cinza', hex: '#7d8a96' },
+    { id: 'lima', name: 'Lima', hex: '#7ac70c' },
+    { id: 'magenta', name: 'Magenta', hex: '#c218c2' },
+    { id: 'azul-marinho', name: 'Azul-marinho', hex: '#2743a6' },
+    { id: 'coral', name: 'Coral', hex: '#ff6f61' },
+    { id: 'verde-escuro', name: 'Verde-escuro', hex: '#0e6e4e' },
+    { id: 'vinho', name: 'Vinho', hex: '#8e2447' },
+    { id: 'dourado', name: 'Dourado', hex: '#c9930a' },
+    { id: 'lilas', name: 'Lilás', hex: '#a678d8' },
+    { id: 'ciano', name: 'Ciano', hex: '#17b6e0' }
+  ];
+  function clarear(hex, fracao) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function mix(c) { return Math.round(c + (255 - c) * fracao); }
+    function dois(c) { return ('0' + c.toString(16)).slice(-2); }
+    return '#' + dois(mix(r)) + dois(mix(g)) + dois(mix(b));
+  }
+  function playerColorInfo(id) {
+    for (var i = 0; i < PLAYER_COLORS.length; i++) {
+      if (PLAYER_COLORS[i].id === id) {
+        var c = PLAYER_COLORS[i];
+        return { id: c.id, name: c.name, hex: c.hex,
+          texto: c.id === 'preto' ? '#f2f2f2' : clarear(c.hex, 0.38) };
+      }
+    }
+    /* cor desconhecida (ex.: de uma versão futura): reserva azul */
+    return playerColorInfo('azul');
+  }
+  function corValida(id) {
+    return PLAYER_COLORS.some(function (c) { return c.id === id; });
+  }
+  /* Primeira cor livre para quem não tem padrão nem escolha: azul
+     primeiro, depois a ordem da paleta. */
+  function primeiraCorLivre(used) {
+    var ordem = ['azul'].concat(PLAYER_COLORS.map(function (c) {
+      return c.id;
+    }).filter(function (id) { return id !== 'azul'; }));
+    for (var i = 0; i < ordem.length; i++) {
+      if (!used[ordem[i]]) return ordem[i];
+    }
+    return 'azul';
+  }
+  /* Cores já definidas pelo Alexandre para a turma dele. */
+  var DEFAULT_PLAYER_COLORS = {
+    'luciane': 'rosa', 'eduardo': 'laranja',
+    'alexandre': 'azul', 'joao paulo': 'verde'
+  };
+  function normalizePlayerName(name) {
+    var n = String(name || '').trim().toLowerCase();
+    if (n.normalize) n = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return n;
+  }
+  /* Mapa id -> cor válida e única para todos, sem mexer no estado. */
+  function assignedPlayerColors(state) {
+    var used = {}, result = {};
+    state.players.forEach(function (p) {
+      if (corValida(p.color) && !used[p.color]) {
+        result[p.id] = p.color; used[p.color] = true;
+      }
+    });
+    state.players.forEach(function (p) {
+      if (result[p.id]) return;
+      var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(p.name)];
+      var color = (padrao && !used[padrao]) ? padrao
+        : primeiraCorLivre(used);
+      result[p.id] = color;
+      used[result[p.id]] = true;
+    });
+    return result;
+  }
+  function ensurePlayerColors(state) {
+    var map = assignedPlayerColors(state);
+    state.players.forEach(function (p) { p.color = map[p.id]; });
+    return state;
+  }
+  /* Cor de quem está entrando: a escolhida vale se estiver livre;
+     senão o padrão do nome (se livre) ou a primeira livre — nunca
+     rouba de quem já está na sala. */
+  function pickPlayerColor(state, name, wanted) {
+    var used = {};
+    var map = assignedPlayerColors(state);
+    Object.keys(map).forEach(function (id) { used[map[id]] = true; });
+    if (corValida(wanted) && !used[wanted]) return wanted;
+    var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(name)];
+    if (padrao && !used[padrao]) return padrao;
+    return primeiraCorLivre(used);
+  }
+
+  /* ---------------- RNG com estado (persiste junto da partida) ------
+   * xoshiro128** com a semente de 16 bytes guardada no estado
+   * replicado (rngState + rngExtra): distribuição e sorteio saem
+   * iguais em todos os aparelhos, sem anfitrião decidindo. */
+  function rotl32(x, k) { return ((x << k) | (x >>> (32 - k))) >>> 0; }
+  function expandirSemente(seed) {
+    var z = seed >>> 0, palavras = [];
+    for (var i = 0; i < 4; i++) {
+      z = (z + 0x9E3779B9) >>> 0;
+      var t = z;
+      t = Math.imul(t ^ (t >>> 16), 0x21F0AAAD);
+      t = Math.imul(t ^ (t >>> 15), 0x735A2D97);
+      palavras.push((t ^ (t >>> 15)) >>> 0);
+    }
+    if (!palavras[0] && !palavras[1] && !palavras[2] && !palavras[3]) {
+      palavras[0] = 0x9E3779B9; // xoshiro não pode ficar todo zero
+    }
+    return palavras;
+  }
+  function palavrasRng(state) {
+    var e = state.rngExtra;
+    if (!Array.isArray(e) || e.length !== 3 ||
+        e.some(function (w) { return typeof w !== 'number'; })) {
+      var p = expandirSemente(
+        typeof state.rngState === 'number' ? state.rngState : 0);
+      state.rngState = p[0];
+      state.rngExtra = [p[1], p[2], p[3]];
+    }
+    return [state.rngState >>> 0, state.rngExtra[0] >>> 0,
+      state.rngExtra[1] >>> 0, state.rngExtra[2] >>> 0];
+  }
+  function rand(state) {
+    var s = palavrasRng(state);
+    var resultado = Math.imul(rotl32(Math.imul(s[1], 5), 7), 9) >>> 0;
+    var t = (s[1] << 9) >>> 0;
+    s[2] = (s[2] ^ s[0]) >>> 0;
+    s[3] = (s[3] ^ s[1]) >>> 0;
+    s[1] = (s[1] ^ s[2]) >>> 0;
+    s[0] = (s[0] ^ s[3]) >>> 0;
+    s[2] = (s[2] ^ t) >>> 0;
+    s[3] = rotl32(s[3], 11);
+    state.rngState = s[0];
+    state.rngExtra = [s[1], s[2], s[3]];
+    return resultado / 4294967296;
+  }
+  function shuffle(state, arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rand(state) * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /* ------------- Estado e motor (roda igual em todos os celulares) --
+   * Carta na mão: {uid, deck, idx, nivel}. uid é único na partida
+   * ('d<par>c<idx>'): com 4+ há decks repetidos e o mesmo idx existe
+   * em decks diferentes, mas cartas nunca mudam de dono nem de deck.
+   * Cada jogador guarda dentro/fora/saiu (saiu = estourou no N4 e
+   * saiu definitivamente, nunca volta). A formação ativa guarda as
+   * cartas apresentadas (fora da mão do dono enquanto estão na mesa)
+   * com os valores declarados. */
+  var MAX_JOGADORES = 20;
+  function novoJogador(id, name, color) {
+    return { id: id, name: name, color: color,
+      star: false, wins: 0, dentro: [], fora: [], saiu: [] };
+  }
+  function createGame(creatorName, seed, creatorId, creatorColor,
+      escalada) {
+    var palavras = Array.isArray(seed) && seed.length === 4
+      ? seed.map(function (w) { return w >>> 0; })
+      : expandirSemente(typeof seed === 'number' ? seed
+          : (global.crypto && global.crypto.getRandomValues
+              ? randomBytes(4).reduce(function (a, b) {
+                  return ((a << 8) | b) >>> 0;
+                }, 0)
+              : Date.now()));
+    if (!palavras[0] && !palavras[1] && !palavras[2] && !palavras[3]) {
+      palavras = expandirSemente(0x9E3779B9);
+    }
+    return {
+      version: 1,
+      phase: 'lobby', // lobby | playing | roundEnd | matchEnd
+      players: [novoJogador(creatorId || 'p1', creatorName,
+        pickPlayerColor({ players: [] }, creatorName, creatorColor))],
+      seq: 0, // nº da última ação replicada aplicada
+      escalada: !!escalada, // opção fixa da partida, escolhida ao criar
+      round: 1,
+      starterIdx: 0, // quem abre a rodada (sorteio na 1ª, gira depois)
+      currentIdx: 0, // de quem é a vez
+      active: null, // {playerId, cards:[...], declared:[...], cat, nome, valor, qtd}
+      sorteio: null, // {round, starterId} da 1ª rodada, p/ avisar todos
+      roundWinnerId: null,
+      matchWinnerId: null,
+      lastEvent: null, // última coisa que aconteceu (animação/avisos)
+      rngState: palavras[0], rngExtra: [palavras[1], palavras[2], palavras[3]]
+    };
+  }
+  function findPlayer(state, id) {
+    for (var i = 0; i < state.players.length; i++) {
+      if (state.players[i].id === id) return state.players[i];
+    }
+    return null;
+  }
+  function playerIndex(state, id) {
+    for (var i = 0; i < state.players.length; i++) {
+      if (state.players[i].id === id) return i;
+    }
+    return -1;
+  }
+  function currentPlayer(state) {
+    return state.players[state.currentIdx] || null;
+  }
+  /* Começar só com número par, 2 ou mais (até 20). Ímpar na sala
+     aguarda: "precisa ser número par pra começar". */
+  function canStart(state) {
+    var n = state.players.length;
+    return state.phase === 'lobby' && n >= 2 && n <= MAX_JOGADORES &&
+      n % 2 === 0;
+  }
+  /* Distribui a rodada: 1 deck por par, embaralhado separado (decks
+     nunca se misturam), 8 Pipocas N1 para cada um, Panela separadora
+     (estrela mantida entre rodadas). Quem abre: sorteio na 1ª rodada
+     (informado a todos), nas seguintes o starter gira para o próximo
+     na ordem. */
+  function dealRound(state, comSorteio) {
+    var n = state.players.length;
+    for (var par = 0; par < n / 2; par++) {
+      var idxs = [];
+      for (var i = 0; i < 16; i++) idxs.push(i);
+      shuffle(state, idxs);
+      [0, 1].forEach(function (lado) {
+        var p = state.players[par * 2 + lado];
+        p.dentro = idxs.slice(lado * 8, lado * 8 + 8).map(function (idx) {
+          return { uid: 'd' + par + 'c' + idx, deck: par, idx: idx,
+            nivel: 1 };
+        });
+        p.fora = [];
+        p.saiu = [];
+      });
+    }
+    state.active = null;
+    state.roundWinnerId = null;
+    if (comSorteio) {
+      state.starterIdx = Math.floor(rand(state) * n);
+      state.sorteio = { round: state.round,
+        starterId: state.players[state.starterIdx].id };
+    } else {
+      state.starterIdx = (state.starterIdx + 1) % n;
+      state.sorteio = null;
+    }
+    state.currentIdx = state.starterIdx;
+    state.phase = 'playing';
+  }
+  /* Estoura uma carta: sobe um nível. No N4, sai definitivamente
+     (vai para `saiu` do dono e nunca volta). Devolve o registro do
+     estouro p/ animação, ou null se a carta não estava onde devia. */
+  function estourarCarta(dono, card) {
+    var de = card.nivel;
+    if (de >= 4) {
+      dono.saiu.push(card);
+      return { uid: card.uid, deck: card.deck, idx: card.idx,
+        de: 4, para: null, saiu: true };
+    }
+    card.nivel = de + 1;
+    dono.dentro.push(card);
+    return { uid: card.uid, deck: card.deck, idx: card.idx,
+      de: de, para: card.nivel, saiu: false };
+  }
+  /* O que quem passa é obrigado a fazer, além de encerrar a disputa:
+     - 'volta': tem carta elegível fora (nível < 4) — escolhe uma de
+       fora para voltar para dentro, no mesmo nível (curinga N4 nunca
+       volta);
+     - 'estoura': sem elegível fora, mas tem carta dentro — estoura
+       uma de dentro, à escolha dele;
+     - 'nada': sem elegível fora e sem carta dentro (só N4 fora ou
+       nada) — passa sem voltar nada, sem travar. */
+  function passOptions(player) {
+    var elegiveis = player.fora.filter(function (c) {
+      return c.nivel < 4;
+    });
+    if (elegiveis.length) {
+      return { tipo: 'volta',
+        uids: elegiveis.map(function (c) { return c.uid; }) };
+    }
+    if (player.dentro.length) {
+      return { tipo: 'estoura',
+        uids: player.dentro.map(function (c) { return c.uid; }) };
+    }
+    return { tipo: 'nada', uids: [] };
+  }
+  function err(message) { return { ok: false, error: message }; }
+  var OK = { ok: true };
+
+  function applyAction(state, actorId, action) {
+    if (!action || typeof action.type !== 'string') {
+      return err('Ação inválida.');
+    }
+    switch (action.type) {
+      case 'addPlayer': {
+        if (state.phase !== 'lobby') {
+          return err('A partida já começou.');
+        }
+        var np = action.player || {};
+        var nome = String(np.name || '').trim().slice(0, 30);
+        if (!np.id || !nome) return err('Nome inválido.');
+        if (findPlayer(state, np.id)) return err('Você já está na sala.');
+        if (state.players.length >= MAX_JOGADORES) {
+          return err('A sala já tem ' + MAX_JOGADORES + ' jogadores.');
+        }
+        state.players.push(novoJogador(np.id, nome,
+          pickPlayerColor(state, nome, np.color)));
+        state.lastEvent = { kind: 'entrou', actorId: np.id };
+        return OK;
+      }
+      case 'removePlayer': {
+        if (state.phase !== 'lobby') {
+          return err('Só dá para sair da lista antes de começar.');
+        }
+        if (action.targetId !== actorId) {
+          return err('Cada um só tira a si mesmo da sala.');
+        }
+        var ri = playerIndex(state, actorId);
+        if (ri === -1) return err('Jogador não está na sala.');
+        state.players.splice(ri, 1);
+        state.lastEvent = { kind: 'saiuDaSala', actorId: actorId };
+        return OK;
+      }
+      case 'setColor': {
+        var me = findPlayer(state, actorId);
+        if (!me) return err('Jogador não está na sala.');
+        if (!corValida(action.color)) return err('Cor inválida.');
+        if (me.color === action.color) return OK;
+        var donoCor = state.players.filter(function (p) {
+          return p.color === action.color;
+        })[0];
+        if (donoCor) donoCor.color = me.color; // troca entre os dois
+        me.color = action.color;
+        state.lastEvent = { kind: 'cor', actorId: actorId };
+        return OK;
+      }
+      case 'start': {
+        if (!findPlayer(state, actorId)) {
+          return err('Jogador não está na sala.');
+        }
+        if (state.phase !== 'lobby') return err('A partida já começou.');
+        if (state.players.length < 2) {
+          return err('Precisa de pelo menos 2 jogadores pra começar.');
+        }
+        if (state.players.length % 2 !== 0) {
+          return err('precisa ser número par pra começar');
+        }
+        state.round = 1;
+        state.players.forEach(function (p) {
+          p.star = false; p.wins = 0;
+        });
+        state.matchWinnerId = null;
+        dealRound(state, true); // 1ª rodada: quem começa é sorteado
+        state.lastEvent = { kind: 'sorteio',
+          starterId: state.players[state.starterIdx].id,
+          round: state.round };
+        return OK;
+      }
+      case 'play': {
+        if (state.phase !== 'playing') {
+          return err('A rodada não está em andamento.');
+        }
+        var atual = currentPlayer(state);
+        if (!atual || atual.id !== actorId) {
+          return err('Não é a sua vez.');
+        }
+        var escolhidas = Array.isArray(action.cards) ? action.cards : [];
+        if (escolhidas.length < 1 || escolhidas.length > 3) {
+          return err('Escolha de 1 a 3 cartas de dentro da Panela.');
+        }
+        var cartas = [], declarados = [], vistos = {};
+        for (var i = 0; i < escolhidas.length; i++) {
+          var esc = escolhidas[i] || {};
+          if (vistos[esc.uid]) return err('Carta repetida na formação.');
+          vistos[esc.uid] = true;
+          var carta = atual.dentro.filter(function (c) {
+            return c.uid === esc.uid;
+          })[0];
+          if (!carta) {
+            return err('Só dá para apresentar cartas de dentro da Panela.');
+          }
+          if (!validDeclared(carta, esc.declared)) {
+            return err(carta.nivel === 3
+              ? 'No Nível 3, declare um dos dois valores impressos.'
+              : carta.nivel === 4
+                ? 'O curinga vale qualquer número de 1 a 16.'
+                : 'Valor declarado não é o da carta.');
+          }
+          cartas.push(carta);
+          declarados.push(esc.declared);
+        }
+        var formacao = classifyFormation(declarados);
+        if (!formacao) {
+          return err('Isso não é uma formação válida: carta única, ' +
+            'sequência de duas ou três, par ou trinca.');
+        }
+        if (state.active &&
+            !superaFormacao(formacao, state.active, state.escalada)) {
+          return err(state.escalada &&
+              formacao.qtd !== state.active.qtd &&
+              formacao.qtd !== state.active.qtd + 1
+            ? 'Com Escalada, a resposta mantém a quantidade ou ' +
+              'acrescenta só uma carta.'
+            : 'A formação precisa superar a que está na mesa.');
+        }
+        /* formação anterior superada: o dono recolhe e estoura cada
+           carta (sobe de nível; N4 sai definitivamente) */
+        var superouId = null, estouradas = [];
+        if (state.active) {
+          var donoAnterior = findPlayer(state, state.active.playerId);
+          superouId = donoAnterior.id;
+          state.active.cards.forEach(function (c) {
+            estouradas.push(estourarCarta(donoAnterior, c));
+          });
+          state.active = null;
+        }
+        /* apresenta: as cartas saem de dentro e vão para a mesa */
+        var uidsJogadas = {};
+        cartas.forEach(function (c) { uidsJogadas[c.uid] = true; });
+        atual.dentro = atual.dentro.filter(function (c) {
+          return !uidsJogadas[c.uid];
+        });
+        state.active = { playerId: atual.id, cards: cartas,
+          declared: declarados, cat: formacao.cat, nome: formacao.nome,
+          valor: formacao.valor, qtd: formacao.qtd };
+        var evento = { kind: 'play', actorId: atual.id,
+          formacao: { cat: formacao.cat, nome: formacao.nome,
+            valor: formacao.valor, qtd: formacao.qtd },
+          superouId: superouId, estouradas: estouradas, vitoria: false };
+        state.lastEvent = evento;
+        /* vitória da rodada imediata: apresentou e ficou sem Pipoca
+           dentro da Panela — sem esperar passe */
+        if (atual.dentro.length === 0) {
+          atual.wins += 1;
+          atual.star = atual.wins >= 1;
+          state.roundWinnerId = atual.id;
+          evento.vitoria = true;
+          if (atual.wins >= 2) {
+            state.matchWinnerId = atual.id;
+            state.phase = 'matchEnd';
+          } else {
+            state.phase = 'roundEnd';
+          }
+          return OK;
+        }
+        state.currentIdx = (state.currentIdx + 1) % state.players.length;
+        return OK;
+      }
+      case 'pass': {
+        if (state.phase !== 'playing') {
+          return err('A rodada não está em andamento.');
+        }
+        var passador = currentPlayer(state);
+        if (!passador || passador.id !== actorId) {
+          return err('Não é a sua vez.');
+        }
+        if (state.active && state.active.playerId === actorId) {
+          return err('A formação na mesa já é sua.');
+        }
+        /* abertura: passar só quando não tem carta dentro (quem deve
+           abrir/responder sem carta dentro só pode passar). Com
+           formação ativa, passar é sempre uma opção. */
+        if (!state.active && passador.dentro.length > 0) {
+          return err('Você abre a disputa: apresente uma formação.');
+        }
+        var opcoes = passOptions(passador);
+        var voltouUid = null, estourou = null;
+        if (opcoes.tipo === 'volta') {
+          if (opcoes.uids.indexOf(action.voltaUid) === -1) {
+            return err('Escolha uma carta de fora para voltar ' +
+              'para dentro da Panela (curinga não volta).');
+          }
+          var voltando = passador.fora.filter(function (c) {
+            return c.uid === action.voltaUid;
+          })[0];
+          passador.fora = passador.fora.filter(function (c) {
+            return c.uid !== action.voltaUid;
+          });
+          passador.dentro.push(voltando); // mesmo nível
+          voltouUid = voltando.uid;
+        } else if (opcoes.tipo === 'estoura') {
+          if (opcoes.uids.indexOf(action.estouraUid) === -1) {
+            return err('Sem carta elegível fora, escolha uma de ' +
+              'dentro para estourar.');
+          }
+          var estourando = passador.dentro.filter(function (c) {
+            return c.uid === action.estouraUid;
+          })[0];
+          passador.dentro = passador.dentro.filter(function (c) {
+            return c.uid !== action.estouraUid;
+          });
+          estourou = estourarCarta(passador, estourando);
+        }
+        /* um passe encerra a disputa: o dono da formação não superada
+           põe aquelas cartas fora, sem mudar de nível */
+        var donoId = null;
+        if (state.active) {
+          var dono = findPlayer(state, state.active.playerId);
+          donoId = dono.id;
+          state.active.cards.forEach(function (c) { dono.fora.push(c); });
+          state.active = null;
+        }
+        /* nova abertura: com 4+, o próximo depois de quem passou
+           (pulando o dono, se for ele); a 2, o dono abre. Sem dono
+           (passe forçado na abertura), abre o próximo. */
+        var n = state.players.length;
+        var proximoIdx;
+        if (donoId && n === 2) {
+          proximoIdx = playerIndex(state, donoId);
+        } else {
+          proximoIdx = (state.currentIdx + 1) % n;
+          if (donoId && state.players[proximoIdx].id === donoId) {
+            proximoIdx = (proximoIdx + 1) % n;
+          }
+        }
+        state.currentIdx = proximoIdx;
+        state.lastEvent = { kind: 'pass', actorId: actorId,
+          donoId: donoId, voltouUid: voltouUid, estourou: estourou,
+          proximoId: state.players[proximoIdx].id };
+        return OK;
+      }
+      case 'reorder': {
+        var donoMao = findPlayer(state, actorId);
+        if (!donoMao) return err('Jogador não está na sala.');
+        function reordenar(lista, ordem) {
+          if (!Array.isArray(ordem) || ordem.length !== lista.length) {
+            return null;
+          }
+          var porUid = {};
+          lista.forEach(function (c) { porUid[c.uid] = c; });
+          var nova = [];
+          for (var j = 0; j < ordem.length; j++) {
+            if (!porUid[ordem[j]]) return null;
+            nova.push(porUid[ordem[j]]);
+            delete porUid[ordem[j]];
+          }
+          return nova;
+        }
+        if (action.dentro != null) {
+          var novoDentro = reordenar(donoMao.dentro, action.dentro);
+          if (!novoDentro) return err('Ordem da mão inválida.');
+          donoMao.dentro = novoDentro;
+        }
+        if (action.fora != null) {
+          var novoFora = reordenar(donoMao.fora, action.fora);
+          if (!novoFora) return err('Ordem da mão inválida.');
+          donoMao.fora = novoFora;
+        }
+        state.lastEvent = { kind: 'reorder', actorId: actorId };
+        return OK;
+      }
+      case 'nextRound': {
+        if (!findPlayer(state, actorId)) {
+          return err('Jogador não está na sala.');
+        }
+        if (state.phase !== 'roundEnd') {
+          return err('A rodada ainda não acabou.');
+        }
+        state.round += 1;
+        dealRound(state, false); // redistribui N1, estrelas mantidas
+        state.lastEvent = { kind: 'novaRodada',
+          starterId: state.players[state.starterIdx].id,
+          round: state.round };
+        return OK;
+      }
+      case 'newMatch': {
+        if (!findPlayer(state, actorId)) {
+          return err('Jogador não está na sala.');
+        }
+        if (state.phase !== 'matchEnd') {
+          return err('A partida ainda não acabou.');
+        }
+        state.round = 1;
+        state.players.forEach(function (p) {
+          p.star = false; p.wins = 0;
+        });
+        state.matchWinnerId = null;
+        dealRound(state, true); // partida nova: sorteio de novo
+        state.lastEvent = { kind: 'sorteio',
+          starterId: state.players[state.starterIdx].id,
+          round: state.round, novaPartida: true };
+        return OK;
+      }
+      default:
+        return err('Ação desconhecida.');
+    }
+  }
+
+  /* Visão de um jogador: só nome/cor/estrela/vez dos outros e a
+     formação ativa pública — NUNCA quantas cartas o outro tem (nem
+     dentro, nem fora). A própria mão vai inteira. Detalhe privado do
+     último evento (qual carta voltou/estourou ao passar) só para o
+     dono; estouro da formação superada só para quem recolheu. */
+  function viewFor(state, playerId, presence) {
+    var eu = findPlayer(state, playerId);
+    var atual = currentPlayer(state);
+    var evento = state.lastEvent ? cloneJson(state.lastEvent) : null;
+    if (evento) {
+      if (evento.kind === 'play' && evento.superouId !== playerId) {
+        delete evento.estouradas;
+      }
+      if (evento.kind === 'pass' && evento.actorId !== playerId) {
+        delete evento.voltouUid;
+        delete evento.estourou;
+      }
+    }
+    return {
+      phase: state.phase,
+      escalada: !!state.escalada,
+      round: state.round,
+      youId: playerId,
+      currentId: atual ? atual.id : null,
+      starterId: state.players[state.starterIdx]
+        ? state.players[state.starterIdx].id : null,
+      sorteio: state.sorteio ? cloneJson(state.sorteio) : null,
+      canStart: canStart(state),
+      jogadores: state.players.length,
+      players: state.players.map(function (p, i) {
+        return { id: p.id, name: p.name, color: p.color,
+          star: !!p.star, wins: p.wins || 0,
+          connected: presence ? !!presence[p.id] : true,
+          isCurrent: state.phase === 'playing' && i === state.currentIdx,
+          isActiveOwner: !!(state.active &&
+            state.active.playerId === p.id) };
+      }),
+      you: eu ? { dentro: cloneJson(eu.dentro),
+        fora: cloneJson(eu.fora), saiu: cloneJson(eu.saiu),
+        star: !!eu.star, wins: eu.wins || 0 } : null,
+      active: state.active ? {
+        playerId: state.active.playerId,
+        cards: state.active.cards.map(function (c, i) {
+          return { uid: c.uid, deck: c.deck, idx: c.idx,
+            nivel: c.nivel, declared: state.active.declared[i] };
+        }),
+        cat: state.active.cat, nome: state.active.nome,
+        valor: state.active.valor, qtd: state.active.qtd
+      } : null,
+      passOptions: (eu && state.phase === 'playing' && atual &&
+          atual.id === playerId) ? passOptions(eu) : null,
+      roundWinnerId: state.roundWinnerId,
+      matchWinnerId: state.matchWinnerId,
+      lastEvent: evento,
+      seq: state.seq
+    };
+  }
+
+  /* ---------------- Relay público criptografado (MQTT) ----------------
+   * Quem cria a sala gera um segredo de 128 bits que só vai no convite
+   * (QR Code) ou no convite retido cifrado pela chave do código de 3
+   * letras. Os nomes dos tópicos MQTT são derivados de
+   * SHA-256(segredo) — o segredo nunca aparece no tópico — e cada
+   * mensagem é cifrada com AES-GCM usando o segredo como chave, então
+   * o servidor público só repassa texto cifrado. Todos publicam e
+   * escutam o mesmo tópico da sala (peer-to-peer).
+   *
+   * Servidor (broker): quem cria tenta os servidores na ordem da lista
+   * e fica no primeiro que responder; o índice desse servidor vai no
+   * convite. Quem entra conecta SOMENTE nesse servidor (com reconexão
+   * automática): cair para outro servidor não adiantaria, porque
+   * celulares em servidores diferentes nunca se encontram. */
+  var BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt'
+  ];
+
+  var B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  function bytesToB64url(bytes) {
+    var out = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
+      out += B64URL_CHARS[a >> 2];
+      out += B64URL_CHARS[((a & 3) << 4) | ((b || 0) >> 4)];
+      if (b != null) out += B64URL_CHARS[((b & 15) << 2) | ((c || 0) >> 6)];
+      if (c != null) out += B64URL_CHARS[c & 63];
+    }
+    return out;
+  }
+  function b64urlToBytes(text) {
+    var clean = String(text || '').replace(/[^A-Za-z0-9_-]/g, '');
+    var bytes = [], acc = 0, bits = 0;
+    for (var i = 0; i < clean.length; i++) {
+      var v = B64URL_CHARS.indexOf(clean[i]);
+      if (v === -1) continue;
+      acc = (acc << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; bytes.push((acc >> bits) & 255); }
+    }
+    return new Uint8Array(bytes);
+  }
+  function randomBytes(n) {
+    var bytes = new Uint8Array(n);
+    global.crypto.getRandomValues(bytes);
+    return bytes;
+  }
+  function randomHex(nBytes) {
+    return Array.prototype.map.call(randomBytes(nBytes), function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+
+  /* Convite: "<índice do servidor>.<segredo em base64url>" */
+  function encodeInvite(secretBytes, brokerIndex) {
+    return brokerIndex + '.' + bytesToB64url(secretBytes);
+  }
+  function decodeInvite(text) {
+    var raw = String(text || '').trim();
+    var m = raw.match(/entrar=([0-9]+\.[A-Za-z0-9_-]+)/) ||
+            raw.match(/^([0-9]+\.[A-Za-z0-9_-]+)$/);
+    if (!m) throw new Error('Esse convite não é um convite do jogo.');
+    var dot = m[1].indexOf('.');
+    var brokerIndex = Number(m[1].slice(0, dot));
+    var secret = b64urlToBytes(m[1].slice(dot + 1));
+    if (!(brokerIndex >= 0 && brokerIndex < BROKERS.length) ||
+        secret.length !== 16) {
+      throw new Error('Convite incompleto ou danificado.');
+    }
+    return { brokerIndex: brokerIndex, secret: secret };
+  }
+  function inviteUrl(baseUrl, secretBytes, brokerIndex) {
+    /* ?v=N força o celular de quem entra a buscar a página nova em vez
+       de uma cópia antiga guardada; o convite vai no #fragmento */
+    return String(baseUrl).split('#')[0].split('?')[0] +
+      '?v=' + VERSAO_ATUAL + '#entrar=' +
+      encodeInvite(secretBytes, brokerIndex);
+  }
+
+  /* Código curto da sala: 3 letras, sempre letras (nunca números nem
+     caractere especial), sem letras ambíguas (I/L/O ficam fora, pela
+     legibilidade). O código é independente do segredo da sala: nasce
+     sorteado, fica guardado na partida salva, viaja entre os pares e
+     pode ser trocado pela setinha ↻ sem desconectar ninguém. Como 3
+     letras colidem (23^3), quem gera confere antes se o código está
+     livre e quem entra pelo código confere os candidatos (ver
+     chooseCodeCandidates): se houver mais de uma sala com o mesmo
+     código, ele escolhe pela lista de quem já está nela. */
+  var ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+  function normalizeRoomCode(text) {
+    var clean = String(text || '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (clean.length !== 3) return null;
+    for (var i = 0; i < clean.length; i++) {
+      if (ROOM_CODE_CHARS.indexOf(clean[i]) === -1) return null;
+    }
+    return clean;
+  }
+  function randomRoomCode() {
+    var bytes = randomBytes(3), code = '';
+    for (var i = 0; i < 3; i++) {
+      code += ROOM_CODE_CHARS[bytes[i] % ROOM_CODE_CHARS.length];
+    }
+    return code;
+  }
+  function sha256Bytes(parts) {
+    var total = 0;
+    parts.forEach(function (part) { total += part.length; });
+    var buf = new Uint8Array(total), pos = 0;
+    parts.forEach(function (part) { buf.set(part, pos); pos += part.length; });
+    return global.crypto.subtle.digest('SHA-256', buf)
+      .then(function (hash) { return new Uint8Array(hash); });
+  }
+  /* O convite também fica guardado (retido) num tópico derivado do
+     hash do código, cifrado com chave derivada do próprio código
+     (PBKDF2): quem digita o código certo encontra e abre o convite;
+     o tópico não contém o código em claro nem o segredo. */
+  function roomCodeTopic(code) {
+    return sha256Bytes([new TextEncoder().encode(
+        'pipoca-codigo-topico-v1:' + code)])
+      .then(function (hash) {
+        var hex = Array.prototype.map.call(hash, function (b) {
+          return ('0' + b.toString(16)).slice(-2);
+        }).join('').slice(0, 32);
+        return 'pipoca1/codigo/' + hex;
+      });
+  }
+  function importCodeKey(code) {
+    return global.crypto.subtle.importKey('raw',
+      new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return global.crypto.subtle.deriveKey(
+          { name: 'PBKDF2',
+            salt: new TextEncoder().encode('pipoca-codigo-chave-v1'),
+            iterations: 100000, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false,
+          ['encrypt', 'decrypt']);
+      });
+  }
+  /* Conteúdo retido do código: JSON com o convite, o próprio código,
+     quando foi publicado (ts), quem já está na sala e a fase — é o que
+     permite conferir colisão de código. Código trocado pela ↻ deixa
+     um aviso de revogado no código antigo. */
+  function encryptInviteForCode(code, inviteText, meta) {
+    var iv = randomBytes(12);
+    var inner = JSON.stringify({
+      v: 1, invite: inviteText || null, code: code,
+      ts: (meta && meta.ts) || Date.now(),
+      revogado: !!(meta && meta.revogado),
+      nomes: (meta && meta.nomes) || [],
+      fase: (meta && meta.fase) || null
+    });
+    return importCodeKey(code).then(function (key) {
+      return global.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv,
+          additionalData: new TextEncoder().encode(
+            'pipoca-codigo-convite-v1') },
+        key, new TextEncoder().encode(inner));
+    }).then(function (cipher) {
+      return JSON.stringify({ v: 1, iv: bytesToB64url(iv),
+        data: bytesToB64url(new Uint8Array(cipher)) });
+    });
+  }
+  function decryptInviteWithCode(code, text) {
+    var env;
+    try { env = JSON.parse(text); } catch (e) { return Promise.resolve(null); }
+    if (!env || env.v !== 1 || typeof env.iv !== 'string' ||
+        typeof env.data !== 'string') return Promise.resolve(null);
+    return importCodeKey(code).then(function (key) {
+      return global.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64urlToBytes(env.iv),
+          additionalData: new TextEncoder().encode(
+            'pipoca-codigo-convite-v1') },
+        key, b64urlToBytes(env.data));
+    }).then(function (plain) {
+      var inner = JSON.parse(new TextDecoder().decode(plain));
+      if (!inner || inner.v !== 1) return null;
+      return { invite: inner.invite || null, code: inner.code || code,
+        ts: inner.ts || 0, revogado: !!inner.revogado,
+        nomes: Array.isArray(inner.nomes) ? inner.nomes : [],
+        fase: inner.fase || null };
+    }).catch(function () { return null; }); // código errado/adulterado
+  }
+  /* Dos convites retidos encontrados nos servidores para um código,
+     decide: salas distintas (segredos diferentes) viram candidatos —
+     quem entra escolhe se houver mais de uma; aviso de código trocado
+     mais novo que qualquer convite significa código antigo revogado. */
+  function chooseCodeCandidates(candidates) {
+    var porSegredo = {}, revogadoTs = -1;
+    (candidates || []).forEach(function (c) {
+      if (!c) return;
+      if (c.revogado) {
+        if ((c.ts || 0) > revogadoTs) revogadoTs = c.ts || 0;
+        return;
+      }
+      if (!c.invite) return;
+      var segredo;
+      try { segredo = bytesToB64url(decodeInvite(c.invite).secret); }
+      catch (e) { return; }
+      if (!porSegredo[segredo] || (c.ts || 0) > (porSegredo[segredo].ts || 0)) {
+        porSegredo[segredo] = c;
+      }
+    });
+    var salas = Object.keys(porSegredo).map(function (k) {
+      return porSegredo[k];
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (!salas.length) {
+      return revogadoTs >= 0 ? { revogado: true, salas: [] }
+        : { revogado: false, salas: [] };
+    }
+    if (revogadoTs > (salas[0].ts || 0) && salas.length === 1) {
+      return { revogado: true, salas: [] };
+    }
+    return { revogado: false, salas: salas };
+  }
+
+  function deriveTopics(secretBytes) {
+    return global.crypto.subtle.digest('SHA-256', secretBytes)
+      .then(function (hash) {
+        var hex = Array.prototype.map.call(new Uint8Array(hash),
+          function (b) {
+            return ('0' + b.toString(16)).slice(-2);
+          }).join('').slice(0, 32);
+        return { sala: 'pipoca1/' + hex + '/sala', room: hex };
+      });
+  }
+  function importRoomKey(secretBytes) {
+    return global.crypto.subtle.importKey('raw', secretBytes,
+      { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  }
+  function envelopeAad(from, to, seq) {
+    return new TextEncoder().encode(from + '|' + to + '|' + seq);
+  }
+  /* Envelope: campos de roteamento em claro (from/to/seq), conteúdo
+     cifrado. from/to/seq também vão como dados autenticados: mexer
+     neles invalida a mensagem. */
+  function encryptEnvelope(key, from, to, seq, message) {
+    var iv = randomBytes(12);
+    var plain = new TextEncoder().encode(JSON.stringify(message));
+    return global.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv: iv,
+        additionalData: envelopeAad(from, to, seq) },
+      key, plain).then(function (cipher) {
+        return JSON.stringify({
+          v: 1, from: from, to: to, seq: seq,
+          iv: bytesToB64url(iv),
+          data: bytesToB64url(new Uint8Array(cipher))
+        });
+      });
+  }
+  function decryptEnvelope(key, text) {
+    var env;
+    try { env = JSON.parse(text); } catch (e) { return Promise.resolve(null); }
+    if (!env || env.v !== 1 || typeof env.from !== 'string' ||
+        typeof env.to !== 'string' || typeof env.seq !== 'number' ||
+        typeof env.iv !== 'string' || typeof env.data !== 'string') {
+      return Promise.resolve(null);
+    }
+    return global.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: b64urlToBytes(env.iv),
+        additionalData: envelopeAad(env.from, env.to, env.seq) },
+      key, b64urlToBytes(env.data)).then(function (plain) {
+        var message = JSON.parse(new TextDecoder().decode(plain));
+        return { from: env.from, to: env.to, seq: env.seq,
+          message: message };
+      }).catch(function () { return null; }); // chave errada/adulterado
+  }
+
+  /* Dedupe limitado (QoS 1 pode entregar duplicado) e guarda de
+     sequência por remetente. */
+  function makeDeduper(limit) {
+    var seen = {}, order = [];
+    return {
+      isDuplicate: function (id) {
+        if (seen[id]) return true;
+        seen[id] = true; order.push(id);
+        if (order.length > (limit || 500)) delete seen[order.shift()];
+        return false;
+      }
+    };
+  }
+  function makeSeqGuard() {
+    var lastBySender = {};
+    return {
+      accept: function (sender, seq) {
+        if (typeof seq !== 'number') return false;
+        if (lastBySender[sender] != null && seq <= lastBySender[sender]) {
+          return false;
+        }
+        lastBySender[sender] = seq;
+        return true;
+      }
+    };
+  }
+
+  /* ---------------- Peer-to-peer: estado replicado ----------------
+   * Todos os celulares guardam o estado completo e aplicam as mesmas
+   * ações na mesma ordem. Cada ação replicada leva o número de
+   * sequência da partida (state.seq + 1) e o id de quem fez. Como o
+   * jogo é por turnos, só o jogador da vez age (além de
+   * entrar/sair/começar/avançar), então conflitos são raros:
+   * duplicada é ignorada, buraco pede sincronização (snapshot de
+   * qualquer par presente) e empate de sequência (dois entrando/
+   * começando ao mesmo tempo) resolve pelo menor id de ator — quem
+   * perde desfaz a própria, aplica a vencedora e tenta de novo.
+   * A aleatoriedade do motor usa rngState dentro do estado: mesmo
+   * estado + mesma ação = mesmo resultado em todos os celulares.
+   * Presença (quem está conectado) é local, fora do estado replicado. */
+  var VERSAO_ATUAL = 1;
+  var PROTO = 1;
+  function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
+  function sanitizeState(state) {
+    var copy = cloneJson(state);
+    if (typeof copy.seq !== 'number') copy.seq = 0;
+    copy.escalada = !!copy.escalada;
+    if (!Array.isArray(copy.players)) copy.players = [];
+    copy.players.forEach(function (p) {
+      if (!Array.isArray(p.dentro)) p.dentro = [];
+      if (!Array.isArray(p.fora)) p.fora = [];
+      if (!Array.isArray(p.saiu)) p.saiu = [];
+      p.star = !!p.star;
+      if (typeof p.wins !== 'number') p.wins = p.star ? 1 : 0;
+    });
+    ensurePlayerColors(copy);
+    if (typeof copy.round !== 'number') copy.round = 1;
+    if (typeof copy.starterIdx !== 'number') copy.starterIdx = 0;
+    if (typeof copy.currentIdx !== 'number') copy.currentIdx = 0;
+    if (copy.active !== null && typeof copy.active !== 'object') {
+      copy.active = null;
+    }
+    if (!Array.isArray(copy.rngExtra) || copy.rngExtra.length !== 3 ||
+        copy.rngExtra.some(function (w) { return typeof w !== 'number'; })) {
+      delete copy.rngExtra;
+    }
+    if (typeof copy.rngState !== 'number') copy.rngState = 0;
+    return copy;
+  }
+  /* Decide como quem chega entra, a partir do snapshot recebido. */
+  function planJoin(state, myId, name) {
+    var clean = String(name || '').trim().slice(0, 30);
+    var mine = findPlayer(state, myId);
+    if (mine) return { kind: 'resume', playerId: mine.id };
+    var sameName = state.players.filter(function (p) {
+      return p.name.toLowerCase() === clean.toLowerCase();
+    })[0];
+    if (sameName) return { kind: 'claim', playerId: sameName.id };
+    if (state.phase !== 'lobby') {
+      return { kind: 'error',
+        message: 'A partida já começou e não há um jogador chamado ' +
+          clean + ' nela. Confira o nome ou espere a próxima.' };
+    }
+    if (state.players.length >= MAX_JOGADORES) {
+      return { kind: 'error',
+        message: 'A sala já tem ' + MAX_JOGADORES + ' jogadores.' };
+    }
+    return { kind: 'add', playerId: myId };
+  }
+  /* Entrada explícita (código ou QR Code) manda no destino: mesmo
+     havendo partida salva de outra sala, entra na sala do convite. A
+     salva só é retomada pelo botão "Continuar partida salva". */
+  function entryDestination(saved, invite) {
+    if (!saved || !saved.secret || !invite || !invite.secret) {
+      return 'sem-salva';
+    }
+    return saved.secret === bytesToB64url(invite.secret)
+      ? 'mesma-sala' : 'outra-sala';
+  }
+  /* O convite encontrado pelo código tem que ser mesmo daquele código. */
+  function inviteMatchesCode(code, found) {
+    var normalized = normalizeRoomCode(code);
+    if (!normalized || !found || typeof found !== 'object') {
+      return Promise.resolve(false);
+    }
+    return Promise.resolve(normalizeRoomCode(found.code) === normalized &&
+      !found.revogado && !!found.invite);
+  }
+
+  function makePeer(opts) {
+    var peer = {
+      peerId: opts.peerId,
+      myId: opts.myId || opts.peerId,
+      name: opts.name || 'Jogador',
+      state: null,
+      presence: {}, // playerId -> {name, peer, last, offline}
+      joined: false
+    };
+    var send = opts.send || function () {};
+    var onChange = opts.onChange || function () {};
+    var onPresence = opts.onPresence || function () {};
+    var onIncompatible = opts.onIncompatible || function () {};
+    var getRoomCode = opts.getRoomCode || function () { return null; };
+    var onRoomCode = opts.onRoomCode || function () {};
+    var now = opts.now || function () { return Date.now(); };
+    var buffer = {}; // seq -> mensagem de ação esperando o buraco fechar
+    var lastApplied = null; // {seq, actor, action, prev} p/ resolver empate
+    var syncWanted = false;
+
+    function emit(to, msg) {
+      msg.proto = PROTO;
+      send(to, msg);
+    }
+    peer.emit = emit;
+    peer.seq = function () { return peer.state ? peer.state.seq : -1; };
+
+    peer.setGenesis = function (state) {
+      peer.state = sanitizeState(state);
+      peer.joined = true;
+      lastApplied = null;
+      buffer = {};
+      syncWanted = false;
+      onChange(peer.state, { kind: 'genesis' });
+    };
+    peer.adoptSnapshot = function (state) {
+      peer.state = sanitizeState(state);
+      lastApplied = null;
+      syncWanted = false;
+      onChange(peer.state, { kind: 'snapshot' });
+      processBuffer();
+    };
+    function codigoAtual() {
+      var c = getRoomCode();
+      return c && c.code ? { roomCode: c.code, roomCodeTs: c.ts || 0 } : {};
+    }
+    peer.requestSync = function (force) {
+      if (syncWanted && !force) return;
+      syncWanted = true;
+      emit('todos', Object.assign({ type: 'sync-request',
+        playerId: peer.myId, name: peer.name, haveSeq: peer.seq() },
+        codigoAtual()));
+    };
+    peer.announcePresence = function (to) {
+      emit(to || 'todos', Object.assign({ type: 'presenca',
+        playerId: peer.myId, name: peer.name, seq: peer.seq() },
+        codigoAtual()));
+    };
+    /* código trocado pela setinha ↻: avisa todos na sala, sem mexer no
+       estado do jogo nem desconectar ninguém */
+    peer.announceRoomCode = function (code, ts) {
+      emit('todos', { type: 'codigo-novo', playerId: peer.myId,
+        name: peer.name, roomCode: code, roomCodeTs: ts || Date.now() });
+    };
+    peer.askPresence = function () {
+      emit('todos', { type: 'quem-esta-ai', playerId: peer.myId,
+        name: peer.name });
+    };
+    peer.announceLeave = function () {
+      emit('todos', { type: 'sair', playerId: peer.myId, name: peer.name });
+    };
+
+    function commit(trial, actor, action, prev) {
+      peer.state = trial;
+      lastApplied = { seq: trial.seq, actor: actor,
+        action: cloneJson(action), prev: prev };
+      syncWanted = false;
+      onChange(peer.state, { kind: 'action', actor: actor, action: action });
+    }
+    /* Aplica localmente (validando numa cópia) e transmite p/ os outros. */
+    peer.doAction = function (action) {
+      if (!peer.state) return err('Ainda sincronizando com a sala…');
+      var trial = cloneJson(peer.state);
+      var result = applyAction(trial, peer.myId, action);
+      if (!result.ok) return result;
+      var prev = peer.state;
+      trial.seq = prev.seq + 1;
+      commit(trial, peer.myId, action, prev);
+      emit('todos', { type: 'acao', seq: trial.seq, actor: peer.myId,
+        playerId: peer.myId, name: peer.name,
+        action: cloneJson(action) });
+      processBuffer();
+      return result;
+    };
+
+    function applyRemote(msg) {
+      var trial = cloneJson(peer.state);
+      var result = applyAction(trial, msg.actor, msg.action);
+      if (!result.ok) { peer.requestSync(true); return false; }
+      var prev = peer.state;
+      trial.seq = msg.seq;
+      commit(trial, msg.actor, msg.action, prev);
+      return true;
+    }
+    function processBuffer() {
+      if (!peer.state) return;
+      var next = buffer[peer.state.seq + 1];
+      while (next) {
+        delete buffer[next.seq];
+        if (!applyRemote(next)) return;
+        next = buffer[peer.state.seq + 1];
+      }
+      Object.keys(buffer).forEach(function (k) {
+        if (Number(k) <= peer.state.seq) delete buffer[k];
+      });
+    }
+    function handleAction(msg) {
+      if (typeof msg.seq !== 'number' || !msg.action) return;
+      if (!peer.state) {
+        buffer[msg.seq] = msg;
+        peer.requestSync();
+        return;
+      }
+      if (msg.seq === peer.state.seq + 1) {
+        applyRemote(msg);
+        processBuffer();
+        return;
+      }
+      if (msg.seq > peer.state.seq + 1) {
+        buffer[msg.seq] = msg;
+        peer.requestSync();
+        return;
+      }
+      /* seq <= atual: duplicada — ou empate de sequência com outra ação */
+      if (msg.seq === peer.state.seq && lastApplied &&
+          msg.actor !== lastApplied.actor &&
+          JSON.stringify(msg.action) !== JSON.stringify(lastApplied.action) &&
+          String(msg.actor) < String(lastApplied.actor)) {
+        var mine = lastApplied;
+        peer.state = mine.prev;
+        lastApplied = null;
+        if (applyRemote(msg) && mine.actor === peer.myId) {
+          peer.doAction(mine.action); // se ainda valer, volta com seq novo
+        }
+        processBuffer();
+      }
+    }
+
+    peer.receive = function (from, msg) {
+      if (!msg || msg.proto !== PROTO) { onIncompatible(from, msg); return; }
+      var presenceWasKnown = !!(msg.playerId &&
+        peer.presence[msg.playerId] && !peer.presence[msg.playerId].offline);
+      if (msg.playerId) {
+        var before = peer.presence[msg.playerId];
+        peer.presence[msg.playerId] = {
+          name: msg.name || (before && before.name) || '?',
+          peer: from, last: now(), offline: msg.type === 'sair'
+        };
+        if (msg.type === 'presenca' || msg.type === 'sair') {
+          onPresence(peer.presence);
+        }
+      }
+      if (msg.roomCode) onRoomCode(msg.roomCode, msg.roomCodeTs || 0, from);
+      switch (msg.type) {
+        case 'codigo-novo':
+          break; // tratado acima, pelo onRoomCode
+        case 'acao':
+          handleAction(msg);
+          break;
+        case 'sync-request':
+          if (peer.state && peer.joined && from !== peer.peerId) {
+            emit(from, Object.assign({ type: 'snapshot',
+              playerId: peer.myId, name: peer.name, seq: peer.state.seq,
+              state: sanitizeState(peer.state) }, codigoAtual()));
+          }
+          break;
+        case 'snapshot':
+          if (msg.state && (!peer.state || msg.seq > peer.state.seq)) {
+            peer.adoptSnapshot(msg.state);
+          }
+          break;
+        case 'quem-esta-ai':
+          if (peer.state && peer.joined) peer.announcePresence(from);
+          break;
+        case 'presenca':
+          if (!presenceWasKnown && peer.state && peer.joined &&
+              msg.playerId !== peer.myId) {
+            peer.announcePresence(from);
+          }
+          break;
+        case 'sair':
+          break;
+        default:
+          break;
+      }
+    };
+    return peer;
+  }
+
+  var api = {
+    DECK_TABLE: DECK_TABLE, FORMACAO_NOMES: FORMACAO_NOMES,
+    MAX_JOGADORES: MAX_JOGADORES,
+    cardValues: cardValues, declaredOptions: declaredOptions,
+    validDeclared: validDeclared, fixedValue: fixedValue,
+    classifyFormation: classifyFormation,
+    compareFormation: compareFormation, superaFormacao: superaFormacao,
+    createGame: createGame, applyAction: applyAction, viewFor: viewFor,
+    canStart: canStart, passOptions: passOptions,
+    findPlayer: findPlayer, currentPlayer: currentPlayer,
+    PLAYER_COLORS: PLAYER_COLORS,
+    DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
+    playerColorInfo: playerColorInfo, pickPlayerColor: pickPlayerColor,
+    assignedPlayerColors: assignedPlayerColors,
+    ensurePlayerColors: ensurePlayerColors,
+    BROKERS: BROKERS, bytesToB64url: bytesToB64url,
+    b64urlToBytes: b64urlToBytes,
+    encodeInvite: encodeInvite, decodeInvite: decodeInvite,
+    inviteUrl: inviteUrl,
+    deriveTopics: deriveTopics, importRoomKey: importRoomKey,
+    ROOM_CODE_CHARS: ROOM_CODE_CHARS,
+    normalizeRoomCode: normalizeRoomCode,
+    randomRoomCode: randomRoomCode, roomCodeTopic: roomCodeTopic,
+    encryptInviteForCode: encryptInviteForCode,
+    decryptInviteWithCode: decryptInviteWithCode,
+    encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
+    makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
+    VERSAO_ATUAL: VERSAO_ATUAL, PROTO: PROTO,
+    makePeer: makePeer, planJoin: planJoin,
+    entryDestination: entryDestination,
+    inviteMatchesCode: inviteMatchesCode,
+    chooseCodeCandidates: chooseCodeCandidates,
+    sanitizeState: sanitizeState,
+    rand: rand, shuffle: shuffle
+  };
+  global.PIPOCA = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+
+  if (typeof document === 'undefined') return; // Node (testes): sem interface
+
+  /* ================= Interface (navegador) =================
+   * Só modo escuro. Tema pipoca: amarelo/laranja sobre fundo escuro.
+   * Só botões utilizáveis aparecem; Enviar só habilita quando a
+   * seleção forma uma formação válida que supera a ativa (respeitando
+   * a Escalada). Nomes sempre escapados e na cor do jogador. */
+  var $app = document.getElementById('app');
+  var $modal = document.getElementById('modal');
+  var $toast = document.getElementById('toast');
+
+  var ui = {
+    role: null,          // 'peer' quando está numa sala
+    myId: null,
+    view: null,
+    state: null,         // cópia local do estado replicado
+    peer: null,          // núcleo peer-to-peer (makePeer)
+    relay: null,         // transporte das mensagens (MQTT criptografado)
+    relayStatus: null,
+    pendingInvite: null, // convite vindo do QR Code (#entrar=...)
+    scanner: null,
+    wakeLock: null,
+    nomeDigitado: null,  // preserva o que a pessoa escreveu nos redesenhos
+    codigoDigitado: '',
+    inicioAberto: null,  // 'entrar' | null (expansão da tela inicial)
+    corInicial: null,    // cor escolhida antes de entrar
+    corInicialManual: false,
+    escaladaCriar: (function () {
+      try { return localStorage.getItem('pipoca-escalada') === '1'; }
+      catch (e) { return false; }
+    })(),
+    qrAberto: false,     // QR Code do convite (sala/pop-up)
+    conviteAberto: false,
+    selecionadas: [],    // [{uid, declared}] cartas de dentro tocadas
+    reorganizar: false,  // modo reorganizar a mão (tocar/tocar)
+    moverUid: null,      // carta esperando destino no reorganizar
+    suppressClickUntil: 0,
+    ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
+    buscaCodigo: null,
+    codigoCandidatos: null
+  };
+  try {
+    var corGuardada = localStorage.getItem('pipoca-cor');
+    if (corValida(corGuardada)) {
+      ui.corInicial = corGuardada;
+      ui.corInicialManual = true;
+    }
+  } catch (e) { /* sem localStorage: segue sem cor guardada */ }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  /* nome do jogador na cor que ele escolheu (variante legível) */
+  function nomeCorHtml(nome, corId) {
+    return '<span class="nome-jogador" style="color:' +
+      playerColorInfo(corId).texto + '">' + esc(nome) + '</span>';
+  }
+  function nomeDeHtml(p) {
+    return nomeCorHtml(p ? p.name : '?', p && p.color);
+  }
+  function nomeIdHtml(view, id) {
+    var p = view && view.players
+      ? view.players.filter(function (x) { return x.id === id; })[0]
+      : null;
+    return nomeDeHtml(p);
+  }
+  function nomeCorToastHtml(nome, corId) {
+    return '<span class="nome-jogador" style="color:' +
+      playerColorInfo(corId).hex + '">' + esc(nome) + '</span>';
+  }
+
+  var toastTimer = null;
+  function toast(msg, ms) {
+    $toast.textContent = msg;
+    $toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      $toast.classList.remove('show');
+    }, ms || 4200);
+  }
+  function toastHtml(html, ms) {
+    $toast.innerHTML = html;
+    $toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      $toast.classList.remove('show');
+    }, ms || 4200);
+  }
+
+  /* ---------- modal ---------- */
+  function openModal(html, classeExtra) {
+    $modal.innerHTML = '<div class="modal-caixa">' + html + '</div>';
+    $modal.className = 'modal aberto' +
+      (classeExtra ? ' ' + classeExtra : '');
+  }
+  function closeModal() {
+    stopScanner();
+    ui.conviteAberto = false;
+    $modal.className = 'modal';
+    $modal.innerHTML = '';
+  }
+  $modal.addEventListener('click', function (ev) {
+    if (ev.target === $modal) closeModal(); // tocar fora fecha
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
+      closeModal();
+    }
+  });
+
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function (lock) {
+      ui.wakeLock = lock;
+    }).catch(function () { /* sem suporte/permissão: segue sem */ });
+  }
+
+  /* Atualização automática: ao abrir, e ao voltar para a tela (no
+     máximo uma vez por minuto), busca o index.html sem cache e
+     compara a versão publicada (?v=N dos arquivos) com a que está
+     rodando. Havendo mais nova: na tela inicial ou na sala de espera
+     recarrega uma vez já na versão nova; no meio de uma partida NÃO
+     recarrega — só avisa uma vez. Anti-loop via sessionStorage. */
+  var atualizacaoUltimaChecagem = 0;
+  var atualizacaoAvisada = 0;
+  function emPartidaRolando() {
+    return !!(ui.role && ui.view && ui.view.phase !== 'lobby');
+  }
+  function verificarAtualizacao(forcar) {
+    var agora = Date.now();
+    if (!forcar && agora - atualizacaoUltimaChecagem < 60000) return;
+    if (typeof fetch !== 'function') return;
+    atualizacaoUltimaChecagem = agora;
+    fetch('index.html?verificar=' + agora, { cache: 'no-store' })
+      .then(function (r) { return r && r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var m = String(html).match(/app\.js\?v=(\d+)/) ||
+          String(html).match(/styles\.css\?v=(\d+)/);
+        if (!m) return;
+        var publicada = Number(m[1]);
+        if (!(publicada > VERSAO_ATUAL)) return;
+        if (emPartidaRolando()) {
+          if (atualizacaoAvisada !== publicada) {
+            atualizacaoAvisada = publicada;
+            toast('Há uma versão nova do jogo. Ela entra sozinha ' +
+              'na próxima abertura fora da partida.', 6000);
+          }
+          return;
+        }
+        var tentada = null;
+        try {
+          tentada = sessionStorage.getItem('pipoca-atualizacao-tentada');
+        } catch (e) { /* sem sessionStorage */ }
+        if (tentada === String(publicada)) return;
+        try {
+          sessionStorage.setItem('pipoca-atualizacao-tentada',
+            String(publicada));
+        } catch (e) { /* ok */ }
+        location.replace(location.pathname + '?v=' + publicada +
+          location.hash);
+      })
+      .catch(function () { /* sem internet: segue na versão atual */ });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (ui.role) requestWakeLock();
+    republicarCodigoComFrequencia(ui.relay, 30000);
+    verificarAtualizacao(false);
+  });
+
+  /* ---------- nome e cor antes de entrar ---------- */
+  function myName() {
+    var el = document.getElementById('nome');
+    var name = el ? el.value
+      : (ui.nomeDigitado != null ? ui.nomeDigitado
+          : (localStorage.getItem('pipoca-nome') || ''));
+    return String(name || '').trim().slice(0, 30);
+  }
+  function saveName() {
+    var n = myName();
+    if (n) {
+      try { localStorage.setItem('pipoca-nome', n); } catch (e) { /* ok */ }
+    }
+    return n;
+  }
+  function nomePreenchido(nome) {
+    return !!String(nome != null ? nome : myName()).trim();
+  }
+  /* Sem nome, Criar/Entrar/Ler QR Code ficam cinza (aria-disabled,
+     continuam tocáveis): tocar avisa "Preencha seu nome para entrar"
+     uma vez e foca o campo do nome, sem executar a ação. */
+  function avisarFaltaNome() {
+    toast('Preencha seu nome para entrar');
+    var aviso = document.getElementById('aviso-nome');
+    if (aviso) {
+      aviso.classList.remove('brilha');
+      void aviso.offsetWidth;
+      aviso.classList.add('brilha');
+    }
+    var campo = document.getElementById('nome');
+    if (campo) campo.focus();
+  }
+  function attrsExigeNome() {
+    return nomePreenchido() ? '' : ' aria-disabled="true" data-exige-nome';
+  }
+  function atualizarBotoesNome() {
+    var ok = nomePreenchido();
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-exige-nome],[data-criar-sala],' +
+        '[data-entrar-sala],[data-ler-qr]'),
+      function (btn) {
+        btn.classList.toggle('cinza-sem-nome', !ok);
+        if (ok) {
+          btn.removeAttribute('aria-disabled');
+          btn.removeAttribute('data-exige-nome');
+        } else {
+          btn.setAttribute('aria-disabled', 'true');
+          btn.setAttribute('data-exige-nome', '');
+        }
+      });
+    var aviso = document.getElementById('aviso-nome');
+    if (aviso) aviso.classList.toggle('oculta', ok);
+    atualizarBotaoEntrarCodigo();
+  }
+  function codigoCompleto(texto) {
+    return !!normalizeRoomCode(texto);
+  }
+  function atualizarBotaoEntrarCodigo() {
+    var btn = document.querySelector('[data-action="entrar-com-codigo"]');
+    if (!btn) return;
+    /* Entrar só habilita com o código completo (e nome preenchido) */
+    btn.disabled = !(nomePreenchido() &&
+      codigoCompleto(ui.codigoDigitado));
+    btn.classList.toggle('cinza-sem-nome', !nomePreenchido());
+  }
+  /* cor que vale ao criar/entrar: a escolhida manualmente, senão o
+     padrão do nome, senão azul */
+  function corParaEntrar() {
+    if (ui.corInicialManual && corValida(ui.corInicial)) {
+      return ui.corInicial;
+    }
+    return DEFAULT_PLAYER_COLORS[normalizePlayerName(myName())] || 'azul';
+  }
+  function colorDotHtml(p, view) {
+    var info = playerColorInfo(p.color);
+    if (view && p.id === view.youId) {
+      return '<button type="button" class="cor-bolinha tocavel" ' +
+        'style="background-color:' + info.hex +
+        '" data-action="escolher-cor" aria-label="Sua cor: ' +
+        esc(info.name) + '. Toque para trocar" title="Sua cor: ' +
+        esc(info.name) + ' — toque para trocar"></button>';
+    }
+    return '<span class="cor-bolinha" style="background-color:' +
+      info.hex + '" title="' + esc(p.name) + ': ' + esc(info.name) +
+      '"></span>';
+  }
+  function openColorPicker() {
+    if (ui.view && ui.role) {
+      var me = ui.view.players.filter(function (p) {
+        return p.id === ui.view.youId;
+      })[0];
+      var opcoes = PLAYER_COLORS.map(function (c) {
+        var dono = ui.view.players.filter(function (p) {
+          return p.color === c.id;
+        })[0];
+        var atual = dono && me && dono.id === me.id;
+        var sub = atual ? 'sua cor'
+          : dono ? nomeDeHtml(dono) + ' · trocar' : 'livre';
+        return '<button type="button" class="cor-opcao' +
+          (atual ? ' atual' : '') + '" data-action="trocar-cor" ' +
+          'data-cor="' + c.id + '" aria-label="' + esc(c.name) +
+          (atual ? ' (sua cor)'
+            : dono ? ' (de ' + esc(dono.name) + ', trocar)' : '') + '">' +
+          '<span class="cor-bolinha grande" style="background-color:' +
+          c.hex + '"></span><span class="cor-opcao-nome">' +
+          esc(c.name) + (atual ? ' ✓' : '') + '</span>' +
+          '<span class="cor-opcao-sub">' + sub + '</span></button>';
+      }).join('');
+      openModal('<h2>Sua cor</h2>' +
+        '<p class="legenda">Toque numa cor. Se for de outra pessoa, ' +
+        'vocês trocam.</p>' +
+        '<div class="cores-grade">' + opcoes + '</div>' +
+        '<button class="botao fantasma" data-action="fechar-modal">' +
+        'Fechar</button>');
+      return;
+    }
+    var atualId = corParaEntrar();
+    var opcoesInicio = PLAYER_COLORS.map(function (c) {
+      var atual = c.id === atualId;
+      return '<button type="button" class="cor-opcao' +
+        (atual ? ' atual' : '') + '" data-action="cor-inicial" ' +
+        'data-cor="' + c.id + '" aria-label="' + esc(c.name) +
+        (atual ? ' (sua cor)' : '') + '">' +
+        '<span class="cor-bolinha grande" style="background-color:' +
+        c.hex + '"></span><span class="cor-opcao-nome">' + esc(c.name) +
+        (atual ? ' ✓' : '') + '</span></button>';
+    }).join('');
+    openModal('<h2>Sua cor</h2>' +
+      '<div class="cores-grade">' + opcoesInicio + '</div>' +
+      '<button class="botao fantasma" data-action="fechar-modal">' +
+      'Fechar</button>');
+  }
+
+  /* ---------- cartas na tela ----------
+   * Imagens de cards-data.js (PIPOCA_CARTAS): carta em pé, metade
+   * ativa em cima e metade inativa esmaecida embaixo (como na prévia
+   * aprovada). N1 frente 0°, N2 frente 180°, N3 verso 0°, N4 verso
+   * 180°. Sem as imagens, a carta vira um bloco com os valores — o
+   * jogo continua jogável. */
+  function cartasImg() {
+    return global.PIPOCA_CARTAS || null;
+  }
+  function cartaSrc(card) {
+    var dados = cartasImg();
+    if (!dados || !dados.deck || !dados.deck[card.idx]) return null;
+    return card.nivel <= 2 ? dados.deck[card.idx].frente
+      : dados.deck[card.idx].verso;
+  }
+  function cartaGirada(card) {
+    return card.nivel === 2 || card.nivel === 4;
+  }
+  function cartaRotulo(card, declared) {
+    var v = cardValues(card.idx);
+    if (card.nivel === 1) return 'Pipoca ' + v.n1;
+    if (card.nivel === 2) return 'Pipoca ' + v.n2 + ' (Nível 2)';
+    if (card.nivel === 3) {
+      return 'Pipoca ' + v.n3[0] + ' ou ' + v.n3[1] + ' (Nível 3)' +
+        (declared != null ? ', declarada ' + declared : '');
+    }
+    return 'Curinga (Nível 4)' +
+      (declared != null ? ', declarado ' + declared : '');
+  }
+  /* opts: {classe, declared, selecionada, acao, extraAttrs} */
+  function cartaHtml(card, opts) {
+    opts = opts || {};
+    var src = cartaSrc(card);
+    var v = cardValues(card.idx);
+    var selo = opts.declared != null
+      ? '<span class="carta-declarado">' + opts.declared + '</span>'
+      : '<span class="carta-nivel">N' + card.nivel + '</span>';
+    var miolo = src
+      ? '<img class="carta-img' + (cartaGirada(card) ? ' girada' : '') +
+        '" src="' + src + '" alt="" draggable="false">'
+      : '<span class="carta-sem-img">' +
+        (card.nivel === 1 ? v.n1
+          : card.nivel === 2 ? v.n2
+          : card.nivel === 3 ? v.n3[0] + ' · ' + v.n3[1] : '?') +
+        '</span>';
+    var tag = opts.acao ? 'button' : 'div';
+    return '<' + tag + (opts.acao
+        ? ' type="button" data-action="' + opts.acao + '"'
+        : '') +
+      ' class="carta' + (opts.classe ? ' ' + opts.classe : '') +
+      (opts.selecionada ? ' selecionada' : '') +
+      '" data-uid="' + esc(card.uid) + '"' +
+      (opts.extraAttrs || '') +
+      ' aria-label="' + esc(cartaRotulo(card, opts.declared)) + '">' +
+      miolo + '<span class="carta-inativa" aria-hidden="true"></span>' +
+      selo + '</' + tag + '>';
+  }
+  function panelaHtml(comEstrela, classe) {
+    var dados = cartasImg();
+    var src = dados ? (comEstrela ? dados.panelaCom : dados.panelaSem)
+      : null;
+    return '<div class="panela' + (classe ? ' ' + classe : '') +
+      '" aria-label="Panela' + (comEstrela ? ' com estrela' : '') + '">' +
+      (src ? '<img class="carta-img" src="' + src +
+          '" alt="" draggable="false">'
+        : '<span class="carta-sem-img">Panela' +
+          (comEstrela ? ' ★' : '') + '</span>') +
+      (comEstrela ? '<span class="panela-estrela">★</span>' : '') +
+      '</div>';
+  }
+
+  /* ---------- QR: mostrar e ler ---------- */
+  function drawQr(canvas, text) {
+    var qr = null;
+    ['M', 'L'].forEach(function (level) {
+      if (qr) return;
+      try {
+        var q = global.qrcode(0, level);
+        q.addData(text);
+        q.make();
+        qr = q;
+      } catch (e) { /* tenta correção menor */ }
+    });
+    if (!qr) throw new Error('Código grande demais para QR Code.');
+    var count = qr.getModuleCount();
+    var quiet = 4;
+    var scale = Math.max(3, Math.floor(440 / (count + quiet * 2)));
+    var size = (count + quiet * 2) * scale;
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#000000';
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect((c + quiet) * scale, (r + quiet) * scale,
+            scale, scale);
+        }
+      }
+    }
+  }
+  function showQr(text) {
+    var canvas = document.getElementById('qr-canvas');
+    if (canvas) {
+      try { drawQr(canvas, text); }
+      catch (e) { canvas.style.display = 'none'; toast(e.message); }
+    }
+  }
+  function stopScanner() {
+    if (!ui.scanner) return;
+    clearInterval(ui.scanner.timer);
+    ui.scanner.stream.getTracks().forEach(function (t) { t.stop(); });
+    ui.scanner = null;
+  }
+  function openScanner(onResult, onCancel) {
+    openModal('<h2>Ler QR Code</h2>' +
+      '<p class="legenda">Aponte a câmera para o QR Code no outro ' +
+      'dispositivo.</p>' +
+      '<video id="scanner-video" class="scanner" playsinline muted>' +
+      '</video>' +
+      '<button class="botao secundario" ' +
+      'data-action="scanner-cancelar">Cancelar</button>');
+    var video = document.getElementById('scanner-video');
+    var cancelBtn = $modal.querySelector(
+      '[data-action="scanner-cancelar"]');
+    cancelBtn.addEventListener('click', function () {
+      stopScanner(); onCancel();
+    });
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      openModal('<h2>Câmera indisponível</h2><p class="legenda">Este ' +
+        'navegador não liberou a câmera. Entre com o código de 3 ' +
+        'letras.</p>' +
+        '<button class="botao" id="scanner-voltar">Voltar</button>');
+      document.getElementById('scanner-voltar')
+        .addEventListener('click', onCancel);
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } }, audio: false
+    }).then(function (stream) {
+      video.srcObject = stream;
+      video.play();
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      var timer = setInterval(function () {
+        if (video.readyState < 2 || !video.videoWidth) return;
+        var escala = Math.min(1, 1280 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * escala);
+        canvas.height = Math.round(video.videoHeight * escala);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var found = global.jsQR
+          ? global.jsQR(img.data, img.width, img.height) : null;
+        var texto = found && found.data ? found.data.trim() : '';
+        if (/entrar=[0-9]+\./.test(texto)) {
+          stopScanner();
+          onResult(texto);
+        }
+      }, 220);
+      ui.scanner = { stream: stream, timer: timer };
+    }).catch(function () {
+      openModal('<h2>Câmera não liberada</h2><p class="legenda">Não ' +
+        'consegui usar a câmera (permissão negada ou indisponível). ' +
+        'Sem problema: entre com o código de 3 letras.</p>' +
+        '<button class="botao" id="scanner-voltar">Voltar</button>');
+      document.getElementById('scanner-voltar')
+        .addEventListener('click', onCancel);
+    });
+  }
+
+  /* ---------- partida replicada: estado, persistência, presença --- */
+  function presenceMap() {
+    var map = {};
+    if (ui.myId) map[ui.myId] = true;
+    if (ui.peer) {
+      var now = Date.now();
+      Object.keys(ui.peer.presence).forEach(function (id) {
+        var p = ui.peer.presence[id];
+        if (!p.offline && now - p.last < 15000) map[id] = true;
+      });
+    }
+    return map;
+  }
+  function refreshView() {
+    if (ui.peer && ui.peer.state && ui.myId &&
+        findPlayer(ui.peer.state, ui.myId)) {
+      ui.state = ui.peer.state;
+      ui.view = viewFor(ui.peer.state, ui.myId, presenceMap());
+      /* seleção só vale para cartas que continuam dentro */
+      if (ui.view.you) {
+        var dentroUids = {};
+        ui.view.you.dentro.forEach(function (c) {
+          dentroUids[c.uid] = true;
+        });
+        ui.selecionadas = ui.selecionadas.filter(function (s) {
+          return dentroUids[s.uid];
+        });
+      }
+    }
+  }
+  function persistGame() {
+    if (!ui.peer || !ui.peer.state || !ui.peer.joined || !ui.relay) return;
+    try {
+      localStorage.setItem('pipoca-partida-v1', JSON.stringify({
+        state: sanitizeState(ui.peer.state),
+        myId: ui.myId,
+        peerId: ui.relay.peerId,
+        secret: bytesToB64url(ui.relay.secret),
+        brokerIndex: ui.relay.brokerIndex,
+        roomCode: ui.relay.roomCode || null,
+        roomCodeTs: ui.relay.roomCodeTs || 0,
+        name: ui.peer.name
+      }));
+    } catch (e) { /* armazenamento cheio/indisponível */ }
+  }
+  function savedGame() {
+    try {
+      var raw = localStorage.getItem('pipoca-partida-v1');
+      var saved = raw ? JSON.parse(raw) : null;
+      return saved && saved.state && saved.state.players &&
+        saved.state.players.length && saved.secret ? saved : null;
+    } catch (e) { return null; }
+  }
+  function apagarPartidaSalva() {
+    try { localStorage.removeItem('pipoca-partida-v1'); }
+    catch (e) { /* ok */ }
+  }
+  function onPeerChange(state, cause) {
+    ui.state = state;
+    if (ui.relay && ui.relay.joining && cause.kind === 'snapshot') {
+      decidirEntrada();
+    }
+    refreshView();
+    if (cause.kind === 'action' && cause.action &&
+        cause.action.type === 'addPlayer' && cause.actor !== ui.myId) {
+      var np = findPlayer(state, cause.actor);
+      if (np) {
+        toastHtml(nomeCorToastHtml(np.name, np.color) +
+          ' entrou na sala!');
+      }
+    }
+    anunciarEvento(state, cause);
+    persistGame();
+    if (ui.view) render();
+  }
+  function doAction(action) {
+    if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
+      toast('Ainda sincronizando com a sala…');
+      return false;
+    }
+    var result = ui.peer.doAction(action);
+    if (!result.ok) { toast(result.error); return false; }
+    refreshView();
+    render();
+    return true;
+  }
+
+  /* Avisos e animação do que acabou de acontecer, uma vez por ação
+     (state.seq): sorteio informado a todos, formação superada com
+     estouro girando/virando as cartas de quem recolheu, passe e
+     vitória. Reconectar com estado já conhecido não repete. */
+  function anunciarEvento(state, cause) {
+    if (!ui.view || state.seq === ui.ultimoEventoSeq) return;
+    var primeira = ui.ultimoEventoSeq === -1;
+    ui.ultimoEventoSeq = state.seq;
+    if (primeira && cause.kind !== 'action') return;
+    var ev = ui.view.lastEvent;
+    if (!ev) return;
+    var view = ui.view;
+    if (ev.kind === 'sorteio') {
+      toastHtml('Sorteio: ' + nomeCorToastHtml(
+        nomeDoJogador(view, ev.starterId),
+        corDoJogador(view, ev.starterId)) + ' começa!', 5000);
+    } else if (ev.kind === 'novaRodada') {
+      toastHtml('Rodada ' + ev.round + ': ' + nomeCorToastHtml(
+        nomeDoJogador(view, ev.starterId),
+        corDoJogador(view, ev.starterId)) + ' abre.', 4000);
+    } else if (ev.kind === 'play') {
+      if (ev.superouId === ui.myId && ev.estouradas &&
+          ev.estouradas.length) {
+        animarEstouro(ev.estouradas);
+      } else if (ev.superouId && ev.actorId !== ui.myId) {
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) + ' superou a formação de ' +
+          nomeCorToastHtml(nomeDoJogador(view, ev.superouId),
+            corDoJogador(view, ev.superouId)) + '.', 3500);
+      }
+      if (ev.vitoria && ev.actorId !== ui.myId) {
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) +
+          ' ficou sem Pipoca dentro e venceu a rodada!', 5000);
+      }
+    } else if (ev.kind === 'pass' && ev.actorId !== ui.myId) {
+      toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+        corDoJogador(view, ev.actorId)) + ' passou.', 3000);
+    } else if (ev.kind === 'pass' && ev.estourou) {
+      animarEstouro([ev.estourou]);
+    }
+  }
+  function nomeDoJogador(view, id) {
+    var p = view.players.filter(function (x) { return x.id === id; })[0];
+    return p ? p.name : '?';
+  }
+  function corDoJogador(view, id) {
+    var p = view.players.filter(function (x) { return x.id === id; })[0];
+    return p ? p.color : 'azul';
+  }
+  /* Animação de estouro: a carta gira 180° (N1→N2, N3→N4) ou vira a
+     face (N2→N3); estourou no N4, ela sai de vez. Mostra a carta no
+     nível de antes, anima, e troca para o nível novo no meio. */
+  function animarEstouro(estouradas) {
+    var caixa = document.getElementById('estouro-animacao');
+    if (!caixa) {
+      caixa = document.createElement('div');
+      caixa.id = 'estouro-animacao';
+      caixa.className = 'estouro-animacao';
+      document.body.appendChild(caixa);
+    }
+    caixa.innerHTML = '<div class="estouro-titulo">Estourou!</div>' +
+      '<div class="estouro-cartas">' + estouradas.map(function (e) {
+        return cartaHtml({ uid: e.uid, deck: e.deck, idx: e.idx,
+          nivel: e.de }, { classe: 'estourando' +
+            (e.de === 2 ? ' virando' : ' girando') });
+      }).join('') + '</div>' +
+      (estouradas.some(function (e) { return e.saiu; })
+        ? '<div class="estouro-sub">Curinga estourou: saiu de vez.</div>'
+        : '');
+    caixa.classList.remove('show');
+    void caixa.offsetWidth;
+    caixa.classList.add('show');
+    setTimeout(function () {
+      /* meio da animação: troca para o nível novo */
+      var els = caixa.querySelectorAll('.carta.estourando');
+      Array.prototype.forEach.call(els, function (el, i) {
+        var e = estouradas[i];
+        if (!e || e.saiu) {
+          if (el) el.classList.add('saiu');
+          return;
+        }
+        var nova = { uid: e.uid, deck: e.deck, idx: e.idx,
+          nivel: e.para };
+        var tmp = document.createElement('div');
+        tmp.innerHTML = cartaHtml(nova, { classe: 'estourando' });
+        el.innerHTML = tmp.firstChild.innerHTML;
+        el.setAttribute('aria-label', cartaRotulo(nova));
+      });
+    }, 450);
+    clearTimeout(caixa._timer);
+    caixa._timer = setTimeout(function () {
+      caixa.classList.remove('show');
+    }, 1900);
+  }
+
+  /* ---------- transporte das mensagens (MQTT criptografado) ---------- */
+  function statusConexaoAtual() {
+    if (!ui.role || !ui.relay) return null;
+    if (ui.relayStatus === 'conectado') {
+      return { cls: 'ok', texto: 'Conectado' };
+    }
+    if (ui.relayStatus === 'falhou') {
+      return { cls: 'ruim', texto: 'Sem conexão' };
+    }
+    return { cls: 'tentando', texto: 'Reconectando…' };
+  }
+  function atualizarBolinhaStatus() {
+    var el = document.getElementById('status-bolinha');
+    if (!el) return;
+    var st = statusConexaoAtual();
+    if (!st) {
+      el.className = 'status-bolinha oculta';
+      el.setAttribute('aria-label', '');
+      return;
+    }
+    el.className = 'status-bolinha ' + st.cls;
+    el.setAttribute('aria-label', 'Conexão: ' + st.texto);
+    el.title = st.texto;
+  }
+  function setRelayStatus(status) {
+    if (ui.relayStatus === status) { atualizarBolinhaStatus(); return; }
+    ui.relayStatus = status;
+    atualizarBolinhaStatus();
+    if (status === 'falhou' && ui.relay && ui.relay.joining) {
+      openModal('<h2>Não consegui conectar</h2>' +
+        '<p class="legenda">Confira a internet deste dispositivo — ' +
+        'continuo tentando de novo sozinho. Se não entrar, confira o ' +
+        'código com quem está na sala.</p>' +
+        '<button class="botao fantasma" ' +
+        'data-action="cancelar-entrada-servidor">Cancelar</button>');
+    }
+    if (ui.role && ui.view) render();
+  }
+
+  /* Conecta no servidor preferido; quem cria pode cair para os
+     próximos da lista (onlyPreferred=false). Quem entra usa só o
+     servidor do convite, com reconexão automática. */
+  function connectMqtt(preferredIndex, onlyPreferred, callbacks) {
+    var order = [preferredIndex];
+    if (!onlyPreferred) {
+      BROKERS.forEach(function (_, i) {
+        if (i !== preferredIndex) order.push(i);
+      });
+    }
+    var controller = {
+      client: null, brokerIndex: preferredIndex, connected: false,
+      publish: function (topic, payload, opts) {
+        if (controller.client) {
+          try {
+            controller.client.publish(topic, payload,
+              opts || { qos: 1 });
+          } catch (e) { /* reconexão cuida */ }
+        }
+      },
+      close: function () {
+        controller.closedByUs = true;
+        if (controller.client) {
+          try { controller.client.end(true); }
+          catch (e) { /* já fechado */ }
+        }
+      }
+    };
+    var attemptPos = 0;
+    function attempt() {
+      if (controller.closedByUs) return;
+      var idx = order[attemptPos];
+      controller.brokerIndex = idx;
+      setRelayStatus(controller.hadFailure && onlyPreferred ? 'falhou'
+        : attemptPos === 0 && !controller.everConnected
+          ? 'conectando' : 'reconectando');
+      var client = global.mqtt.connect(BROKERS[idx], {
+        clientId: 'pipoca-' + randomHex(8),
+        clean: true, keepalive: 30, connectTimeout: 8000,
+        reconnectPeriod: 0, resubscribe: true,
+        protocolVersion: 4 // MQTT 3.1.1: mais compatível nos brokers
+      });
+      controller.client = client;
+      var settled = false;
+      var timer = setTimeout(function () { failover(); }, 9000);
+      function failover() {
+        if (settled || controller.closedByUs) return;
+        settled = true;
+        clearTimeout(timer);
+        try { client.end(true); } catch (e) { /* ok */ }
+        attemptPos++;
+        if (attemptPos < order.length) attempt();
+        else {
+          controller.hadFailure = true;
+          setRelayStatus('falhou');
+          setTimeout(function () { attemptPos = 0; attempt(); }, 6000);
+        }
+      }
+      client.on('connect', function () {
+        if (controller.closedByUs) return;
+        settled = true;
+        clearTimeout(timer);
+        controller.connected = true;
+        controller.everConnected = true;
+        controller.brokerIndex = idx;
+        client.options.reconnectPeriod = 3000;
+        setRelayStatus('conectado');
+        callbacks.onConnect(controller);
+      });
+      client.on('reconnect', function () {
+        setRelayStatus('reconectando');
+      });
+      client.on('close', function () {
+        controller.connected = false;
+        if (!controller.everConnected) failover();
+        else if (!controller.closedByUs) setRelayStatus('reconectando');
+      });
+      client.on('error', function () {
+        if (!controller.everConnected) failover();
+      });
+      client.on('message', function (topic, payload) {
+        callbacks.onMessage(topic, payload.toString());
+      });
+    }
+    attempt();
+    return controller;
+  }
+
+  function relaySend(to, message) {
+    var relay = ui.relay;
+    if (!relay || !relay.mqtt || !relay.topics || !relay.key) return;
+    if (message.type === 'presenca' && !relay.mqtt.connected) return;
+    var from = relay.peerId + '/' + relay.session;
+    var seq = ++relay.seq;
+    relay.sendQueue = relay.sendQueue.then(function () {
+      return encryptEnvelope(relay.key, from, to, seq, message);
+    }).then(function (text) {
+      relay.mqtt.publish(relay.topics.sala, text);
+    }).catch(function () { /* próxima mensagem tenta de novo */ });
+  }
+  function relayReceive(topic, text) {
+    var relay = ui.relay;
+    if (!relay) return;
+    relay.recvQueue = relay.recvQueue.then(function () {
+      return decryptEnvelope(relay.key, text);
+    }).then(function (env) {
+      if (!env || ui.relay !== relay) return;
+      var fromPeer = String(env.from).split('/')[0];
+      if (fromPeer === relay.peerId) return; // eco da própria mensagem
+      if (!relay.seqGuard.accept(env.from, env.seq)) return; // duplicada
+      var msg = env.message || {};
+      if (topic !== relay.topics.sala || msg.proto !== PROTO) {
+        var agora = Date.now();
+        if (agora - (relay.incompatibleToastAt || 0) > 20000) {
+          relay.incompatibleToastAt = agora;
+          toast('Alguém está numa versão antiga do jogo. Peça para ' +
+            'recarregar a página — todos precisam estar na mesma ' +
+            'versão.');
+        }
+        return;
+      }
+      if (env.to !== 'todos' && env.to !== relay.peerId) return;
+      if (ui.peer) ui.peer.receive(fromPeer, msg);
+    }).catch(function () { /* mensagem inválida: descarta */ });
+  }
+  function stopRelay() {
+    if (!ui.relay) return;
+    clearInterval(ui.relay.pingTimer);
+    clearInterval(ui.relay.checkTimer);
+    clearInterval(ui.relay.joinTimer);
+    clearInterval(ui.relay.codeTimer);
+    clearInterval(ui.relay.codeFastTimer);
+    if (ui.relay.mqtt) ui.relay.mqtt.close();
+    ui.relay = null;
+    ui.relayStatus = null;
+    atualizarBolinhaStatus();
+  }
+  function newRelay(secret, brokerIndex, onlyBroker) {
+    return {
+      secret: secret, brokerIndex: brokerIndex, onlyBroker: onlyBroker,
+      topics: null, key: null, mqtt: null, seq: 0,
+      session: randomHex(6), sendQueue: Promise.resolve(),
+      recvQueue: Promise.resolve(), seqGuard: makeSeqGuard(),
+      peerId: null, roomCode: null, roomCodeTs: 0, codeTopic: null,
+      codePronto: true,
+      pingTimer: null, checkTimer: null, joinTimer: null,
+      codeTimer: null, codeFastTimer: null, codeFastUntil: 0,
+      joining: null, presenceSig: '', incompatibleToastAt: 0
+    };
+  }
+  function prepareRelay(relay) {
+    return Promise.resolve().then(function () {
+      return Promise.all([deriveTopics(relay.secret),
+        importRoomKey(relay.secret)]);
+    }).then(function (parts) {
+      relay.topics = parts[0];
+      relay.key = parts[1];
+      return relay.roomCode ? roomCodeTopic(relay.roomCode)
+        : Promise.resolve(null);
+    }).then(function (topic) {
+      relay.codeTopic = topic;
+      /* id estável deste aparelho nesta sala (mesmo lugar ao voltar) */
+      var storageKey = 'pipoca-aparelho-' + relay.topics.room;
+      relay.peerId = null;
+      try { relay.peerId = localStorage.getItem(storageKey); }
+      catch (e) { /* ok */ }
+      if (!relay.peerId) {
+        relay.peerId = 'j' + randomHex(8);
+        try { localStorage.setItem(storageKey, relay.peerId); }
+        catch (e) { /* ok */ }
+      }
+    });
+  }
+  /* Qualquer par que já entrou guarda o convite (cifrado com o código)
+     retido no servidor, para quem digitar o código curto encontrar a
+     sala. Republicado a cada conexão e a cada minuto por quem estiver
+     presente — o código não morre com a sala viva. */
+  function publishRoomCode(relay) {
+    if (!relay || !relay.mqtt || !relay.mqtt.connected ||
+        !relay.roomCode || !relay.codeTopic || !relay.codePronto) return;
+    if (!ui.peer || !ui.peer.joined) return;
+    var brokerIndex = relay.brokerIndex;
+    var code = relay.roomCode, topic = relay.codeTopic;
+    var nomes = ui.peer.state ? ui.peer.state.players.map(function (p) {
+      return p.name;
+    }) : [];
+    encryptInviteForCode(code, encodeInvite(relay.secret, brokerIndex),
+      { ts: Date.now(), nomes: nomes,
+        fase: ui.peer.state ? ui.peer.state.phase : null })
+      .then(function (payload) {
+        if (ui.relay === relay && relay.mqtt && relay.mqtt.connected &&
+            relay.brokerIndex === brokerIndex &&
+            relay.roomCode === code && relay.codeTopic === topic) {
+          relay.mqtt.publish(topic, payload, { qos: 1, retain: true });
+        }
+      }).catch(function () { /* daqui a um minuto republica */ });
+  }
+  /* Republicação frequente do código nos primeiros instantes (criar/
+     entrar/reconectar/abrir o convite): a cada 4s por 1 minuto,
+     depois volta ao ritmo calmo de 50s. */
+  function republicarCodigoComFrequencia(relay, duracaoMs) {
+    if (!relay) return;
+    relay.codeFastUntil = Math.max(relay.codeFastUntil || 0,
+      Date.now() + (duracaoMs || 60000));
+    publishRoomCode(relay);
+    if (relay.codeFastTimer) return;
+    relay.codeFastTimer = setInterval(function () {
+      if (ui.relay !== relay || Date.now() > relay.codeFastUntil) {
+        clearInterval(relay.codeFastTimer);
+        relay.codeFastTimer = null;
+        return;
+      }
+      publishRoomCode(relay);
+    }, 4000);
+  }
+  function publishCodeRevoked(relay, oldCode, oldTopic, ts) {
+    if (!relay || !relay.mqtt || !relay.mqtt.connected || !oldTopic) {
+      return;
+    }
+    encryptInviteForCode(oldCode, null, { ts: ts, revogado: true })
+      .then(function (payload) {
+        if (relay.mqtt && relay.mqtt.connected) {
+          relay.mqtt.publish(oldTopic, payload,
+            { qos: 1, retain: true });
+        }
+      }).catch(function () { /* o código novo já está valendo */ });
+  }
+  /* Adota um código para esta sala (sorteado, trocado pela ↻ ou
+     aprendido de outro par). Vale o mais recente; ninguém cai. */
+  function aplicarCodigoSala(code, ts, origem) {
+    var relay = ui.relay;
+    code = normalizeRoomCode(code);
+    if (!relay || !code) return false;
+    ts = ts || 0;
+    if (relay.roomCode === code) {
+      if (ts > relay.roomCodeTs) relay.roomCodeTs = ts;
+      return false;
+    }
+    if (relay.roomCode && ts < relay.roomCodeTs) return false;
+    if (relay.roomCode && ts === relay.roomCodeTs &&
+        code > relay.roomCode) return false;
+    var oldCode = relay.roomCode, oldTopic = relay.codeTopic;
+    relay.roomCode = code;
+    relay.roomCodeTs = ts;
+    relay.codePronto = true;
+    roomCodeTopic(code).then(function (topic) {
+      if (ui.relay !== relay || relay.roomCode !== code) return;
+      relay.codeTopic = topic;
+      if (origem === 'local' && oldCode && oldTopic) {
+        publishCodeRevoked(relay, oldCode, oldTopic, ts);
+      }
+      publishRoomCode(relay);
+      persistGame();
+      if (ui.view) render();
+      if (ui.conviteAberto) refreshInvite();
+    });
+    persistGame();
+    if (ui.view) render();
+    return true;
+  }
+  function clearRoomCode(relay) {
+    if (!relay || !relay.mqtt || !relay.mqtt.connected ||
+        !relay.codeTopic) return;
+    try {
+      relay.mqtt.publish(relay.codeTopic, '', { qos: 1, retain: true });
+    } catch (e) { /* sala acabando de qualquer jeito */ }
+  }
+  function setupPeer(relay, name) {
+    ui.peer = makePeer({
+      peerId: relay.peerId,
+      myId: relay.peerId,
+      name: name,
+      send: function (to, msg) { relaySend(to, msg); },
+      onChange: onPeerChange,
+      onPresence: function () {
+        var sig = JSON.stringify(presenceMap());
+        if (sig !== relay.presenceSig) {
+          relay.presenceSig = sig;
+          refreshView();
+          if (ui.view) render();
+        }
+      },
+      onIncompatible: function () { /* tratado em relayReceive */ },
+      getRoomCode: function () {
+        return ui.relay && ui.relay.roomCode
+          ? { code: ui.relay.roomCode, ts: ui.relay.roomCodeTs } : null;
+      },
+      onRoomCode: function (code, ts) {
+        aplicarCodigoSala(code, ts, 'par');
+      }
+    });
+    return ui.peer;
+  }
+  function connectRelay(relay) {
+    relay.mqtt = connectMqtt(relay.brokerIndex, relay.onlyBroker, {
+      onConnect: function (controller) {
+        relay.brokerIndex = controller.brokerIndex;
+        controller.client.subscribe(relay.topics.sala, { qos: 1 });
+        publishRoomCode(relay);
+        republicarCodigoComFrequencia(relay);
+        if (ui.peer) {
+          ui.peer.announcePresence();
+          ui.peer.requestSync(true); // pega ações que perdeu fora
+        }
+        persistGame();
+        if (ui.view) render();
+      },
+      onMessage: function (topic, text) { relayReceive(topic, text); }
+    });
+    clearInterval(relay.pingTimer);
+    clearInterval(relay.checkTimer);
+    clearInterval(relay.codeTimer);
+    relay.codeTimer = setInterval(function () {
+      publishRoomCode(relay);
+    }, 50000);
+    /* presença: heartbeat a cada 5s; quem some por 15s aparece
+       desconectado (sem sair da partida) */
+    relay.pingTimer = setInterval(function () {
+      if (ui.peer && ui.peer.joined) ui.peer.announcePresence();
+    }, 5000);
+    relay.checkTimer = setInterval(function () {
+      var sig = JSON.stringify(presenceMap());
+      if (sig !== relay.presenceSig) {
+        relay.presenceSig = sig;
+        refreshView();
+        if (ui.view) render();
+      }
+    }, 5000);
+  }
+  function startRelay(secret, brokerIndex, onlyBroker, name, roomCode,
+      roomCodeTs) {
+    stopRelay();
+    var relay = newRelay(secret, brokerIndex, onlyBroker);
+    relay.roomCode = normalizeRoomCode(roomCode);
+    relay.roomCodeTs = roomCodeTs || 0;
+    ui.relay = relay;
+    setRelayStatus('conectando');
+    return prepareRelay(relay).then(function () {
+      if (ui.relay !== relay) throw new Error('cancelado');
+      setupPeer(relay, name);
+      return relay;
+    });
+  }
+
+  /* ---------- criar sala / entrar / continuar ---------- */
+  function criarSala() {
+    var name = saveName();
+    if (!name) { avisarFaltaNome(); return; }
+    ui.pendingInvite = null;
+    limparHashConvite();
+    var secret = randomBytes(16);
+    startRelay(secret, 0, false, name, randomRoomCode(), Date.now())
+      .then(function (relay) {
+        if (ui.relay !== relay) return;
+        relay.codePronto = false; // confere se o código está livre
+        ui.role = 'peer';
+        ui.myId = relay.peerId;
+        ui.ultimoEventoSeq = -1;
+        var seedBytes = randomBytes(16), seed = [];
+        for (var si = 0; si < 4; si++) {
+          seed.push((seedBytes[si * 4] * 16777216 +
+            seedBytes[si * 4 + 1] * 65536 + seedBytes[si * 4 + 2] * 256 +
+            seedBytes[si * 4 + 3]) >>> 0);
+        }
+        ui.peer.setGenesis(createGame(name, seed, relay.peerId,
+          corParaEntrar(), ui.escaladaCriar));
+        connectRelay(relay);
+        conferirCodigoLivre(relay, 0);
+        persistGame();
+        requestWakeLock();
+        render();
+      }).catch(function () { setRelayStatus('falhou'); });
+  }
+  function continuarSalva() {
+    ui.pendingInvite = null;
+    limparHashConvite();
+    var saved = savedGame();
+    if (!saved) { toast('Nenhuma partida salva.'); return; }
+    var name = saveName() || saved.name || 'Jogador';
+    var secret = b64urlToBytes(saved.secret);
+    startRelay(secret, saved.brokerIndex || 0, true, name,
+        saved.roomCode, saved.roomCodeTs || 0)
+      .then(function (relay) {
+        if (ui.relay !== relay) return;
+        ui.role = 'peer';
+        ui.myId = saved.myId;
+        ui.peer.myId = saved.myId;
+        ui.ultimoEventoSeq = -1;
+        ui.peer.setGenesis(saved.state);
+        connectRelay(relay);
+        persistGame();
+        requestWakeLock();
+        render();
+        toast('Partida restaurada. Sincronizando com quem estiver ' +
+          'na sala…');
+      }).catch(function () { setRelayStatus('falhou'); });
+  }
+  function entrarNaSala(invite, codigoDigitado) {
+    if (ui.relay && ui.relay.joining && ui.relay.secret && invite.secret &&
+        bytesToB64url(ui.relay.secret) ===
+          bytesToB64url(invite.secret)) return;
+    var name = saveName();
+    if (!name) { avisarFaltaNome(); return; }
+    /* entrada explícita manda: mesmo com partida salva de outra sala,
+       entra nesta; a salva só é substituída depois de entrar de fato */
+    ui.pendingInvite = null;
+    limparHashConvite();
+    var destino = entryDestination(savedGame(), invite);
+    startRelay(invite.secret, invite.brokerIndex, true, name,
+        codigoDigitado || null, codigoDigitado ? Date.now() : 0)
+      .then(function (relay) {
+        if (ui.relay !== relay) return;
+        relay.joining = { name: name, color: corParaEntrar(),
+          since: Date.now(), probing: false, destino: destino,
+          inviteText: encodeInvite(invite.secret, invite.brokerIndex) };
+        ui.ultimoEventoSeq = -1;
+        openModal('<h2>Entrando na sala…</h2>' +
+          '<p class="legenda">Pedindo a partida a quem já está na ' +
+          'sala. Mantenha esta página aberta.</p>' +
+          '<button class="botao fantasma" ' +
+          'data-action="cancelar-entrada-servidor">Cancelar</button>');
+        connectRelay(relay);
+        relay.joinTimer = setInterval(function () {
+          if (ui.relay !== relay || !relay.joining) {
+            clearInterval(relay.joinTimer);
+            return;
+          }
+          if (ui.peer && !relay.joining.probing) {
+            ui.peer.requestSync(true);
+          }
+          if (Date.now() - relay.joining.since > 20000) {
+            clearInterval(relay.joinTimer);
+            relay.joining = null;
+            stopRelay();
+            ui.peer = null; ui.role = null; ui.view = null;
+            ui.myId = null;
+            openModal('<h2>Ninguém respondeu</h2>' +
+              '<p class="legenda">Não achei ninguém nesta sala. ' +
+              'Confira o código e se quem está jogando está com a ' +
+              'página aberta.' +
+              (savedGame()
+                ? ' Sua partida salva continua guardada neste ' +
+                  'dispositivo.'
+                : '') + '</p>' +
+              '<button class="botao" data-action="voltar-inicio">' +
+              'Voltar ao início</button>');
+          }
+        }, 2500);
+      }).catch(function () {
+        openModal('<h2>Não deu para entrar</h2><p class="legenda">Não ' +
+          'consegui preparar a conexão neste navegador.</p>' +
+          '<button class="botao" data-action="voltar-inicio">' +
+          'Voltar ao início</button>');
+      });
+  }
+  function concluirEntrada() {
+    ui.pendingInvite = null;
+    limparHashConvite();
+    var relay = ui.relay;
+    if (relay) {
+      relay.joining = null;
+      clearInterval(relay.joinTimer);
+    }
+    ui.role = 'peer';
+    ui.peer.joined = true;
+    ui.peer.announcePresence();
+    republicarCodigoComFrequencia(relay);
+    closeModal();
+    requestWakeLock();
+    toast('Você entrou na sala!');
+    refreshView();
+    persistGame();
+    render();
+  }
+  function falharEntrada(message) {
+    stopRelay();
+    ui.peer = null; ui.role = null; ui.view = null; ui.myId = null;
+    ui.state = null;
+    openModal('<h2>Não deu para entrar</h2><p class="legenda">' +
+      esc(message) + '</p>' +
+      '<button class="botao" data-action="voltar-inicio">' +
+      'Voltar ao início</button>');
+  }
+  /* Com o snapshot na mão, decide: retomar o lugar, assumir o nome que
+     estava desconectado, entrar como jogador novo ou recusar. */
+  function decidirEntrada() {
+    var relay = ui.relay;
+    if (!relay || !relay.joining || relay.joining.probing) return;
+    if (!relay.joining.settled) {
+      if (!relay.joining.settleTimer) {
+        relay.joining.settleTimer = setTimeout(function () {
+          if (ui.relay !== relay || !relay.joining) return;
+          relay.joining.settled = true;
+          decidirEntrada();
+        }, 600);
+      }
+      return;
+    }
+    var joining = relay.joining;
+    if (joining.inviteText &&
+        bytesToB64url(decodeInvite(joining.inviteText).secret) !==
+          bytesToB64url(relay.secret)) {
+      falharEntrada('Esse convite não é da sala que você pediu. ' +
+        'Confira o código e tente de novo.');
+      return;
+    }
+    var plan = planJoin(ui.peer.state, relay.peerId, joining.name);
+    if (plan.kind === 'error') { falharEntrada(plan.message); return; }
+    if (plan.kind === 'resume') {
+      ui.myId = plan.playerId;
+      ui.peer.myId = plan.playerId;
+      concluirEntrada();
+      return;
+    }
+    if (plan.kind === 'claim') {
+      joining.probing = true;
+      ui.peer.askPresence();
+      setTimeout(function () {
+        if (ui.relay !== relay || !relay.joining) return;
+        var p = ui.peer.presence[plan.playerId];
+        if (p && !p.offline && Date.now() - p.last < 10000 &&
+            p.peer !== relay.peerId) {
+          falharEntrada('Já há um jogador chamado ' + joining.name +
+            ' conectado na sala. Escolha outro nome e entre de novo.');
+          return;
+        }
+        ui.myId = plan.playerId;
+        ui.peer.myId = plan.playerId;
+        concluirEntrada();
+      }, 1300);
+      return;
+    }
+    ui.myId = relay.peerId;
+    ui.peer.myId = relay.peerId;
+    var result = ui.peer.doAction({ type: 'addPlayer',
+      player: { id: relay.peerId, name: joining.name,
+        color: joining.color || null } });
+    if (!result.ok) { falharEntrada(result.error); return; }
+    concluirEntrada();
+  }
+  function inviteQrText() {
+    if (!ui.relay || !ui.relay.secret) return '';
+    return inviteUrl(location.href, ui.relay.secret,
+      ui.relay.brokerIndex);
+  }
+  function joinedPlayersHtml() {
+    if (!ui.view || !ui.view.players) return '';
+    var chips = ui.view.players.map(function (p) {
+      return '<span class="chip-entrou' + (p.connected ? '' : ' fora') +
+        '">' + colorDotHtml(p, ui.view) + nomeDeHtml(p) +
+        (p.star ? ' <span class="estrela">★</span>' : '') +
+        (p.id === ui.view.youId ? ' (você)' : '') +
+        (p.connected ? '' : ' · desconectado') + '</span>';
+    }).join('');
+    return '<div class="quem-entrou"><p class="quem-entrou-titulo">' +
+      'Quem já entrou: ' + ui.view.players.length + '</p>' +
+      '<div class="chips-entrou">' + chips + '</div></div>';
+  }
+  /* Bloco do convite: código grande com ↻, quem já entrou, selo da
+     Escalada e o QR Code (só quando toca em Mostrar QR Code). */
+  function inviteBlockHtml() {
+    var code = ui.relay && ui.relay.roomCode;
+    return (code
+        ? '<div class="codigo-sala-destaque"><span>Código da sala</span>' +
+          '<div class="codigo-sala-linha"><strong>' + esc(code) +
+          '</strong>' +
+          '<button type="button" class="atualizar-codigo" ' +
+          'data-action="atualizar-codigo" ' +
+          'aria-label="Atualizar o código da sala" ' +
+          'title="Atualizar o código da sala">↻</button></div></div>'
+        : '') +
+      joinedPlayersHtml() +
+      (ui.view && ui.view.escalada
+        ? '<p class="escalada-selo">Escalada ligada</p>' : '') +
+      '<div class="convite-acoes">' +
+      '<button class="botao secundario mostrar-qr" ' +
+      'data-action="alternar-qr" aria-expanded="' +
+      (ui.qrAberto ? 'true' : 'false') + '">' +
+      (ui.qrAberto ? 'Esconder QR Code' : 'Mostrar QR Code') +
+      '</button></div>' +
+      (ui.qrAberto ? '<canvas id="qr-canvas" class="qr"></canvas>' : '');
+  }
+  function refreshInvite() {
+    if (ui.conviteAberto && $modal.classList.contains('aberto')) {
+      openInviteModal(true);
+    } else {
+      render();
+    }
+    if (ui.qrAberto) showQr(inviteQrText());
+  }
+  function openInviteModal(manter) {
+    if (!manter) ui.qrAberto = false;
+    ui.conviteAberto = true;
+    if (!manter) republicarCodigoComFrequencia(ui.relay, 30000);
+    openModal('<h2>Convite para a sala</h2>' +
+      (ui.relayStatus === 'conectado' ? ''
+        : '<p class="legenda">Conectando… quem digitar o código entra ' +
+          'assim que conectar.</p>') +
+      inviteBlockHtml() +
+      '<button class="botao fantasma" data-action="fechar-modal">' +
+      'Fechar</button>');
+    if (ui.qrAberto) showQr(inviteQrText());
+  }
+  function acceptInvite(text, codigoDigitado) {
+    var invite;
+    try { invite = decodeInvite(text); }
+    catch (e) { toast(e.message); return; }
+    limparHashConvite();
+    if (!saveName()) {
+      /* sem nome ainda: tela do nome, com o convite guardado */
+      ui.pendingInvite = encodeInvite(invite.secret, invite.brokerIndex);
+      closeModal();
+      render();
+      return;
+    }
+    ui.pendingInvite = null;
+    entrarNaSala(invite, codigoDigitado);
+  }
+
+  /* Procura salas pelo código curto nos servidores conhecidos, em
+     paralelo, e junta os candidatos (colisão de 3 letras pode ter
+     duas salas; quem entra escolhe pelos nomes). */
+  var codeLookup = null;
+  function cancelCodeLookup() {
+    if (!codeLookup) return;
+    codeLookup.cancelled = true;
+    codeLookup.clients.forEach(function (c) {
+      try { c.end(true); } catch (e) { /* ok */ }
+    });
+    codeLookup = null;
+  }
+  function findCodeCandidates(code, maxMs) {
+    return roomCodeTopic(code).then(function (topic) {
+      return new Promise(function (resolve) {
+        if (!global.mqtt) return resolve({ revogado: false, salas: [] });
+        var lookup = { cancelled: false, clients: [] };
+        codeLookup = lookup;
+        var candidatos = [], done = false, graceTimer = null;
+        function finish() {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          clearTimeout(graceTimer);
+          lookup.clients.forEach(function (c) {
+            try { c.end(true); } catch (e) { /* ok */ }
+          });
+          if (codeLookup === lookup) codeLookup = null;
+          resolve(lookup.cancelled ? 'cancelado'
+            : chooseCodeCandidates(candidatos));
+        }
+        var timer = setTimeout(finish, maxMs || 15000);
+        BROKERS.forEach(function (url) {
+          var client;
+          try {
+            client = global.mqtt.connect(url, {
+              clientId: 'pipoca-codigo-' + randomHex(8),
+              clean: true, keepalive: 30, connectTimeout: 8000,
+              reconnectPeriod: 0, protocolVersion: 4
+            });
+          } catch (e) { return; }
+          lookup.clients.push(client);
+          client.on('connect', function () {
+            client.subscribe(topic, { qos: 1 });
+          });
+          client.on('message', function (t, payload) {
+            if (t !== topic || done) return;
+            var text = payload.toString();
+            if (!text) return; // retido limpo (sala encerrada)
+            decryptInviteWithCode(code, text).then(function (found) {
+              if (!found || done) return;
+              candidatos.push(found);
+              if (!graceTimer) graceTimer = setTimeout(finish, 2500);
+            });
+          });
+          client.on('error', function () { /* outro servidor responde */ });
+        });
+        if (!lookup.clients.length) finish();
+      });
+    });
+  }
+  /* Antes de adotar um código sorteado/trocado, confere se já há outra
+     sala viva com ele; se houver, sorteia outro. Servidor inacessível
+     não trava: adota e publica mesmo assim. */
+  function conferirCodigoLivre(relay, tentativas) {
+    var code = relay.roomCode;
+    if (!code) { relay.codePronto = true; return; }
+    findCodeCandidates(code, 3000).then(function (resultado) {
+      if (ui.relay !== relay || relay.roomCode !== code) return;
+      var meuSegredo = bytesToB64url(relay.secret);
+      var ocupada = resultado && resultado.salas && resultado.salas.some(
+        function (sala) {
+          var segredo = null;
+          try {
+            segredo = bytesToB64url(decodeInvite(sala.invite).secret);
+          } catch (e) { /* convite inválido não ocupa */ }
+          return segredo && segredo !== meuSegredo &&
+            Date.now() - (sala.ts || 0) < 10 * 60 * 1000;
+        });
+      if (ocupada && tentativas < 6) {
+        aplicarCodigoSala(randomRoomCode(), Date.now(), 'local');
+        relay.codePronto = false;
+        conferirCodigoLivre(relay, tentativas + 1);
+        return;
+      }
+      relay.codePronto = true;
+      republicarCodigoComFrequencia(relay);
+      if (ui.view) render();
+    }).catch(function () {
+      if (ui.relay === relay) {
+        relay.codePronto = true;
+        republicarCodigoComFrequencia(relay);
+      }
+    });
+  }
+  function gerarNovoCodigo() {
+    var relay = ui.relay;
+    if (!relay || !ui.peer || !ui.peer.joined) return;
+    var novo = randomRoomCode();
+    while (novo === relay.roomCode) novo = randomRoomCode();
+    var ts = Date.now();
+    aplicarCodigoSala(novo, ts, 'local');
+    relay.codePronto = false;
+    ui.peer.announceRoomCode(novo, ts);
+    conferirCodigoLivre(relay, 0);
+    toast('Código novo da sala: ' + novo);
+    refreshInvite();
+  }
+  function enterByCode(rawCode) {
+    if (!nomePreenchido()) {
+      if ($modal.classList.contains('aberto')) {
+        toast('Preencha seu nome para entrar');
+      } else {
+        avisarFaltaNome();
+      }
+      return;
+    }
+    var code = normalizeRoomCode(rawCode);
+    if (!code) {
+      toast('O código tem 3 letras. Confira e tente de novo.');
+      return;
+    }
+    saveName();
+    /* código recém-criado pode levar segundos para aparecer no
+       servidor: repete a busca por até ~18s, cancelável */
+    var busca = { cancelada: false };
+    ui.buscaCodigo = busca;
+    var limite = Date.now() + 18000;
+    var tentativa = 0;
+    function mostrarProcurando() {
+      openModal('<h2>Procurando a sala…</h2>' +
+        '<p class="legenda">Código <strong>' + esc(code) + '</strong>. ' +
+        (tentativa === 0
+          ? 'Um instante.'
+          : 'Ainda procurando — se o código acabou de ser criado, ' +
+            'ele pode levar alguns segundos para funcionar.') + '</p>' +
+        '<button class="botao fantasma" ' +
+        'data-action="cancelar-busca-codigo">Cancelar</button>');
+    }
+    function tentar() {
+      if (busca.cancelada) return;
+      mostrarProcurando();
+      tentativa++;
+      findCodeCandidates(code, 6000).then(function (resultado) {
+        if (busca.cancelada || resultado === 'cancelado') return;
+        if (!resultado.revogado && !resultado.salas.length &&
+            Date.now() < limite) {
+          setTimeout(tentar, 800);
+          return;
+        }
+        resolverBuscaCodigo(code, resultado);
+      }).catch(function () {
+        if (busca.cancelada) return;
+        if (Date.now() < limite) { setTimeout(tentar, 800); return; }
+        toast('Não achei sala com esse código. Confira as letras e ' +
+          'tente de novo.');
+        closeModal();
+      });
+    }
+    tentar();
+  }
+  function resolverBuscaCodigo(code, resultado) {
+    if (resultado.revogado) {
+      openModal('<h2>Esse código foi trocado</h2>' +
+        '<p class="legenda">Quem está na sala gerou um código novo e ' +
+        'o <strong>' + esc(code) + '</strong> não vale mais. Peça o ' +
+        'código novo a quem está jogando.</p>' +
+        '<button class="botao" data-action="entrar-sala">' +
+        'Tentar de novo</button>' +
+        '<button class="botao fantasma" data-action="cancelar-entrada">' +
+        'Cancelar</button>');
+      return;
+    }
+    if (!resultado.salas.length) {
+      openModal('<h2>Não achei a sala</h2>' +
+        '<p class="legenda">Não achei sala com esse código. Confira ' +
+        'as letras e tente de novo — ou peça a quem está na sala ' +
+        'para tocar na setinha ↻ ao lado do código e mandar o ' +
+        'código novo.' +
+        (savedGame()
+          ? ' Sua partida salva continua guardada neste dispositivo.'
+          : '') + '</p>' +
+        '<button class="botao" data-action="entrar-sala">' +
+        'Tentar de novo</button>' +
+        '<button class="botao fantasma" data-action="cancelar-entrada">' +
+        'Cancelar</button>');
+      return;
+    }
+    if (resultado.salas.length > 1) {
+      ui.codigoCandidatos = { code: code, salas: resultado.salas };
+      var opcoes = resultado.salas.map(function (sala, i) {
+        var nomes = sala.nomes && sala.nomes.length
+          ? sala.nomes.join(', ') : 'jogadores sem nome no convite';
+        return '<button class="botao grande" ' +
+          'data-action="escolher-sala-codigo" data-id="' + i + '">' +
+          'Sala de ' + esc(nomes) +
+          (sala.fase && sala.fase !== 'lobby' ? ' (jogando)' : '') +
+          '</button>';
+      }).join('');
+      openModal('<h2>Tem mais de uma sala com esse código</h2>' +
+        '<p class="legenda">Confira quem já está na sua sala e toque ' +
+        'nela:</p>' + opcoes +
+        '<button class="botao fantasma" data-action="cancelar-entrada">' +
+        'Cancelar</button>');
+      return;
+    }
+    acceptInvite(resultado.salas[0].invite, code);
+  }
+
+  /* ---------- Como jogar (sucinto, atualizado com o jogo) ---------- */
+  function regrasHtml() {
+    var escalada = ui.view ? ui.view.escalada : ui.escaladaCriar;
+    return '<h2>Como jogar</h2>' +
+      '<div class="regras">' +
+      '<p><strong>Objetivo:</strong> apresentar uma formação e ficar ' +
+      'sem nenhuma Pipoca dentro da Panela. A 1ª vitória põe a ' +
+      'estrela ★ na sua Panela; a 2ª vence a partida.</p>' +
+      '<p><strong>Jogadores:</strong> número par (2, 4, 6... até 20). ' +
+      'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1. ' +
+      'As de <em>dentro</em> da Panela jogam; as de <em>fora</em>, ' +
+      'não. Ninguém vê quantas cartas o outro tem.</p>' +
+      '<p><strong>Formações</strong> (da mais fraca à mais forte): ' +
+      'carta única &lt; sequência de duas &lt; sequência de três ' +
+      '&lt; par &lt; trinca. Na mesma formação, maior valor ganha ' +
+      '(sequência pelo maior número; não dá a volta: 16 é o maior).' +
+      '</p>' +
+      (escalada
+        ? '<p><strong>Escalada ligada:</strong> a resposta mantém a ' +
+          'quantidade de cartas ou acrescenta só uma (1→1 ou 2; ' +
+          '2→2 ou 3; 3→3). A abertura pode ter qualquer tamanho.</p>'
+        : '<p><strong>Sem Escalada:</strong> pode responder com ' +
+          'qualquer formação mais forte, de qualquer tamanho.</p>') +
+      '<p><strong>Na sua vez:</strong> toque em até 3 cartas de ' +
+      'dentro, declare os valores e envie uma formação que supere a ' +
+      'da mesa — ou passe. No Nível 3 declare um dos dois valores ' +
+      'impressos; o curinga do Nível 4 vale qualquer número de 1 ' +
+      'a 16.</p>' +
+      '<p><strong>Formação superada:</strong> o dono recolhe as ' +
+      'cartas e cada uma <em>estoura</em> — sobe de nível (gira ou ' +
+      'vira a face). Estourar no Nível 4: a carta sai de vez e ' +
+      'nunca volta.</p>' +
+      '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
+      'uma carta de fora para dentro, no mesmo nível (curinga nunca ' +
+      'volta; sem carta elegível fora, estoura uma de dentro). O ' +
+      'dono da formação põe aquelas cartas fora, sem mudar de ' +
+      'nível, e abre-se uma nova disputa.</p>' +
+      '<p><strong>Começo:</strong> na 1ª rodada, sorteio. Nas ' +
+      'seguintes, quem abre gira para o próximo da ordem. Nova ' +
+      'rodada redistribui as cartas no Nível 1, mantendo as ' +
+      'estrelas.</p>' +
+      '<p>Arraste as cartas da sua mão para reorganizar, ou toque em ' +
+      '<em>Reorganizar</em> e toque em duas cartas para trocar.</p>' +
+      '</div>' +
+      '<button class="botao" data-action="fechar-modal">Entendi</button>';
+  }
+  function abrirRegras() {
+    openModal(regrasHtml(), 'modal-regras');
+  }
+
+  /* ---------- tela inicial ---------- */
+  function nomeCampoHtml() {
+    var nome = ui.nomeDigitado != null ? ui.nomeDigitado
+      : (localStorage.getItem('pipoca-nome') || '');
+    var cor = playerColorInfo(corParaEntrar());
+    return '<label class="campo-nome"><span>Seu nome</span>' +
+      '<span class="nome-linha">' +
+      '<button type="button" class="cor-bolinha tocavel" ' +
+      'style="background-color:' + cor.hex + '" ' +
+      'data-action="escolher-cor" aria-label="Sua cor: ' +
+      esc(cor.name) + '. Toque para trocar" title="Sua cor: ' +
+      esc(cor.name) + ' — toque para trocar"></button>' +
+      '<input id="nome" class="entrada" maxlength="30" ' +
+      'placeholder="Como vão te chamar na sala" value="' + esc(nome) +
+      '" autocomplete="name" enterkeyhint="go"></span></label>' +
+      '<p id="aviso-nome" class="aviso-nome' +
+      (nomePreenchido(nome) ? ' oculta' : '') +
+      '">Preencha seu nome para entrar</p>';
+  }
+  function renderHome() {
+    atualizarBolinhaStatus();
+    atualizarBotaoConvite();
+    if (ui.pendingInvite) return renderInviteLanding();
+    var salva = savedGame();
+    var nomeOk = nomePreenchido(
+      ui.nomeDigitado != null ? ui.nomeDigitado
+        : (localStorage.getItem('pipoca-nome') || ''));
+    var cinza = nomeOk ? '' : ' cinza-sem-nome';
+    var entrarAberto = ui.inicioAberto === 'entrar';
+    $app.innerHTML =
+      '<section class="inicio">' +
+      '<h1 class="titulo-jogo">Pipoca</h1>' +
+      '<p class="subtitulo">Estoure, supere e esvazie a Panela.</p>' +
+      nomeCampoHtml() +
+      '<div class="inicio-botoes">' +
+      (salva
+        ? '<button type="button" class="botao grande continuar' +
+          cinza + '" data-action="continuar-salva" data-criar-sala' +
+          attrsExigeNome() + '>Continuar partida salva</button>'
+        : '') +
+      /* Criar uma sala + faixinha da Escalada grudada embaixo:
+         texto e chave juntos no meio, acende dourado quando ligada */
+      '<div class="criar-bloco">' +
+      '<button type="button" class="botao grande criar' + cinza +
+      '" data-action="criar-sala" data-criar-sala' + attrsExigeNome() +
+      '>Criar uma sala</button>' +
+      '<button type="button" class="escalada-opcao' +
+      (ui.escaladaCriar ? ' ligada' : '') +
+      '" data-action="alternar-escalada" role="switch" ' +
+      'aria-checked="' + (ui.escaladaCriar ? 'true' : 'false') +
+      '" aria-label="Escalada: a resposta mantém a quantidade ou ' +
+      'acrescenta só uma carta">' +
+      '<span class="escalada-texto">Escalada</span>' +
+      '<span class="escalada-interruptor" aria-hidden="true">' +
+      '<span class="escalada-bolinha"></span></span></button>' +
+      '</div>' +
+      '<button type="button" class="botao grande entrar' + cinza +
+      '" data-action="entrar-sala" data-entrar-sala' + attrsExigeNome() +
+      ' aria-expanded="' + (entrarAberto ? 'true' : 'false') + '">' +
+      'Entrar numa sala</button>' +
+      (entrarAberto
+        ? '<div class="entrar-expande">' +
+          '<div class="codigo-entrada">' +
+          '<input class="entrada codigo-sala-input" maxlength="3" ' +
+          'placeholder="Código de 3 letras" ' +
+          'aria-label="Código da sala" value="' +
+          esc(ui.codigoDigitado || '') +
+          '" autocomplete="off" autocapitalize="characters" ' +
+          'spellcheck="false" enterkeyhint="go">' +
+          '<button type="button" class="botao codigo-entrar" ' +
+          'data-action="entrar-com-codigo"' +
+          (nomeOk && codigoCompleto(ui.codigoDigitado)
+            ? '' : ' disabled') + '>Entrar</button></div>' +
+          '<button type="button" class="botao secundario ler-qr' +
+          cinza + '" data-action="ler-qr" data-ler-qr' +
+          attrsExigeNome() + '>Ler QR Code</button>' +
+          '</div>'
+        : '') +
+      '</div>' +
+      '<button type="button" class="como-jogar-link" ' +
+      'data-action="regras">Como jogar</button>' +
+      '<p class="versao">versão ' + VERSAO_ATUAL + '</p>' +
+      '</section>';
+    ligarCamposInicio();
+  }
+  /* Quem escaneou o QR Code e ainda não tem nome: só o nome e o
+     botão de entrar naquela sala. */
+  function renderInviteLanding() {
+    var nomeOk = nomePreenchido(
+      ui.nomeDigitado != null ? ui.nomeDigitado
+        : (localStorage.getItem('pipoca-nome') || ''));
+    $app.innerHTML =
+      '<section class="inicio">' +
+      '<h1 class="titulo-jogo">Pipoca</h1>' +
+      '<p class="subtitulo">Você foi convidado para uma sala.</p>' +
+      nomeCampoHtml() +
+      '<div class="inicio-botoes">' +
+      '<button type="button" class="botao grande entrar' +
+      (nomeOk ? '' : ' cinza-sem-nome') +
+      '" data-action="entrar-convite" data-entrar-sala' +
+      attrsExigeNome() + '>Entrar na sala</button>' +
+      '</div>' +
+      '<button type="button" class="como-jogar-link" ' +
+      'data-action="cancelar-convite">Agora não</button>' +
+      '<p class="versao">versão ' + VERSAO_ATUAL + '</p>' +
+      '</section>';
+    ligarCamposInicio();
+  }
+  function ligarCamposInicio() {
+    var nome = document.getElementById('nome');
+    if (nome) {
+      nome.addEventListener('input', function () {
+        ui.nomeDigitado = nome.value;
+        atualizarBotoesNome();
+        /* bolinha acompanha o padrão do nome, se não escolheu cor */
+        if (!ui.corInicialManual) {
+          var bolinha = document.querySelector(
+            '.nome-linha .cor-bolinha');
+          if (bolinha) {
+            bolinha.style.backgroundColor =
+              playerColorInfo(corParaEntrar()).hex;
+          }
+        }
+      });
+      nome.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && ui.pendingInvite && nomePreenchido()) {
+          acceptInvite(ui.pendingInvite);
+        }
+      });
+    }
+    var codigo = document.querySelector('.codigo-sala-input');
+    if (codigo) {
+      codigo.addEventListener('input', function () {
+        codigo.value = codigo.value.toUpperCase()
+          .replace(/[^A-Z]/g, '').slice(0, 3);
+        ui.codigoDigitado = codigo.value;
+        atualizarBotaoEntrarCodigo();
+      });
+      codigo.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && codigoCompleto(ui.codigoDigitado)) {
+          enterByCode(ui.codigoDigitado);
+        }
+      });
+    }
+  }
+
+  /* ---------- sala de espera (lobby) ---------- */
+  function renderLobby() {
+    var view = ui.view;
+    var n = view.players.length;
+    var impar = n % 2 !== 0;
+    $app.innerHTML =
+      '<section class="sala">' +
+      '<h1 class="titulo-sala">Sala de espera</h1>' +
+      inviteBlockHtml() +
+      (impar
+        ? '<p class="aviso-impar">precisa ser número par pra ' +
+          'começar</p>'
+        : '') +
+      '<button type="button" class="botao grande comecar" ' +
+      'data-action="comecar"' + (view.canStart ? '' : ' disabled') +
+      '>Começar</button>' +
+      '<div class="sala-acoes">' +
+      '<button type="button" class="botao secundario" ' +
+      'data-action="regras">Como jogar</button>' +
+      '<button type="button" class="botao fantasma" ' +
+      'data-action="sair">Sair</button>' +
+      '</div>' +
+      '<p class="versao">versão ' + VERSAO_ATUAL + '</p>' +
+      '</section>';
+    if (ui.qrAberto) showQr(inviteQrText());
+  }
+
+  /* ---------- mesa ---------- */
+  function jogadoresHtml(view) {
+    return '<div class="jogadores">' + view.players.map(function (p) {
+      return '<span class="jogador-chip' +
+        (p.isCurrent ? ' vez' : '') +
+        (p.connected ? '' : ' fora') + '">' +
+        colorDotHtml(p, view) + nomeDeHtml(p) +
+        (p.star ? ' <span class="estrela" title="Já venceu uma ' +
+          'rodada">★</span>' : '') +
+        (p.id === view.youId ? ' (você)' : '') +
+        (p.isCurrent ? ' <span class="vez-marca">vez</span>' : '') +
+        (p.connected ? '' : ' <span class="desconectado">' +
+          'desconectado</span>') +
+        '</span>';
+    }).join('') + '</div>';
+  }
+  function formacaoAtivaHtml(view) {
+    if (!view.active) {
+      var abre = view.currentId === view.youId
+        ? 'Você abre a disputa.'
+        : nomeIdHtml(view, view.currentId) + ' abre a disputa.';
+      return '<div class="mesa-centro vazia"><p class="mesa-aviso">' +
+        abre + '</p></div>';
+    }
+    var a = view.active;
+    return '<div class="mesa-centro">' +
+      '<p class="mesa-dono">' + nomeIdHtml(view, a.playerId) +
+      ' apresentou <strong>' + esc(a.nome) + ' de ' + a.valor +
+      '</strong></p>' +
+      '<div class="mesa-cartas">' + a.cards.map(function (c) {
+        return cartaHtml(c, { classe: 'na-mesa',
+          declared: c.declared });
+      }).join('') + '</div></div>';
+  }
+  /* seleção atual -> formação (ou null) e se pode enviar */
+  function selecaoFormacao(view) {
+    if (!ui.selecionadas.length) return null;
+    var declarados = ui.selecionadas.map(function (s) {
+      return s.declared;
+    });
+    if (declarados.some(function (d) { return d == null; })) return null;
+    return classifyFormation(declarados);
+  }
+  function podeEnviar(view) {
+    if (view.phase !== 'playing' || view.currentId !== view.youId) {
+      return false;
+    }
+    var f = selecaoFormacao(view);
+    return !!f && superaFormacao(f, view.active, view.escalada);
+  }
+  function declararHtml(view) {
+    /* declarar N3 (um dos dois) e N4 (1–16) das cartas selecionadas */
+    var partes = [];
+    ui.selecionadas.forEach(function (s) {
+      var carta = view.you.dentro.filter(function (c) {
+        return c.uid === s.uid;
+      })[0];
+      if (!carta || carta.nivel < 3) return;
+      if (carta.nivel === 3) {
+        var v = cardValues(carta.idx);
+        partes.push('<span class="declarar-grupo">' +
+          '<span class="declarar-rotulo">Declare:</span>' +
+          v.n3.map(function (valor) {
+            return '<button type="button" class="declarar-opcao' +
+              (s.declared === valor ? ' escolhida' : '') +
+              '" data-action="declarar" data-uid="' + esc(s.uid) +
+              '" data-valor="' + valor + '">' + valor + '</button>';
+          }).join('') + '</span>');
+      } else {
+        partes.push('<span class="declarar-grupo">' +
+          '<span class="declarar-rotulo">Curinga vale:</span>' +
+          '<button type="button" class="declarar-opcao' +
+          (s.declared != null ? ' escolhida' : '') +
+          '" data-action="declarar-curinga" data-uid="' + esc(s.uid) +
+          '">' + (s.declared != null ? s.declared : '?') +
+          '</button></span>');
+      }
+    });
+    return partes.length
+      ? '<div class="declarar-linha">' + partes.join('') + '</div>' : '';
+  }
+  function maoHtml(view) {
+    var minhaVez = view.phase === 'playing' &&
+      view.currentId === view.youId;
+    function linha(cartas, zona) {
+      if (!cartas.length) {
+        return '<p class="mao-vazia">' +
+          (zona === 'dentro' ? 'Nenhuma Pipoca dentro.'
+            : 'Nenhuma Pipoca fora.') + '</p>';
+      }
+      return '<div class="mao-cartas" data-zona="' + zona + '">' +
+        cartas.map(function (c) {
+          var sel = ui.selecionadas.filter(function (s) {
+            return s.uid === c.uid;
+          })[0];
+          return cartaHtml(c, {
+            classe: 'na-mao' + (zona === 'fora' ? ' fora' : '') +
+              (ui.moverUid === c.uid ? ' movendo' : ''),
+            selecionada: !!sel,
+            declared: sel && sel.declared != null ? sel.declared : null,
+            acao: 'carta-mao',
+            extraAttrs: ' data-zona="' + zona + '"'
+          });
+        }).join('') + '</div>';
+    }
+    return '<section class="mao">' +
+      '<div class="mao-cabecalho"><h2>Sua mão</h2>' +
+      '<button type="button" class="botao mini' +
+      (ui.reorganizar ? ' ligado' : '') +
+      '" data-action="alternar-reorganizar" aria-pressed="' +
+      (ui.reorganizar ? 'true' : 'false') + '">Reorganizar</button>' +
+      '</div>' +
+      (ui.reorganizar
+        ? '<p class="mao-dica">Toque numa carta e depois em outra ' +
+          'para trocar de lugar — ou arraste.</p>' : '') +
+      '<p class="zona-rotulo">Dentro da Panela</p>' +
+      linha(view.you.dentro, 'dentro') +
+      '<div class="panela-separador">' +
+      panelaHtml(view.you.star, 'separadora') +
+      '<span class="panela-linha" aria-hidden="true"></span></div>' +
+      '<p class="zona-rotulo">Fora da Panela</p>' +
+      linha(view.you.fora, 'fora') +
+      (minhaVez ? declararHtml(view) : '') +
+      '</section>';
+  }
+  function acoesHtml(view) {
+    if (view.phase === 'roundEnd') {
+      var vencedor = view.roundWinnerId;
+      return '<section class="fim-rodada">' +
+        '<p class="fim-titulo">' + nomeIdHtml(view, vencedor) +
+        ' venceu a rodada! <span class="estrela">★</span></p>' +
+        '<p class="legenda">A estrela foi para a Panela de ' +
+        nomeIdHtml(view, vencedor) +
+        '. Mais uma vitória e a partida é dele(a).</p>' +
+        '<button type="button" class="botao grande" ' +
+        'data-action="proxima-rodada">Nova rodada</button>' +
+        '</section>';
+    }
+    if (view.phase === 'matchEnd') {
+      return '<section class="fim-rodada">' +
+        '<p class="fim-titulo">🏆 ' +
+        nomeIdHtml(view, view.matchWinnerId) +
+        ' venceu a partida!</p>' +
+        '<p class="legenda">Duas rodadas vencidas — a Panela é ' +
+        'dele(a).</p>' +
+        '<button type="button" class="botao grande" ' +
+        'data-action="nova-partida">Nova partida</button>' +
+        '</section>';
+    }
+    var minhaVez = view.currentId === view.youId;
+    if (!minhaVez) {
+      return '<section class="acoes"><p class="esperando">Vez de ' +
+        nomeIdHtml(view, view.currentId) + '…</p></section>';
+    }
+    var f = selecaoFormacao(view);
+    var enviarOk = podeEnviar(view);
+    var dica = '';
+    if (!view.you.dentro.length) {
+      dica = 'Sem Pipoca dentro: você só pode passar.';
+    } else if (ui.selecionadas.length && !f) {
+      dica = ui.selecionadas.some(function (s) {
+          return s.declared == null;
+        })
+        ? 'Declare o valor da carta selecionada.'
+        : 'Isso não é uma formação válida.';
+    } else if (f && view.active &&
+        !superaFormacao(f, view.active, view.escalada)) {
+      dica = view.escalada &&
+          f.qtd !== view.active.qtd && f.qtd !== view.active.qtd + 1
+        ? 'Com Escalada, mantenha a quantidade ou acrescente uma.'
+        : 'Precisa superar ' + view.active.nome + ' de ' +
+          view.active.valor + '.';
+    } else if (f) {
+      dica = f.nome + ' de ' + f.valor + ' — pode enviar.';
+    } else if (!view.active) {
+      dica = 'Você abre: toque em até 3 cartas de dentro.';
+    }
+    return '<section class="acoes">' +
+      (dica ? '<p class="acoes-dica">' + esc(dica) + '</p>' : '') +
+      '<div class="acoes-botoes">' +
+      '<button type="button" class="botao grande enviar" ' +
+      'data-action="enviar"' + (enviarOk ? '' : ' disabled') +
+      '>Enviar</button>' +
+      '<button type="button" class="botao grande passar" ' +
+      'data-action="passar">Passar</button>' +
+      '</div></section>';
+  }
+  function renderGame() {
+    var view = ui.view;
+    var rodadaInfo = 'Rodada ' + view.round +
+      (view.escalada ? ' · Escalada' : '') +
+      (view.sorteio && view.phase === 'playing'
+        ? ' · sorteio: ' + esc(nomeDoJogador(view,
+            view.sorteio.starterId)) + ' começou'
+        : '');
+    $app.innerHTML =
+      '<section class="mesa">' +
+      '<div class="mesa-topo">' +
+      '<span class="rodada-info">' + rodadaInfo + '</span>' +
+      '<span class="mesa-topo-botoes">' +
+      '<button type="button" class="botao mini" ' +
+      'data-action="mostrar-convite">Convite</button>' +
+      '<button type="button" class="botao mini" ' +
+      'data-action="regras">Como jogar</button>' +
+      '<button type="button" class="botao mini fantasma" ' +
+      'data-action="sair">Sair</button>' +
+      '</span></div>' +
+      jogadoresHtml(view) +
+      formacaoAtivaHtml(view) +
+      acoesHtml(view) +
+      maoHtml(view) +
+      '</section>';
+  }
+  function render() {
+    atualizarBolinhaStatus();
+    atualizarBotaoConvite();
+    if (ui.conviteAberto && $modal.classList.contains('aberto')) {
+      openInviteModal(true);
+    }
+    if (!ui.role || !ui.view) return renderHome();
+    if (ui.view.phase === 'lobby') return renderLobby();
+    return renderGame();
+  }
+  function atualizarBotaoConvite() {
+    var btn = document.getElementById('convite-botao');
+    if (!btn) return;
+    btn.classList.toggle('oculta', !(ui.role && ui.view &&
+      ui.view.phase !== 'lobby'));
+  }
+
+  /* Passar: confirma e, quando a regra pede, escolhe a carta que
+     volta (de fora) ou a que estoura (de dentro). */
+  function abrirPassar() {
+    var view = ui.view;
+    if (!view || view.currentId !== view.youId) return;
+    var opcoes = view.passOptions || { tipo: 'nada', uids: [] };
+    var titulo = view.active
+      ? 'Passar e encerrar a disputa?'
+      : 'Passar a abertura?';
+    var explicacao = view.active
+      ? 'A formação de ' + nomeIdHtml(view, view.active.playerId) +
+        ' fica: aquelas cartas vão para fora da Panela dele(a), sem ' +
+        'mudar de nível.'
+      : 'Você não tem Pipoca dentro para abrir.';
+    var escolha = '';
+    if (opcoes.tipo === 'volta') {
+      escolha = '<p class="legenda">Escolha uma carta de <strong>' +
+        'fora</strong> para voltar para dentro, no mesmo nível ' +
+        '(curinga nunca volta):</p><div class="escolha-cartas">' +
+        view.you.fora.filter(function (c) {
+          return opcoes.uids.indexOf(c.uid) !== -1;
+        }).map(function (c) {
+          return cartaHtml(c, { classe: 'escolhivel',
+            acao: 'passar-volta' });
+        }).join('') + '</div>';
+    } else if (opcoes.tipo === 'estoura') {
+      escolha = '<p class="legenda">Sem carta elegível fora, escolha ' +
+        'uma de <strong>dentro</strong> para estourar:</p>' +
+        '<div class="escolha-cartas">' +
+        view.you.dentro.map(function (c) {
+          return cartaHtml(c, { classe: 'escolhivel',
+            acao: 'passar-estoura' });
+        }).join('') + '</div>';
+    } else {
+      escolha = '<p class="legenda">Sem carta para voltar, você ' +
+        'passa sem trazer nada.</p>' +
+        '<button type="button" class="botao grande" ' +
+        'data-action="passar-confirmar">Passar</button>';
+    }
+    openModal('<h2>' + titulo + '</h2>' +
+      '<p class="legenda">' + explicacao + '</p>' + escolha +
+      '<button type="button" class="botao fantasma" ' +
+      'data-action="fechar-modal">Voltar</button>');
+  }
+  function abrirDeclararCuringa(uid) {
+    var sel = ui.selecionadas.filter(function (s) {
+      return s.uid === uid;
+    })[0];
+    var botoes = '';
+    for (var i = 1; i <= 16; i++) {
+      botoes += '<button type="button" class="declarar-numero' +
+        (sel && sel.declared === i ? ' escolhida' : '') +
+        '" data-action="declarar" data-uid="' + esc(uid) +
+        '" data-valor="' + i + '">' + i + '</button>';
+    }
+    openModal('<h2>O curinga vale…</h2>' +
+      '<div class="declarar-grade">' + botoes + '</div>' +
+      '<button type="button" class="botao fantasma" ' +
+      'data-action="fechar-modal">Voltar</button>');
+  }
+
+  /* ---------- sair da sala (igual para todos) ---------- */
+  function limparHashConvite() {
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) { /* ok */ }
+  }
+  function voltarAoInicio() {
+    cancelCodeLookup();
+    if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
+    stopRelay();
+    ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
+    ui.peer = null;
+    ui.pendingInvite = null;
+    ui.inicioAberto = null; ui.codigoDigitado = '';
+    ui.selecionadas = []; ui.reorganizar = false; ui.moverUid = null;
+    ui.qrAberto = false;
+    ui.ultimoEventoSeq = -1;
+    limparHashConvite();
+    closeModal();
+    renderHome();
+    verificarAtualizacao(true);
+  }
+  function confirmarSair() {
+    var naSala = ui.view && ui.view.phase === 'lobby';
+    openModal('<h2>Sair da sala?</h2>' +
+      '<p class="legenda">' + (naSala
+        ? 'Você sai da sala e os outros continuam nela. Pode entrar ' +
+          'em outra sala ou criar a sua.'
+        : 'Você volta à tela inicial e os outros continuam a ' +
+          'partida. Se for a sua vez, ela espera você voltar pelo ' +
+          'mesmo código.') + '</p>' +
+      '<button class="botao alerta" data-action="confirmar-sair">' +
+      'Sair</button>' +
+      '<button class="botao fantasma" data-action="fechar-modal">' +
+      'Ficar</button>');
+  }
+  function sairDaSala() {
+    var relay = ui.relay;
+    var view = ui.view;
+    var outrosPresentes = view && view.players.some(function (p) {
+      return p.id !== ui.myId && p.connected;
+    });
+    if (ui.peer && ui.peer.joined && view && view.phase === 'lobby') {
+      if (view.players.length > 1) {
+        ui.peer.doAction({ type: 'removePlayer', targetId: ui.myId });
+      }
+      apagarPartidaSalva();
+    }
+    if (ui.peer) ui.peer.announceLeave();
+    if (!outrosPresentes) clearRoomCode(relay);
+    openModal('<h2>Saindo…</h2><p class="legenda">Um instante.</p>');
+    setTimeout(function () {
+      voltarAoInicio();
+      toast('Você saiu da sala. Os outros continuam jogando.');
+    }, relay && relay.mqtt && relay.mqtt.connected ? 600 : 50);
+  }
+
+  /* ---------- seleção e reorganização da mão ---------- */
+  function tocarCartaMao(uid, zona) {
+    var view = ui.view;
+    if (!view || !view.you) return;
+    if (ui.reorganizar) {
+      if (!ui.moverUid) { ui.moverUid = uid; render(); return; }
+      if (ui.moverUid === uid) { ui.moverUid = null; render(); return; }
+      trocarNaMao(ui.moverUid, uid);
+      ui.moverUid = null;
+      return;
+    }
+    if (zona !== 'dentro') return; // fora não joga, só reorganiza
+    if (view.phase !== 'playing' || view.currentId !== view.youId) {
+      return;
+    }
+    var i = -1;
+    ui.selecionadas.forEach(function (s, idx) {
+      if (s.uid === uid) i = idx;
+    });
+    if (i !== -1) {
+      ui.selecionadas.splice(i, 1);
+    } else {
+      if (ui.selecionadas.length >= 3) {
+        toast('A formação tem no máximo 3 cartas.');
+        return;
+      }
+      var carta = view.you.dentro.filter(function (c) {
+        return c.uid === uid;
+      })[0];
+      ui.selecionadas.push({ uid: uid,
+        declared: carta ? fixedValue(carta) : null });
+    }
+    render();
+  }
+  function trocarNaMao(uidA, uidB) {
+    var view = ui.view;
+    function zonaDe(uid) {
+      if (view.you.dentro.some(function (c) { return c.uid === uid; })) {
+        return 'dentro';
+      }
+      if (view.you.fora.some(function (c) { return c.uid === uid; })) {
+        return 'fora';
+      }
+      return null;
+    }
+    var zonaA = zonaDe(uidA), zonaB = zonaDe(uidB);
+    if (!zonaA || zonaA !== zonaB) {
+      toast('Só troca dentro da mesma zona (dentro ou fora).');
+      render();
+      return;
+    }
+    var ordem = view.you[zonaA].map(function (c) { return c.uid; });
+    var ia = ordem.indexOf(uidA), ib = ordem.indexOf(uidB);
+    ordem[ia] = uidB; ordem[ib] = uidA;
+    var acao = { type: 'reorder' };
+    acao[zonaA] = ordem;
+    doAction(acao);
+  }
+  function moverNaMao(zona, uid, novoIndice) {
+    var view = ui.view;
+    if (!view || !view.you) return;
+    var ordem = view.you[zona].map(function (c) { return c.uid; });
+    var de = ordem.indexOf(uid);
+    if (de === -1) return;
+    ordem.splice(de, 1);
+    novoIndice = Math.max(0, Math.min(ordem.length, novoIndice));
+    ordem.splice(novoIndice, 0, uid);
+    var atual = view.you[zona].map(function (c) { return c.uid; });
+    if (ordem.join(',') === atual.join(',')) { render(); return; }
+    var acao = { type: 'reorder' };
+    acao[zona] = ordem;
+    doAction(acao);
+  }
+  /* Arrastar para reorganizar (pointer events, funciona no toque):
+     passar do limiar vira arrasto e o clique seguinte é suprimido;
+     soltar sobre a mesma zona move a carta para aquela posição. */
+  var arrasto = null;
+  document.addEventListener('pointerdown', function (ev) {
+    var el = ev.target.closest
+      ? ev.target.closest('.carta.na-mao') : null;
+    if (!el || !ui.view) return;
+    arrasto = { uid: el.getAttribute('data-uid'),
+      zona: el.getAttribute('data-zona'),
+      x0: ev.clientX, y0: ev.clientY, el: el, ativo: false };
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!arrasto) return;
+    var dx = ev.clientX - arrasto.x0, dy = ev.clientY - arrasto.y0;
+    if (!arrasto.ativo && Math.sqrt(dx * dx + dy * dy) < 12) return;
+    if (!arrasto.ativo) {
+      arrasto.ativo = true;
+      arrasto.el.classList.add('arrastando');
+    }
+    arrasto.el.style.transform =
+      'translate(' + dx + 'px,' + dy + 'px) scale(1.06)';
+    arrasto.x = ev.clientX; arrasto.y = ev.clientY;
+  });
+  function fimArrasto(ev) {
+    if (!arrasto) return;
+    var a = arrasto;
+    arrasto = null;
+    if (!a.ativo) return;
+    ui.suppressClickUntil = Date.now() + 400;
+    a.el.classList.remove('arrastando');
+    a.el.style.transform = '';
+    var alvo = document.elementFromPoint(
+      ev.clientX != null ? ev.clientX : a.x,
+      ev.clientY != null ? ev.clientY : a.y);
+    var cartaAlvo = alvo && alvo.closest
+      ? alvo.closest('.carta.na-mao') : null;
+    if (cartaAlvo && cartaAlvo.getAttribute('data-zona') === a.zona &&
+        cartaAlvo.getAttribute('data-uid') !== a.uid) {
+      var ordem = ui.view.you[a.zona].map(function (c) { return c.uid; });
+      moverNaMao(a.zona, a.uid,
+        ordem.indexOf(cartaAlvo.getAttribute('data-uid')));
+    } else {
+      render();
+    }
+  }
+  document.addEventListener('pointerup', fimArrasto);
+  document.addEventListener('pointercancel', fimArrasto);
+
+  /* ---------- eventos (delegação por data-action) ---------- */
+  document.addEventListener('click', function (ev) {
+    if (Date.now() < ui.suppressClickUntil) return;
+    var el = ev.target.closest ? ev.target.closest('[data-action]') : null;
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (el.hasAttribute('data-exige-nome') && !nomePreenchido()) {
+      avisarFaltaNome();
+      return;
+    }
+    switch (action) {
+      case 'criar-sala': criarSala(); break;
+      case 'continuar-salva': continuarSalva(); break;
+      case 'alternar-escalada': {
+        ui.escaladaCriar = !ui.escaladaCriar;
+        try {
+          localStorage.setItem('pipoca-escalada',
+            ui.escaladaCriar ? '1' : '0');
+        } catch (e) { /* ok */ }
+        el.classList.toggle('ligada', ui.escaladaCriar);
+        el.setAttribute('aria-checked', String(ui.escaladaCriar));
+        break;
+      }
+      case 'entrar-sala':
+        ui.inicioAberto = ui.inicioAberto === 'entrar' ? null : 'entrar';
+        closeModal();
+        renderHome();
+        break;
+      case 'entrar-com-codigo':
+        enterByCode(ui.codigoDigitado);
+        break;
+      case 'ler-qr':
+        openScanner(function (texto) {
+          acceptInvite(texto);
+        }, function () { closeModal(); render(); });
+        break;
+      case 'scanner-cancelar': break; // tratado no próprio scanner
+      case 'entrar-convite':
+        if (ui.pendingInvite) acceptInvite(ui.pendingInvite);
+        break;
+      case 'cancelar-convite':
+        ui.pendingInvite = null;
+        limparHashConvite();
+        renderHome();
+        break;
+      case 'cancelar-busca-codigo':
+        if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
+        cancelCodeLookup();
+        closeModal();
+        break;
+      case 'cancelar-entrada':
+        closeModal();
+        ui.inicioAberto = 'entrar';
+        renderHome();
+        break;
+      case 'cancelar-entrada-servidor':
+        voltarAoInicio();
+        break;
+      case 'escolher-sala-codigo': {
+        var cand = ui.codigoCandidatos;
+        var sala = cand && cand.salas[Number(el.getAttribute('data-id'))];
+        if (sala) acceptInvite(sala.invite, cand.code);
+        break;
+      }
+      case 'voltar-inicio': voltarAoInicio(); break;
+      case 'regras': abrirRegras(); break;
+      case 'fechar-modal': closeModal(); break;
+      case 'escolher-cor': openColorPicker(); break;
+      case 'cor-inicial': {
+        ui.corInicial = el.getAttribute('data-cor');
+        ui.corInicialManual = true;
+        try { localStorage.setItem('pipoca-cor', ui.corInicial); }
+        catch (e) { /* ok */ }
+        closeModal();
+        render();
+        break;
+      }
+      case 'trocar-cor':
+        if (doAction({ type: 'setColor',
+            color: el.getAttribute('data-cor') })) {
+          try {
+            localStorage.setItem('pipoca-cor',
+              el.getAttribute('data-cor'));
+          } catch (e) { /* ok */ }
+          closeModal();
+        }
+        break;
+      case 'alternar-qr':
+        ui.qrAberto = !ui.qrAberto;
+        refreshInvite();
+        break;
+      case 'atualizar-codigo': gerarNovoCodigo(); break;
+      case 'mostrar-convite': openInviteModal(); break;
+      case 'comecar':
+        if (ui.view && ui.view.canStart) doAction({ type: 'start' });
+        break;
+      case 'sair': confirmarSair(); break;
+      case 'confirmar-sair': sairDaSala(); break;
+      case 'carta-mao':
+        tocarCartaMao(el.getAttribute('data-uid'),
+          el.getAttribute('data-zona'));
+        break;
+      case 'alternar-reorganizar':
+        ui.reorganizar = !ui.reorganizar;
+        ui.moverUid = null;
+        render();
+        break;
+      case 'declarar': {
+        var uidD = el.getAttribute('data-uid');
+        ui.selecionadas.forEach(function (s) {
+          if (s.uid === uidD) s.declared = Number(
+            el.getAttribute('data-valor'));
+        });
+        closeModal();
+        render();
+        break;
+      }
+      case 'declarar-curinga':
+        abrirDeclararCuringa(el.getAttribute('data-uid'));
+        break;
+      case 'enviar': {
+        if (!podeEnviar(ui.view)) break;
+        var cartas = ui.selecionadas.map(function (s) {
+          return { uid: s.uid, declared: s.declared };
+        });
+        ui.selecionadas = [];
+        doAction({ type: 'play', cards: cartas });
+        break;
+      }
+      case 'passar': abrirPassar(); break;
+      case 'passar-volta':
+        closeModal();
+        ui.selecionadas = [];
+        doAction({ type: 'pass',
+          voltaUid: el.getAttribute('data-uid') });
+        break;
+      case 'passar-estoura':
+        closeModal();
+        ui.selecionadas = [];
+        doAction({ type: 'pass',
+          estouraUid: el.getAttribute('data-uid') });
+        break;
+      case 'passar-confirmar':
+        closeModal();
+        ui.selecionadas = [];
+        doAction({ type: 'pass' });
+        break;
+      case 'proxima-rodada': doAction({ type: 'nextRound' }); break;
+      case 'nova-partida': doAction({ type: 'newMatch' }); break;
+      default: break;
+    }
+  });
+  var statusBolinha = document.getElementById('status-bolinha');
+  if (statusBolinha) {
+    statusBolinha.addEventListener('click', function () {
+      var st = statusConexaoAtual();
+      if (st) toast(st.texto, 2000);
+    });
+  }
+
+  /* convite vindo no QR Code (#entrar=...): guarda para a entrada */
+  try {
+    var hashMatch = String(location.hash || '')
+      .match(/entrar=([0-9]+\.[A-Za-z0-9_-]+)/);
+    if (hashMatch) {
+      decodeInvite(hashMatch[1]); // valida; se for lixo, ignora
+      ui.pendingInvite = hashMatch[1];
+    }
+  } catch (e) { ui.pendingInvite = null; }
+
+  renderHome();
+  verificarAtualizacao(true);
+})(typeof window !== 'undefined' ? window : globalThis);
