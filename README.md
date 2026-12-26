@@ -33,8 +33,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   maior número, **não dá a volta** — 16 é o maior).
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
-  qualquer 1–16) ou passe. Seleção manual; **Jogar só habilita** se
-  a formação superar a ativa (e respeitar a Escalada).
+  qualquer 1–16) ou passe. Seleção manual; o botão **Jogar fica ao
+  lado das cartas escolhidas** na área da frente (Passar continua
+  embaixo) e **só habilita** se a formação superar a ativa (e
+  respeitar a Escalada); demorando com a formação jogável, ele
+  pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
+  o relógio; reduced-motion sem piscada).
 - Formação superada: o dono recolhe e **estoura** cada carta (sobe de
   nível, com animação girando/virando; Nível 4 sai definitivamente e
   nunca volta).
@@ -120,9 +124,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v7)
+## Limites conhecidos (v8)
 
-- Sem teste em aparelhos reais da v7: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v8: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

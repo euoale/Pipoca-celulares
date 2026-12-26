@@ -343,7 +343,34 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 
 /* área da frente: cartas escolhidas lá em cima, visíveis */
 .escolhidas-wrap { position: relative; height: 92px; flex: none;
-  display: flex; align-items: center; justify-content: center; }
+  display: flex; align-items: center; justify-content: center;
+  gap: 14px; }
+/* Jogar ao lado das cartas escolhidas; demorando, pisca aos
+   10/20/30s e para (delay negativo no HTML retoma a fase no
+   redesenho, sem reiniciar) */
+.botao.jogar.ao-lado {
+  width: auto; flex: none; margin: 0; padding: 10px 22px;
+  border-radius: 13px; font-size: 18px; font-weight: 900;
+}
+.botao.jogar.ao-lado:disabled {
+  background: #3a2a18; color: #8d7a5c; box-shadow: none;
+}
+.botao.jogar.ao-lado.piscando {
+  animation: pisca-jogar 30.7s linear 1;
+}
+@keyframes pisca-jogar {
+  0%, 31.3%, 33.8%, 63.9%, 66.4%, 96.5%, 100% {
+    transform: scale(1);
+    box-shadow: 0 4px 16px rgba(249, 115, 22, .45);
+    filter: brightness(1);
+  }
+  32.57%, 65.15%, 97.72% {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 4px rgba(255, 210, 62, .85),
+      0 6px 28px rgba(249, 115, 22, .95);
+    filter: brightness(1.22);
+  }
+}
 .escolhidas { display: flex; justify-content: center;
   align-items: center; min-height: 88px; }
 .escolhidas .carta.escolhida {
@@ -540,9 +567,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   border-radius: 11px; font-size: 17px; font-weight: 800;
 }
 .acoes-botoes .botao:disabled { opacity: 1; }
-.acoes-botoes .botao.jogar:disabled {
-  background: #3a2a18; color: #8d7a5c; box-shadow: none;
-}
 .acoes-botoes .botao.passar:disabled { opacity: .35; }
 .fim-rodada {
   text-align: center; background: var(--superficie);
@@ -625,7 +649,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .carta.estourando.girando, .carta.estourando.virando,
   .status-bolinha.tentando, .aviso-nome.brilha,
   .cabecalho, .cabecalho-botao.surgiu, .vez-info .sua-vez,
-  .borda-vez.ativa,
+  .borda-vez.ativa, .botao.jogar.ao-lado.piscando,
   .panela-carta.com-fora, .mao-leque .carta.na-mao.voltou,
   .fora-frente-cartas .carta.fora-frente-carta { animation: none; }
   .mao-leque .carta.na-mao, .fora-frente,

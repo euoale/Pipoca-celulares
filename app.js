@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 7;
+  var VERSAO_ATUAL = 8;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1488,6 +1488,8 @@
     placarVisivel: false,
     bordaVezAtiva: false, // borda laranja pulsando (nó persistente)
     vezDesde: 0,          // quando a vez chegou (fase do pulso)
+    jogarDesde: 0,        // quando a escolha ficou jogável (piscadas)
+    jogarAssinatura: '',  // escolha jogável atual (mudar reinicia)
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     buscaCodigo: null,
@@ -3071,8 +3073,10 @@
       'numa carta do leque ' +
       'para vê-la flutuando à frente e arraste para cima para ' +
       'escolher (até 3) — ou segure e já arraste para cima direto ' +
-      'do leque. Para baixo, desiste. Declare os valores e jogue ' +
-      'uma formação que supere a da mesa — ou passe. Declare um ' +
+      'do leque. Para baixo, desiste. Declare os valores: o botão ' +
+      'Jogar fica ao lado das cartas escolhidas e só habilita se ' +
+      'a formação superar a da mesa (demorando, ele pisca aos 10, ' +
+      '20 e 30 segundos) — ou passe. Declare um ' +
       'dos dois valores impressos; o curinga vale qualquer número ' +
       'de 1 a 16.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
@@ -3381,9 +3385,43 @@
           });
         }).join('')
       : '<div class="escolhidas-vazio" aria-hidden="true">↑</div>';
+    /* Jogar ao lado das cartas escolhidas (não mais embaixo):
+       fica claro que é pra jogar aquilo. Habilitado só quando a
+       formação supera; demorando, pisca aos 10/20/30s e para —
+       o relógio conta desde que a escolha ficou jogável, mudar a
+       escolha reinicia, e o delay negativo faz o redesenho retomar
+       a fase sem reiniciar nem repetir piscada. */
+    var jogavel = minhaVez(view) && cartas.length && podeJogar(view);
+    var assinatura = jogavel
+      ? ui.selecionadas.map(function (x) {
+          return x.uid + ':' + x.declared;
+        }).join('|') + '#' + (view.active
+          ? view.active.cards.map(function (c) {
+              return c.uid;
+            }).join(',')
+          : 'abertura')
+      : '';
+    if (!jogavel) {
+      ui.jogarDesde = 0;
+      ui.jogarAssinatura = '';
+    } else if (assinatura !== ui.jogarAssinatura) {
+      ui.jogarAssinatura = assinatura;
+      ui.jogarDesde = Date.now();
+    }
+    var atrasoJogar = ui.jogarDesde
+      ? -((Date.now() - ui.jogarDesde) / 1000) : 0;
+    var botaoJogar = minhaVez(view) && cartas.length
+      ? '<button type="button" class="botao jogar ao-lado' +
+        (jogavel ? ' piscando' : '') + '" data-action="jogar"' +
+        (jogavel ? '' : ' disabled') +
+        (jogavel
+          ? ' style="animation-delay:' + atrasoJogar.toFixed(3) + 's"'
+          : '') + '>Jogar</button>'
+      : '';
     return '<section class="escolhidas-wrap" ' +
       'aria-label="Cartas escolhidas">' +
-      '<div class="escolhidas">' + miolo + '</div></section>';
+      '<div class="escolhidas">' + miolo + '</div>' +
+      botaoJogar + '</section>';
   }
   function declararHtml(view) {
     /* declarar um dos dois valores impressos e o curinga (1–16),
@@ -3666,14 +3704,12 @@
     }
     return '<p class="acoes-dica">' + dica + '</p>';
   }
+  /* Passar continua embaixo; Jogar fica ao lado das escolhidas */
   function botoesHtml(view) {
     if (!minhaVez(view)) return '';
     return '<section class="acoes"><div class="acoes-botoes">' +
       '<button type="button" class="botao passar" ' +
       'data-action="passar">Passar</button>' +
-      '<button type="button" class="botao jogar" ' +
-      'data-action="jogar"' + (podeJogar(view) ? '' : ' disabled') +
-      '>Jogar</button>' +
       '</div></section>';
   }
   /* Borda da tela pulsando em laranja escuro na sua vez. O nó é
