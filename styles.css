@@ -427,57 +427,99 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
 }
 
-/* roleta do curinga: quadrado sobre a metade de baixo da carta
-   escolhida (onde fica o nível anterior), um número só */
-.roleta-curinga {
-  position: absolute; left: 50%; bottom: 6%; z-index: 3;
-  transform: translateX(-50%);
-  width: 62%; aspect-ratio: 1; border-radius: 22%;
-  background: rgba(26, 13, 2, .92);
-  border: 2.5px solid #b45309;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, .6),
-    inset 0 0 0 1px rgba(255, 233, 189, .15);
-  cursor: grab; touch-action: none; overflow: hidden;
-  user-select: none; -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
+/* curinga escolhido: selo "vale N" embaixo; sem declarar,
+   pulsa convidando o toque que abre o pop-up */
+.escolhidas .carta.curinga-escolhida { cursor: pointer; }
+.escolhidas .carta.curinga-escolhida.sem-declarar {
+  animation: convida-curinga 1.6s ease-in-out infinite; }
+@keyframes convida-curinga {
+  50% { box-shadow: 0 0 0 3px #e85d04,
+    0 0 22px rgba(232, 93, 4, .85); } }
+.curinga-selo {
+  position: absolute; left: 50%; bottom: -10px; z-index: 3;
+  transform: translateX(-50%); white-space: nowrap;
+  background: #c2410c; color: #fff; font-weight: 900;
+  font-size: 14px; border-radius: 999px; padding: 2px 12px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .55);
 }
-.roleta-curinga:active { cursor: grabbing; }
-.roleta-curinga.declarada {
-  border-color: #ffb37a;
-  box-shadow: 0 0 18px rgba(232, 93, 4, .75),
-    0 5px 14px rgba(0, 0, 0, .6);
+/* pop-up do curinga (preview-curinga-popup-multi): abas com
+   todos os curingas escolhidos + barrinha numerada opção A */
+.modal-curinga .modal-caixa {
+  position: relative; max-width: 400px;
+  background: linear-gradient(180deg, #4a2408, #2a1503);
+  border: 2px solid #b45309; }
+.modal-curinga h2 { text-align: center; color: #ffe9bd; }
+.curinga-fechar {
+  position: absolute; top: 10px; right: 12px; width: 34px;
+  height: 34px; border-radius: 50%;
+  border: 1.5px solid rgba(255, 233, 189, .4);
+  background: transparent; color: #ffe9bd; font-size: 17px;
+  font-weight: 900; cursor: pointer; }
+.curinga-abas { display: flex; justify-content: center;
+  gap: 14px; margin-top: 12px; }
+.curinga-aba { position: relative; background: transparent;
+  border: none; padding: 0; cursor: pointer; opacity: .55;
+  transform: scale(.92); transition: .18s; }
+.curinga-aba.ativa { opacity: 1; transform: scale(1); }
+.curinga-aba .carta.curinga-aba-carta { width: 62px;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .5); }
+.curinga-aba.ativa .carta.curinga-aba-carta {
+  box-shadow: 0 0 0 3px #ffd23e, 0 5px 14px rgba(0, 0, 0, .5); }
+.curinga-aba-rotulo {
+  position: absolute; left: 50%; bottom: -11px;
+  transform: translateX(-50%); white-space: nowrap;
+  background: #1c0e02; border: 1.5px solid #b45309;
+  color: #ffe9bd; font-weight: 900; font-size: 14px;
+  border-radius: 999px; padding: 1px 11px; }
+.curinga-aba.declarada .curinga-aba-rotulo {
+  background: #c2410c; border-color: #e85d04; color: #fff; }
+.curinga-num-grande { text-align: center; font-size: 72px;
+  font-weight: 900; line-height: 1.05; color: #ffd23e;
+  text-shadow: 0 3px 0 #7c2d12; margin-top: 14px; }
+.curinga-forma { text-align: center; font-size: 16px;
+  font-weight: 800; min-height: 22px; color: #ffd23e;
+  text-wrap: balance; margin: 0; }
+.curinga-forma.nao { color: #a98f6d; }
+.curinga-barra { position: relative; height: 64px;
+  margin: 8px 6px 2px; touch-action: none; cursor: pointer; }
+.curinga-trilho { position: absolute; left: 0; right: 0;
+  top: 50%; height: 10px; transform: translateY(-50%);
+  border-radius: 999px; background: #1c0e02;
+  border: 1px solid rgba(255, 233, 189, .25); }
+.curinga-preenchido { position: absolute; left: 0; top: 50%;
+  height: 10px; transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b45309, #e85d04); }
+.curinga-marca { position: absolute; top: 50%; width: 3px;
+  height: 18px; transform: translate(-50%, -50%);
+  background: rgba(255, 233, 189, .45); border-radius: 2px; }
+.curinga-marca-num { position: absolute;
+  top: calc(50% + 16px); transform: translateX(-50%);
+  font-size: 11px; font-weight: 700; color: #a98f6d; }
+.curinga-bolinha { position: absolute; top: 50%; width: 40px;
+  height: 40px; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #ffb37a,
+    #c2410c 70%);
+  border: 3px solid #ffe9bd;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .6);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; font-weight: 900; color: #fff; z-index: 2; }
+.curinga-extremos { display: flex;
+  justify-content: space-between; font-size: 13px;
+  font-weight: 800; color: #a98f6d; margin: 0 2px; }
+.curinga-acoes { display: flex; gap: 10px; margin-top: 14px; }
+.curinga-acoes .curinga-ok { flex: 1.4; }
+.curinga-acoes .curinga-limpar { flex: 1; }
+@media (max-height: 700px) {
+  .curinga-num-grande { font-size: 58px; }
+  .curinga-aba .carta.curinga-aba-carta { width: 52px; }
 }
-.roleta-janela {
-  position: absolute; inset: 0; overflow: hidden; display: block;
-  -webkit-mask-image: linear-gradient(180deg, transparent,
-    #000 28%, #000 72%, transparent);
-  mask-image: linear-gradient(180deg, transparent,
-    #000 28%, #000 72%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  .escolhidas .carta.curinga-escolhida.sem-declarar {
+    animation: none; }
+  .curinga-aba { transition: none; }
 }
-.roleta-fita {
-  position: absolute; left: 0; right: 0; top: 0; height: 100%;
-  display: block; will-change: transform;
-}
-.roleta-num {
-  height: 100%; display: flex; align-items: center;
-  justify-content: center; line-height: 1;
-  font-size: clamp(20px, 6.5vw, 30px); font-weight: 900;
-  color: #fff7e6;
-}
-.roleta-curinga.declarada .roleta-num { color: #ffb37a; }
-.roleta-interroga {
-  position: absolute; inset: 0; display: flex;
-  align-items: center; justify-content: center; line-height: 1;
-  font-size: clamp(20px, 6.5vw, 30px); font-weight: 900;
-  color: #a98f6d;
-}
-.roleta-seta {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  z-index: 2; color: #e85d04; font-size: 10px; line-height: 1;
-  pointer-events: none; text-shadow: 0 1px 3px #000;
-}
-.roleta-seta.cima { top: 2px; }
-.roleta-seta.baixo { bottom: 2px; }
 
 /* carta inteira, sem escurecer a parte de baixo, sem selo de nível */
 .carta {
@@ -969,3 +1011,25 @@ html[data-tema="claro"] .toast {
 }
 html[data-tema="claro"] .botao.passar.topo.piscando {
   animation-name: pisca-passar-claro; }
+
+/* pop-up do curinga no claro: creme pipoca, texto marrom */
+html[data-tema="claro"] .modal-curinga .modal-caixa {
+  background: linear-gradient(180deg, #fff8e7, #ffedc4);
+  border-color: #d97706; }
+html[data-tema="claro"] .modal-curinga h2 { color: #7c2d12; }
+html[data-tema="claro"] .curinga-fechar {
+  border-color: rgba(124, 45, 18, .4); color: #7c2d12; }
+html[data-tema="claro"] .curinga-num-grande { color: #c2410c;
+  text-shadow: 0 3px 0 #ffe3ae; }
+html[data-tema="claro"] .curinga-forma { color: #b45309; }
+html[data-tema="claro"] .curinga-forma.nao { color: #a07c4a; }
+html[data-tema="claro"] .curinga-trilho { background: #ffe3ae;
+  border-color: rgba(180, 83, 9, .35); }
+html[data-tema="claro"] .curinga-marca {
+  background: rgba(124, 45, 18, .4); }
+html[data-tema="claro"] .curinga-marca-num,
+html[data-tema="claro"] .curinga-extremos { color: #a07c4a; }
+html[data-tema="claro"] .curinga-aba-rotulo {
+  background: #fff8e7; border-color: #d97706; color: #7c2d12; }
+html[data-tema="claro"] .curinga-aba.declarada
+  .curinga-aba-rotulo { background: #c2410c; color: #fff; }

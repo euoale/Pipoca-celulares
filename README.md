@@ -42,9 +42,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
   qualquer 1–16) ou passe. Nível 3 declara tocando num dos dois
   valores (liga/desliga: tocar de novo desclica). O curinga declara
-  na **roleta**: quadrado na parte de baixo da carta escolhida, um
-  número só — arrastar pra cima/baixo gira 1–16, soltar fixa (o
-  Jogar acende se superar), tocar desclica e volta o “?”. Seleção manual; o botão **Jogar fica ao
+  no **pop-up do curinga**: tocar num curinga escolhido abre uma
+  janela com todos os curingas escolhidos (abas/miniaturas),
+  barrinha horizontal numerada pra declarar cada valor e um OK
+  só que fecha e aplica (selo “vale N” na carta; Jogar acende se
+  superar). “Limpar este” desclica o curinga aberto; fechar sem
+  OK não declara nada. Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão
   **Passar fica no topo**, na linha da rodada/vez) e **só
   habilita** se a formação superar a ativa (e

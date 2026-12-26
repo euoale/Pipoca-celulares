@@ -1149,7 +1149,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 26;
+  var VERSAO_ATUAL = 27;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1606,6 +1606,7 @@
     insuperavelAbriu: '', // chave cuja ação de passar já abriu sozinha
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
+    curingaPopup: null, // {atualUid, rascunho:{uid:valor|null}}
     buscaCodigo: null,
     codigoCandidatos: null
   };
@@ -1668,6 +1669,7 @@
   function closeModal() {
     stopScanner();
     ui.conviteAberto = false;
+    ui.curingaPopup = null; /* fechar sem OK: rascunho descartado */
     $modal.className = 'modal';
     $modal.innerHTML = '';
   }
@@ -3304,11 +3306,14 @@
       'topo. Declare um ' +
       'dos dois valores impressos tocando nele; tocando de novo, ' +
       'ele desclica e fica sem nenhum, pra pensar de novo. O ' +
-      'curinga vale qualquer número de 1 a 16: no quadrado na ' +
-      'parte de baixo da carta escolhida, arraste o dedo para ' +
-      'cima ou para baixo e o número gira; soltando, ele fica — ' +
-      'e o Jogar acende se a formação superar. Tocando no ' +
-      'quadrado, desclica e volta o “?”.</p>' +
+      'curinga vale qualquer número de 1 a 16: toque num ' +
+      'curinga escolhido e abre uma janela com todos os ' +
+      'curingas escolhidos — troque de um para outro nas ' +
+      'miniaturas, declare cada valor na barrinha numerada e ' +
+      'dê um OK só; o selo “vale N” fica na carta e o Jogar ' +
+      'acende se a formação superar. “Limpar este” desclica ' +
+      'o curinga aberto; fechar a janela sem OK não declara ' +
+      'nada.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
       'jogo mostra a jogada, declara que o dono ganhou a disputa e ' +
@@ -3608,7 +3613,7 @@
     if (ui.insuperavelAbriu === chave) return;
     if (ui.animando || ui.evidenciaUid ||
         (typeof arrasto !== 'undefined' &&
-          (arrasto || arrastoEv || arrastoEsc || arrastoRoleta)) ||
+          (arrasto || arrastoEv || arrastoEsc)) ||
         $modal.classList.contains('aberto')) {
       setTimeout(terminarApresentacaoInsuperavel, 500);
       return;
@@ -3703,34 +3708,126 @@
   /* área da frente: cartas escolhidas lá em cima, visíveis;
      arrastar uma pra baixo desiste e ela volta pro leque */
 
-  /* Roleta do curinga (v24, como na prévia aprovada): quadrado
-     sobre a metade de baixo da própria carta escolhida, um
-     número só — arrastar pra cima/baixo gira 1–16, soltar fixa,
-     tocar desclica e volta o "?". Cada curinga tem a sua. */
-  function roletaCuringaHtml(s) {
-    var declarado = s.declared != null;
-    var nums = '';
-    for (var n = 1; n <= 16; n++) {
-      nums += '<span class="roleta-num">' + n + '</span>';
+  /* Curinga escolhido: selo "vale N" embaixo (pulsando sem
+     declarar, convidando o toque). Tocar abre UM pop-up com
+     todos os curingas escolhidos (abas/miniaturas), barrinha
+     horizontal numerada opção A pra declarar cada um, um OK
+     só fecha e aplica; "Limpar este" desclica o aberto;
+     ✕/fora fecha sem declarar (rascunho descartado). */
+  function seloCuringaHtml(s) {
+    return s.declared != null
+      ? '<span class="curinga-selo" aria-hidden="true">vale ' +
+        s.declared + '</span>' : '';
+  }
+  function curingasEscolhidos(view) {
+    var dentro = {};
+    view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
+    return ui.selecionadas.filter(function (sel) {
+      return dentro[sel.uid] && dentro[sel.uid].nivel === 4;
+    }).map(function (sel) {
+      return { sel: sel, carta: dentro[sel.uid] };
+    });
+  }
+  function abrirCuringaPopup(uid) {
+    if (!ui.view || !minhaVez(ui.view) || ui.animando ||
+        ui.foraAberta || ativaInsuperavel(ui.view)) return;
+    var curingas = curingasEscolhidos(ui.view);
+    if (!curingas.length) return;
+    var rascunho = {};
+    curingas.forEach(function (c) {
+      rascunho[c.sel.uid] = c.sel.declared;
+    });
+    ui.curingaPopup = {
+      atualUid: curingas.some(function (c) {
+        return c.sel.uid === uid;
+      }) ? uid : curingas[0].sel.uid,
+      rascunho: rascunho
+    };
+    openModal(curingaPopupHtml(), 'modal-curinga');
+  }
+  function curingaPopupForma() {
+    var pop = ui.curingaPopup;
+    if (!pop || !ui.view) return { texto: '', supera: false };
+    var declarados = ui.selecionadas.map(function (sel) {
+      return sel.uid in pop.rascunho
+        ? pop.rascunho[sel.uid] : sel.declared;
+    });
+    if (declarados.some(function (d) { return d == null; })) {
+      return { texto: 'Declare o valor de cada carta escolhida',
+        supera: false };
     }
-    return '<span class="roleta-curinga' +
-      (declarado ? ' declarada' : '') + '" data-uid="' +
-      esc(s.uid) + '" role="slider" tabindex="0" ' +
-      'aria-label="Valor do curinga: arraste para cima ou ' +
-      'para baixo para girar de 1 a 16' +
-      (declarado ? '; toque para deslicar' : '') + '" ' +
+    var f = classifyFormation(declarados);
+    if (!f) {
+      return { texto: 'Isso não é uma formação', supera: false };
+    }
+    if (superaFormacao(f, ui.view.active, ui.view.escalada)) {
+      return { texto: formacaoTexto(f) + ' ✓ supera',
+        supera: true };
+    }
+    return { texto: !ui.view.active
+      ? 'Com Escalada, quem abre a disputa começa com uma ' +
+        'carta só.'
+      : formacaoTexto(f) + ' não supera', supera: false };
+  }
+  function curingaPopupHtml() {
+    var pop = ui.curingaPopup;
+    var curingas = curingasEscolhidos(ui.view);
+    var abas = curingas.map(function (c) {
+      var v = pop.rascunho[c.sel.uid];
+      return '<button type="button" class="curinga-aba' +
+        (c.sel.uid === pop.atualUid ? ' ativa' : '') +
+        (v != null ? ' declarada' : '') +
+        '" data-action="curinga-aba" data-uid="' +
+        esc(c.sel.uid) + '" aria-label="Curinga' +
+        (v != null ? ', vale ' + v : ', sem declarar') + '">' +
+        cartaHtml(c.carta, { classe: 'curinga-aba-carta',
+          declared: v }) +
+        '<span class="curinga-aba-rotulo">' +
+        (v != null ? 'vale ' + v : '?') + '</span></button>';
+    }).join('');
+    var marcas = '';
+    for (var n = 1; n <= 16; n++) {
+      var pct = ((n - 1) / 15 * 100).toFixed(2);
+      marcas += '<span class="curinga-marca" style="left:' + pct +
+        '%"></span><span class="curinga-marca-num" style="left:' +
+        pct + '%">' + n + '</span>';
+    }
+    var atual = pop.rascunho[pop.atualUid];
+    var pctAtual = atual == null ? 0 : (atual - 1) / 15 * 100;
+    var forma = curingaPopupForma();
+    return '<button type="button" class="curinga-fechar" ' +
+      'data-action="curinga-fechar" aria-label="Fechar sem ' +
+      'declarar">✕</button>' +
+      '<h2>Valor do curinga</h2>' +
+      '<div class="curinga-abas">' + abas + '</div>' +
+      '<div class="curinga-num-grande" aria-hidden="true">' +
+      (atual == null ? '?' : atual) + '</div>' +
+      '<p class="curinga-forma' + (forma.supera ? '' : ' nao') +
+      '" role="status">' + esc(forma.texto) + '</p>' +
+      '<div class="curinga-barra" role="slider" tabindex="0" ' +
+      'aria-label="Valor do curinga, de 1 a 16" ' +
       'aria-valuemin="1" aria-valuemax="16"' +
-      (declarado ? ' aria-valuenow="' + s.declared + '"' : '') +
-      '><span class="roleta-seta cima" aria-hidden="true">▲</span>' +
-      '<span class="roleta-seta baixo" aria-hidden="true">▼</span>' +
-      '<span class="roleta-janela"><span class="roleta-fita"' +
-      (declarado
-        ? ' style="transform:translateY(-' +
-          ((s.declared - 1) * 100) + '%)"'
-        : ' style="display:none"') + '>' + nums + '</span></span>' +
-      '<span class="roleta-interroga"' +
-      (declarado ? ' style="display:none"' : '') +
-      ' aria-hidden="true">?</span></span>';
+      (atual != null ? ' aria-valuenow="' + atual + '"' : '') +
+      '><span class="curinga-trilho"></span>' +
+      '<span class="curinga-preenchido" style="width:' +
+      pctAtual + '%"></span>' + marcas +
+      '<span class="curinga-bolinha" style="left:' + pctAtual +
+      '%">' + (atual == null ? '?' : atual) + '</span></div>' +
+      '<div class="curinga-extremos" aria-hidden="true">' +
+      '<span>1</span><span>16</span></div>' +
+      '<div class="curinga-acoes">' +
+      '<button type="button" class="botao fantasma ' +
+      'curinga-limpar" data-action="curinga-limpar">' +
+      'Limpar este</button>' +
+      '<button type="button" class="botao curinga-ok" ' +
+      'data-action="curinga-ok">OK</button></div>';
+  }
+  /* redesenha só o miolo do pop-up (arrasto na barrinha não
+     recria o modal nem perde o gesto) */
+  function desenharCuringaPopup() {
+    if (!ui.curingaPopup) return;
+    var caixa = $modal.querySelector('.modal-caixa');
+    if (caixa) caixa.innerHTML = curingaPopupHtml();
   }
   function escolhidasHtml(view) {
     if (!minhaVez(view) && !ui.selecionadas.length) return '';
@@ -3742,15 +3839,24 @@
     var miolo = cartas.length
       ? cartas.map(function (s, j) {
           var giro = (j - (cartas.length - 1) / 2) * 4;
+          var curinga = dentro[s.uid].nivel === 4 &&
+            minhaVez(view) && !ativaInsuperavel(view);
           return cartaHtml(dentro[s.uid], {
-            classe: 'escolhida',
+            classe: 'escolhida' + (curinga
+              ? ' curinga-escolhida' +
+                (s.declared == null ? ' sem-declarar' : '')
+              : ''),
             selecionada: true,
             declared: s.declared,
-            extraHtml: dentro[s.uid].nivel === 4 && minhaVez(view) &&
-                !ativaInsuperavel(view)
-              ? roletaCuringaHtml(s) : '',
+            extraHtml: curinga ? seloCuringaHtml(s) : '',
             extraAttrs: ' style="transform:rotate(' + giro +
-              'deg);z-index:' + (10 + j) + '"'
+              'deg);z-index:' + (10 + j) + '"' +
+              (curinga
+                ? ' tabindex="0" role="button" aria-label="' +
+                  'Curinga' + (s.declared != null
+                    ? ' vale ' + s.declared : ' sem declarar') +
+                  ' — toque para declarar o valor"'
+                : '')
           });
         }).join('')
       : '<div class="escolhidas-vazio" aria-hidden="true">' +
@@ -3797,7 +3903,7 @@
   function declararHtml(view) {
     /* declarar um dos dois valores impressos (Nível 3), em chips
        liga/desliga sem rótulo de nível; o curinga declara na
-       roleta sobre a própria carta (roletaCuringaHtml) */
+       pop-up do curinga (abrirCuringaPopup) */
     var partes = [];
     ui.selecionadas.forEach(function (s) {
       var carta = view.you.dentro.filter(function (c) {
@@ -4167,7 +4273,7 @@
     /* não redesenha no meio de um arrasto (ação remota/presença):
        o gesto termina e o próximo render mostra o estado novo */
     if (typeof arrasto !== 'undefined' &&
-        (arrasto || arrastoEv || arrastoEsc || arrastoRoleta)) {
+        (arrasto || arrastoEv || arrastoEsc)) {
       ui.renderPendente = true;
       return;
     }
@@ -4774,6 +4880,10 @@
       ui.animando = true;
       render();
       voarClone(v.clone, elDoLeque(a.uid));
+    } else if (Math.abs(a.dx) < 7 && Math.abs(a.dy) < 7 &&
+        a.el.classList.contains('curinga-escolhida')) {
+      render();
+      abrirCuringaPopup(a.uid); /* toque no curinga: pop-up */
     } else {
       render();
     }
@@ -4784,147 +4894,82 @@
     render();
   }
 
-  /* roleta do curinga: arrastar gira, soltar fixa, tocar
-     desclica (como na prévia preview-curinga-roleta.html) */
-  var arrastoRoleta = null;
-  var PASSO_ROLETA = 34; /* px de arrasto por número */
-  function selecaoRoleta(uid) {
-    return ui.selecionadas.filter(function (x) {
-      return x.uid === uid;
-    })[0] || null;
+  /* barrinha do pop-up do curinga: arrastar/tocar declara o
+     valor do curinga aberto (rascunho; OK aplica tudo) */
+  var arrastoBarra = null;
+  function valorBarraCuringa(ev, barra) {
+    var r = barra.getBoundingClientRect();
+    var p = Math.min(1, Math.max(0,
+      (ev.clientX - r.left) / r.width));
+    return Math.round(p * 15) + 1;
   }
-  function desenharRoleta(a) {
-    var fita = a.el.querySelector('.roleta-fita');
-    var interroga = a.el.querySelector('.roleta-interroga');
-    if (fita) {
-      fita.style.display = 'block';
-      fita.style.transform =
-        'translateY(-' + (a.pos * 100) + '%)';
-    }
-    if (interroga) interroga.style.display = 'none';
+  function reatarBarraCuringa(ev) {
+    var nova = $modal.querySelector('.curinga-barra');
+    if (!nova) return;
+    arrastoBarra.el = nova;
+    try { nova.setPointerCapture(ev.pointerId); }
+    catch (e) { /* ok */ }
+    nova.addEventListener('pointermove', moverBarraCuringa);
+    nova.addEventListener('pointerup', soltarBarraCuringa);
+    nova.addEventListener('pointercancel', soltarBarraCuringa);
   }
-  /* prévia ao vivo: Jogar acende já durante o giro, se o número
-     onde a roleta está supera (sem declarar ainda) */
-  function previaJogarRoleta(a) {
-    var botao = document.querySelector('.botao.jogar.ao-lado');
-    if (!botao || !ui.view) return;
-    var prov = Math.round(a.pos) + 1;
-    var declarados = ui.selecionadas.map(function (x) {
-      return x.uid === a.uid ? prov : x.declared;
-    });
-    var f = declarados.some(function (d) { return d == null; })
-      ? null : classifyFormation(declarados);
-    var jogavel = !!f && minhaVez(ui.view) &&
-      superaFormacao(f, ui.view.active, ui.view.escalada);
-    botao.disabled = !jogavel;
-  }
-  function iniciarArrastoRoleta(ev, el) {
-    if (!ui.view || !minhaVez(ui.view) || ui.animando ||
-        ui.foraAberta || arrastoRoleta ||
-        ativaInsuperavel(ui.view)) return;
-    if (ev.button != null && ev.button !== 0) return;
-    var uid = el.getAttribute('data-uid');
-    var sel = selecaoRoleta(uid);
-    if (!sel) return;
+  function moverBarraCuringa(ev) {
+    if (!arrastoBarra || ev.pointerId !== arrastoBarra.id ||
+        !ui.curingaPopup) return;
     ev.preventDefault();
-    arrastoRoleta = { uid: uid, el: el, id: ev.pointerId,
-      y0: ev.clientY, moveu: 0,
-      eraDeclarado: sel.declared != null,
-      pos0: sel.declared != null ? sel.declared - 1 : null,
-      pos: sel.declared != null ? sel.declared - 1 : 0 };
-    try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
-    el.addEventListener('pointermove', moverArrastoRoleta);
-    el.addEventListener('pointerup', soltarArrastoRoleta);
-    el.addEventListener('pointercancel', soltarArrastoRoleta);
+    ui.curingaPopup.rascunho[ui.curingaPopup.atualUid] =
+      valorBarraCuringa(ev, arrastoBarra.el);
+    desenharCuringaPopup();
+    reatarBarraCuringa(ev);
   }
-  function moverArrastoRoleta(ev) {
-    if (!arrastoRoleta || ev.pointerId !== arrastoRoleta.id) return;
-    var a = arrastoRoleta;
-    var dy = ev.clientY - a.y0; /* pra cima aumenta, pra baixo diminui */
-    a.moveu = Math.max(a.moveu, Math.abs(dy));
-    if (a.pos0 === null) {
-      /* do "?": pra cima começa no 1 e sobe; pra baixo, no 16 */
-      a.pos = dy <= 0 ? -dy / PASSO_ROLETA
-        : 15 + dy / PASSO_ROLETA;
-    } else {
-      a.pos = a.pos0 - dy / PASSO_ROLETA;
-    }
-    a.pos = Math.max(0, Math.min(15, a.pos));
-    ev.preventDefault();
-    desenharRoleta(a);
-    previaJogarRoleta(a);
-  }
-  function soltarArrastoRoleta(ev) {
-    if (!arrastoRoleta || ev.pointerId !== arrastoRoleta.id) return;
-    var a = arrastoRoleta;
-    arrastoRoleta = null;
-    a.el.removeEventListener('pointermove', moverArrastoRoleta);
-    a.el.removeEventListener('pointerup', soltarArrastoRoleta);
-    a.el.removeEventListener('pointercancel', soltarArrastoRoleta);
+  function soltarBarraCuringa(ev) {
+    if (!arrastoBarra || ev.pointerId !== arrastoBarra.id) return;
+    arrastoBarra = null;
     ui.suppressClickUntil = Date.now() + 400;
-    var sel = selecaoRoleta(a.uid);
-    if (!sel) { render(); return; }
-    if (a.moveu < 7) { /* toque */
-      if (a.eraDeclarado) sel.declared = null; /* desclica: "?" */
-      else toast('Arraste para cima ou para baixo para girar');
-      render();
+  }
+  function iniciarBarraCuringa(ev, barra) {
+    if (!ui.curingaPopup || arrastoBarra) return;
+    if (ev.button != null && ev.button !== 0) return;
+    ev.preventDefault();
+    arrastoBarra = { id: ev.pointerId, el: barra };
+    ui.curingaPopup.rascunho[ui.curingaPopup.atualUid] =
+      valorBarraCuringa(ev, barra);
+    desenharCuringaPopup();
+    reatarBarraCuringa(ev);
+  }
+  /* teclado: barrinha com ←/→ (e ↑/↓); curinga escolhido com
+     Enter/Espaço abre o pop-up */
+  document.addEventListener('keydown', function (ev) {
+    if (!ev.target.closest) return;
+    var barra = ev.target.closest('.curinga-barra');
+    if (barra && ui.curingaPopup) {
+      var pop = ui.curingaPopup;
+      var atual = pop.rascunho[pop.atualUid];
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ||
+          ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        var d = (ev.key === 'ArrowRight' || ev.key === 'ArrowUp')
+          ? 1 : -1;
+        pop.rascunho[pop.atualUid] = atual == null
+          ? (d > 0 ? 1 : 16)
+          : Math.max(1, Math.min(16, atual + d));
+        desenharCuringaPopup();
+        var nova = $modal.querySelector('.curinga-barra');
+        if (nova) nova.focus();
+      }
       return;
     }
-    /* soltar fixa no número, com encaixe suave da fita */
-    sel.declared = Math.round(a.pos) + 1;
-    var fita = a.el.querySelector('.roleta-fita');
-    if (fita) {
-      fita.style.transition = 'transform .16s ease-out';
-      fita.style.transform = 'translateY(-' +
-        ((sel.declared - 1) * 100) + '%)';
-    }
-    a.el.classList.add('declarada');
-    a.el.setAttribute('aria-valuenow', sel.declared);
-    previaJogarRoleta(a);
-    setTimeout(render, 170);
-  }
-  /* teclado/roda na roleta (acessibilidade, como na prévia) */
-  document.addEventListener('keydown', function (ev) {
-    var el = ev.target.closest
-      ? ev.target.closest('.roleta-curinga') : null;
-    if (!el || !ui.view || !minhaVez(ui.view) ||
-        ativaInsuperavel(ui.view)) return;
-    var sel = selecaoRoleta(el.getAttribute('data-uid'));
-    if (!sel) return;
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+    var escEl = ev.target.closest(
+      '.escolhidas .carta.curinga-escolhida');
+    if (escEl && (ev.key === 'Enter' || ev.key === ' ')) {
       ev.preventDefault();
-      var d = ev.key === 'ArrowUp' ? 1 : -1;
-      sel.declared = sel.declared == null ? (d > 0 ? 1 : 16)
-        : Math.max(1, Math.min(16, sel.declared + d));
-      render();
-      var nova = document.querySelector(
-        '.roleta-curinga[data-uid="' + sel.uid + '"]');
-      if (nova) nova.focus();
-    } else if ((ev.key === 'Enter' || ev.key === ' ') &&
-        sel.declared != null) {
-      ev.preventDefault();
-      sel.declared = null;
-      render();
+      abrirCuringaPopup(escEl.getAttribute('data-uid'));
     }
   });
-document.addEventListener('wheel', function (ev) {
-    var el = ev.target.closest
-      ? ev.target.closest('.roleta-curinga') : null;
-    if (!el || !ui.view || !minhaVez(ui.view) ||
-        ativaInsuperavel(ui.view)) return;
-    var sel = selecaoRoleta(el.getAttribute('data-uid'));
-    if (!sel) return;
-    ev.preventDefault();
-    sel.declared = sel.declared == null
-      ? (ev.deltaY < 0 ? 1 : 16)
-      : Math.max(1, Math.min(16,
-          sel.declared + (ev.deltaY < 0 ? 1 : -1)));
-    render();
-  }, { passive: false });
   document.addEventListener('pointerdown', function (ev) {
     if (!ev.target.closest) return;
-    var roletaEl = ev.target.closest('.roleta-curinga');
-    if (roletaEl) { iniciarArrastoRoleta(ev, roletaEl); return; }
+    var barra = ev.target.closest('.curinga-barra');
+    if (barra) { iniciarBarraCuringa(ev, barra); return; }
     var evEl = ev.target.closest('.carta.em-evidencia');
     if (evEl) { iniciarArrastoEvidencia(ev, evEl); return; }
     var escEl = ev.target.closest('.escolhidas .carta.escolhida');
@@ -5072,6 +5117,35 @@ document.addEventListener('wheel', function (ev) {
           }
         });
         render();
+        break;
+      }
+      case 'curinga-aba':
+        if (ui.curingaPopup) {
+          ui.curingaPopup.atualUid = el.getAttribute('data-uid');
+          desenharCuringaPopup();
+        }
+        break;
+      case 'curinga-limpar':
+        if (ui.curingaPopup) {
+          /* desclica só o curinga aberto */
+          ui.curingaPopup.rascunho[ui.curingaPopup.atualUid] = null;
+          desenharCuringaPopup();
+        }
+        break;
+      case 'curinga-fechar':
+        closeModal(); /* sem declarar: rascunho descartado */
+        break;
+      case 'curinga-ok': {
+        if (ui.curingaPopup) {
+          var rascunhoOk = ui.curingaPopup.rascunho;
+          ui.selecionadas.forEach(function (sel) {
+            if (sel.uid in rascunhoOk) {
+              sel.declared = rascunhoOk[sel.uid];
+            }
+          });
+        }
+        closeModal();
+        render(); /* selos vale N; Jogar acende se supera */
         break;
       }
       case 'jogar': {
