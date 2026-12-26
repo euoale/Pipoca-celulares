@@ -25,9 +25,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   ou segure e já arraste para cima direto do leque. Arrastar de lado
   muda de posição, com o contorno vazio mostrando o destino.
 - Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
-  botão *Criar uma sala*, acende dourado): a resposta mantém a
-  quantidade de cartas ou acrescenta só uma (1→1 ou 2; 2→2 ou 3;
-  3→3). A abertura pode ter qualquer formação válida.
+  botão *Criar uma sala*, acende dourado), regra da casa de
+  Alexandre (diferente do manual): quem abre a disputa começa
+  **sempre com uma carta só**, de qualquer valor; a resposta
+  precisa ser mais forte, mantendo a quantidade de cartas ou
+  acrescentando só uma (1→1 ou 2; 2→2 ou 3; 3→3). Sem Escalada,
+  a abertura pode ter qualquer formação válida.
 - Hierarquia: **carta única < sequência de duas < sequência de três
   < par < trinca**; na mesma categoria, maior valor (sequência pelo
   maior número, **não dá a volta** — 16 é o maior).

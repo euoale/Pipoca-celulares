@@ -20,8 +20,11 @@
  * Pipocas no Nível 1 + Panela sem estrela por pessoa. Hierarquia:
  * carta única < sequência de duas < sequência de três < par < trinca;
  * na mesma categoria, maior valor (sequência pelo maior número, sem
- * dar a volta). Opção Escalada ao criar a sala: a resposta mantém a
- * quantidade ou acrescenta só uma. A trinca de 16 é insuperável
+ * dar a volta). Opção Escalada ao criar a sala (regra da casa de
+ * Alexandre, diferente do manual): quem abre a disputa começa
+ * SEMPRE com uma carta só, de qualquer valor, e a resposta mantém
+ * a quantidade ou acrescenta só uma (1→1 ou 2; 2→2 ou 3; 3→3).
+ * Sem Escalada, a abertura pode ter qualquer tamanho. A trinca de 16 é insuperável
  * (nem outra trinca de 16 empata: a resposta precisa superar) —
  * o dono ganha a disputa e o próximo só pode passar. Formação
  * superada: o dono recolhe
@@ -110,13 +113,16 @@
     if (a.cat !== b.cat) return a.cat - b.cat;
     return a.valor - b.valor;
   }
-  /* A formação nova pode responder à ativa? Precisa superar de verdade
-     e, com Escalada ligada, manter a quantidade ou acrescentar só uma
-     (1→1 ou 2; 2→2 ou 3; 3→3). Sem formação ativa (abertura),
-     qualquer formação válida serve. */
+  /* A formação nova pode entrar? Sem formação ativa é a ABERTURA da
+     disputa: sem Escalada, qualquer formação válida serve; com
+     Escalada (regra da casa), quem abre começa sempre com UMA carta
+     só, de qualquer valor — é uma escalada, não se entra direto na
+     potência máxima. Com formação ativa, a resposta precisa superar
+     de verdade e, com Escalada, manter a quantidade ou acrescentar
+     só uma (1→1 ou 2; 2→2 ou 3; 3→3). */
   function superaFormacao(nova, ativa, escalada) {
     if (!nova) return false;
-    if (!ativa) return true;
+    if (!ativa) return !escalada || nova.qtd === 1;
     if (escalada && nova.qtd !== ativa.qtd &&
         nova.qtd !== ativa.qtd + 1) return false;
     return compareFormation(nova, ativa) > 0;
@@ -554,14 +560,16 @@
           return err('Isso não é uma formação válida: carta única, ' +
             'sequência de duas ou três, par ou trinca.');
         }
-        if (state.active &&
-            !superaFormacao(formacao, state.active, state.escalada)) {
-          return err(state.escalada &&
-              formacao.qtd !== state.active.qtd &&
-              formacao.qtd !== state.active.qtd + 1
-            ? 'Com Escalada, a resposta mantém a quantidade ou ' +
-              'acrescenta só uma carta.'
-            : 'A formação precisa superar a que está na mesa.');
+        if (!superaFormacao(formacao, state.active, state.escalada)) {
+          return err(!state.active
+            ? 'Com Escalada, quem abre a disputa começa com uma ' +
+              'carta só.'
+            : state.escalada &&
+                formacao.qtd !== state.active.qtd &&
+                formacao.qtd !== state.active.qtd + 1
+              ? 'Com Escalada, a resposta mantém a quantidade ou ' +
+                'acrescenta só uma carta.'
+              : 'A formação precisa superar a que está na mesa.');
         }
         /* formação anterior superada: o dono recolhe e estoura cada
            carta (sobe de nível; N4 sai definitivamente) */
@@ -1130,7 +1138,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 17;
+  var VERSAO_ATUAL = 18;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3203,11 +3211,17 @@
       '(sequência pelo maior número; não dá a volta: 16 é o maior).' +
       '</p>' +
       (escalada
-        ? '<p><strong>Escalada ligada:</strong> a resposta mantém a ' +
-          'quantidade de cartas ou acrescenta só uma (1→1 ou 2; ' +
-          '2→2 ou 3; 3→3). A abertura pode ter qualquer tamanho.</p>'
-        : '<p><strong>Sem Escalada:</strong> pode responder com ' +
-          'qualquer formação mais forte, de qualquer tamanho.</p>') +
+        ? '<p><strong>Escalada ligada:</strong> quem abre a ' +
+          'disputa começa sempre com <strong>uma carta só</strong>, ' +
+          'de qualquer valor — é uma escalada, não se entra direto ' +
+          'na potência máxima. A resposta precisa ser mais forte, ' +
+          'mantendo a quantidade de cartas ou acrescentando só uma ' +
+          '(1→1 ou 2; 2→2 ou 3; 3→3): carta única maior supera ' +
+          'carta única, sequência de duas supera carta única, par ' +
+          'supera sequência de duas, e assim por diante.</p>'
+        : '<p><strong>Sem Escalada:</strong> a abertura pode ter ' +
+          'qualquer tamanho e pode responder com qualquer formação ' +
+          'mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Na sua vez</strong> a borda da tela pulsa em ' +
       'laranja escuro e aparece “Sua vez” maior no topo. Toque ' +
       'numa carta do leque ' +
@@ -3965,6 +3979,9 @@
          flutuante que aparece a cada 10s e some
          (declararAvisoHtml) */
       dica = '<span class="fraco">Isso não é uma formação</span>';
+    } else if (f && !ativa && view.escalada && f.qtd > 1) {
+      dica = 'Com Escalada, quem abre a disputa começa com ' +
+        'uma carta só.';
     } else if (f && ativa &&
         !superaFormacao(f, ativa, view.escalada)) {
       dica = view.escalada &&
