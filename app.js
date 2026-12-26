@@ -187,16 +187,27 @@
     function dois(c) { return ('0' + c.toString(16)).slice(-2); }
     return '#' + dois(mix(r)) + dois(mix(g)) + dois(mix(b));
   }
-  function playerColorInfo(id) {
+  function escurecer(hex, fracao) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function mix(c) { return Math.round(c * (1 - fracao)); }
+    function dois(c) { return ('0' + c.toString(16)).slice(-2); }
+    return '#' + dois(mix(r)) + dois(mix(g)) + dois(mix(b));
+  }
+  /* texto: variante legível do nome — clareada no fundo escuro,
+     escurecida no fundo claro (amarelo/lima/ciano somem no creme) */
+  function playerColorInfo(id, claro) {
     for (var i = 0; i < PLAYER_COLORS.length; i++) {
       if (PLAYER_COLORS[i].id === id) {
         var c = PLAYER_COLORS[i];
         return { id: c.id, name: c.name, hex: c.hex,
-          texto: c.id === 'preto' ? '#f2f2f2' : clarear(c.hex, 0.38) };
+          texto: claro
+            ? (c.id === 'preto' ? '#141414' : escurecer(c.hex, 0.5))
+            : (c.id === 'preto' ? '#f2f2f2' : clarear(c.hex, 0.38)) };
       }
     }
     /* cor desconhecida (ex.: de uma versão futura): reserva azul */
-    return playerColorInfo('azul');
+    return playerColorInfo('azul', claro);
   }
   function corValida(id) {
     return PLAYER_COLORS.some(function (c) { return c.id === id; });
@@ -1131,7 +1142,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 20;
+  var VERSAO_ATUAL = 21;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1498,6 +1509,26 @@
    * seleção forma uma formação válida que supera a ativa (respeitando
    * a Escalada). Nomes sempre escapados e na cor do jogador. */
   var $app = document.getElementById('app');
+
+  /* Modo claro (creme pipoca) / escuro (o de sempre): escolha
+     salva no aparelho, botão ☀/☾ discreto no cabeçalho. */
+  function aplicarTema() {
+    var claro = ui.tema === 'claro';
+    if (claro) {
+      document.documentElement.setAttribute('data-tema', 'claro');
+    } else {
+      document.documentElement.removeAttribute('data-tema');
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', claro ? '#fff3d6' : '#241305');
+    var btn = document.getElementById('tema-botao');
+    if (btn) {
+      btn.textContent = claro ? '☾' : '☀';
+      btn.setAttribute('aria-label',
+        claro ? 'Modo escuro' : 'Modo claro');
+      btn.title = claro ? 'Modo escuro' : 'Modo claro';
+    }
+  }
   var $modal = document.getElementById('modal');
   var $toast = document.getElementById('toast');
 
@@ -1517,6 +1548,12 @@
     inicioAberto: null,  // 'entrar' | null (expansão da tela inicial)
     corInicial: null,    // cor escolhida antes de entrar
     corInicialManual: false,
+    tema: (function () {
+      try {
+        return localStorage.getItem('pipoca-tema') === 'claro'
+          ? 'claro' : 'escuro';
+      } catch (e) { return 'escuro'; }
+    })(),
     escaladaCriar: (function () {
       try { return localStorage.getItem('pipoca-escalada') === '1'; }
       catch (e) { return false; }
@@ -1565,7 +1602,7 @@
   /* nome do jogador na cor que ele escolheu (variante legível) */
   function nomeCorHtml(nome, corId) {
     return '<span class="nome-jogador" style="color:' +
-      playerColorInfo(corId).texto + '">' + esc(nome) + '</span>';
+      playerColorInfo(corId, ui.tema === 'claro').texto + '">' + esc(nome) + '</span>';
   }
   function nomeDeHtml(p) {
     return nomeCorHtml(p ? p.name : '?', p && p.color);
@@ -3222,6 +3259,8 @@
       'seguintes, quem abre gira para o próximo da ordem. Nova ' +
       'rodada redistribui as cartas no Nível 1, mantendo as ' +
       'estrelas.</p>' +
+      '<p>O botão ☀/☾ no topo alterna entre o modo claro ' +
+      '(creme) e o escuro; a escolha fica salva no aparelho.</p>' +
       '<p>Arraste uma carta de lado no leque para mudar de posição ' +
       '(o contorno mostra onde ela fica). As cartas de fora ficam ' +
       'atrás da Panela: toque nela para vê-las em leque.</p>' +
@@ -4660,6 +4699,14 @@
     switch (action) {
       case 'criar-sala': criarSala(); break;
       case 'continuar-salva': continuarSalva(); break;
+      case 'alternar-tema': {
+        ui.tema = ui.tema === 'claro' ? 'escuro' : 'claro';
+        try { localStorage.setItem('pipoca-tema', ui.tema); }
+        catch (e) { /* ok */ }
+        aplicarTema();
+        render(); /* nomes mudam de variante de cor */
+        break;
+      }
       case 'alternar-escalada': {
         ui.escaladaCriar = !ui.escaladaCriar;
         try {
@@ -4828,6 +4875,7 @@
     }
   } catch (e) { ui.pendingInvite = null; }
 
+  aplicarTema();
   renderHome();
   verificarAtualizacao(true);
 })(typeof window !== 'undefined' ? window : globalThis);

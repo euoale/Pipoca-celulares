@@ -9,6 +9,9 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
 
 ## Como joga
 
+- **Modo claro** (creme pipoca) ou **escuro** (o de sempre) pelo
+  botão ☀/☾ no topo; a escolha fica salva no aparelho. Botões
+  sempre na paleta do jogo (laranja/marrom/dourado), nenhum verde.
 - Sala com **código de 3 letras** (só letras) ou **QR Code**; nome
   obrigatório e cor do jogador (nomes na cor, nunca dois iguais —
   paleta de 20 cores, trocar pela cor de outra pessoa troca entre os
@@ -153,9 +156,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v17)
+## Limites conhecidos (v21)
 
-- Sem teste em aparelhos reais da v17: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v21: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

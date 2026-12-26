@@ -1,4 +1,5 @@
-/* Pipoca — tema amarelo/laranja sobre fundo escuro (só modo escuro).
+/* Pipoca — tema amarelo/laranja: modo escuro (o de sempre) e
+   modo claro creme pipoca (html[data-tema="claro"], no fim).
    Carta em pé (1488×2079) e inteira, sem escurecer a metade de
    baixo e sem selo de nível; níveis pares giram a imagem 180°
    (classe .girada). Mão em leque como na prévia aprovada. */
@@ -14,7 +15,6 @@
   --laranja: #f07d12;
   --laranja-escuro: #c85f06;
   --dourado: #ffd23e;
-  --verde: #2fae5f;
   --roxo: #8e44ec;
   --vermelho: #e5392e;
   --cinza-botao: #4a4238;
@@ -76,8 +76,8 @@ button:disabled { cursor: default; opacity: .45; }
   width: 11px; height: 11px; border-radius: 50%; flex: none;
   border: 0; padding: 0;
 }
-.status-bolinha.ok { background: #35d07f;
-  box-shadow: 0 0 8px rgba(53, 208, 127, .8); }
+.status-bolinha.ok { background: var(--dourado);
+  box-shadow: 0 0 8px rgba(255, 210, 62, .85); }
 .status-bolinha.tentando { background: var(--amarelo);
   animation: pulsa 1s ease-in-out infinite; }
 .status-bolinha.ruim { background: var(--vermelho); }
@@ -113,7 +113,7 @@ body.na-mesa .app {
 .botao.criar { background: linear-gradient(180deg, #f59a17, #dd6f05); }
 .botao.entrar { background: linear-gradient(180deg, #9b59f0, #7a34d8); }
 .botao.continuar { background: linear-gradient(180deg, #b8860b, #8f6605); }
-.botao.comecar { background: linear-gradient(180deg, #35b866, #1f8f4a); }
+.botao.comecar { background: linear-gradient(180deg, #d97706, #92400e); }
 .botao.jogar {
   background: linear-gradient(180deg, #ffd23e, #f97316);
   color: #2a1503; border: 0;
@@ -778,3 +778,122 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   transition: opacity .25s, transform .25s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- modo claro: creme pipoca (tema A da prévia) ----------
+   Fundo #fff3d6 → #ffe3ae, texto marrom, superfícies claras e
+   botões na paleta do jogo (laranja/marrom/dourado — nenhum
+   verde, igual ao escuro). */
+html[data-tema="claro"] {
+  --fundo: #fff3d6;
+  --fundo-2: #ffe9bd;
+  --superficie: rgba(255, 255, 255, .55);
+  --superficie-2: rgba(255, 248, 231, .85);
+  --borda: #d9a84e;
+  --texto: #3a2200;
+  --texto-fraco: #7a5a2e;
+  --cinza-botao: #b8a88f;
+  --sombra: 0 8px 28px rgba(146, 64, 14, .28);
+}
+html[data-tema="claro"], html[data-tema="claro"] body {
+  background: #fff3d6; color-scheme: light;
+}
+html[data-tema="claro"] body {
+  background: radial-gradient(120% 70% at 50% 0%, #fffaf0 0%,
+    #fff3d6 48%, #ffe3ae 100%);
+  color: #3a2200;
+}
+html[data-tema="claro"] .cabecalho {
+  background: linear-gradient(90deg, #f7c65c, #ffd98a 55%, #f0a832);
+  background-size: 200% 100%;
+  box-shadow: 0 3px 12px rgba(146, 64, 14, .3);
+}
+html[data-tema="claro"] .cabecalho-titulo { color: #7c2d12;
+  text-shadow: 0 1px 0 rgba(255, 250, 240, .8); }
+html[data-tema="claro"] .cabecalho-sub { color: #7a4a12; }
+html[data-tema="claro"] .cabecalho-botao {
+  border-color: rgba(124, 45, 18, .4);
+  background: rgba(255, 250, 240, .55); color: #5c2e04;
+}
+html[data-tema="claro"] .cabecalho-botao:active {
+  background: rgba(255, 250, 240, .9); }
+.tema-botao { margin-left: auto; padding: 4px 11px; font-size: 16px;
+  line-height: 1.25; }
+.tema-botao + .cabecalho-botao { margin-left: 0; }
+html[data-tema="claro"] .titulo-jogo { color: #e07b12;
+  text-shadow: 0 3px 0 #b45309, 0 10px 26px rgba(146, 64, 14, .3); }
+html[data-tema="claro"] .entrada { background: #fff8e7; }
+html[data-tema="claro"] .entrada:focus {
+  border-color: var(--laranja-escuro);
+  box-shadow: 0 0 0 3px rgba(200, 95, 6, .25); }
+html[data-tema="claro"] .aviso-nome { color: #b45309; }
+html[data-tema="claro"] .versao { color: #a07c4a; }
+html[data-tema="claro"] .botao.cinza-sem-nome { color: #fff8e7 !important; }
+html[data-tema="claro"] .botao.passar {
+  border-color: #b45309; color: #7c2d12; }
+html[data-tema="claro"] .botao.jogar.ao-lado:disabled {
+  background: #e8d5ae; color: #a07c4a; }
+html[data-tema="claro"] .escalada-opcao { background: #ffedc4; }
+html[data-tema="claro"] .escalada-opcao.ligada {
+  background: linear-gradient(180deg, #f7c65c, #f0a832);
+  color: #5c2e04; border-color: #c9930a;
+  box-shadow: 0 0 16px rgba(255, 210, 62, .45) inset,
+    0 4px 14px rgba(200, 95, 6, .2); }
+html[data-tema="claro"] .escalada-interruptor { background: #e8d5ae; }
+html[data-tema="claro"] .escalada-bolinha { background: #b45309; }
+html[data-tema="claro"] .escalada-selo { color: #b45309; }
+html[data-tema="claro"] .titulo-sala { color: #b45309; }
+html[data-tema="claro"] .codigo-sala-linha strong { color: #7c2d12;
+  text-shadow: 0 2px 0 rgba(255, 250, 240, .8); }
+html[data-tema="claro"] .atualizar-codigo { color: #b45309; }
+html[data-tema="claro"] .aviso-impar { color: #a11c12;
+  background: rgba(229, 57, 46, .1); }
+html[data-tema="claro"] .cor-bolinha {
+  border-color: rgba(92, 46, 4, .45); }
+html[data-tema="claro"] .cor-opcao.atual {
+  border-color: var(--laranja-escuro);
+  box-shadow: 0 0 0 2px rgba(200, 95, 6, .35); }
+html[data-tema="claro"] .rodada-info,
+html[data-tema="claro"] .vez-info { color: #5c2e04; }
+html[data-tema="claro"] .ultima-acao { color: #7a5a2e; }
+html[data-tema="claro"] .estrela { color: #c9930a;
+  text-shadow: 0 0 8px rgba(255, 198, 26, .7); }
+html[data-tema="claro"] .desconectado { color: #a11c12; }
+html[data-tema="claro"] .centro-rotulo { color: #5c2e04; }
+html[data-tema="claro"] .centro-vazio { color: #7a5a2e; }
+html[data-tema="claro"] .escolhidas-vazio {
+  border-color: rgba(180, 83, 9, .45); color: rgba(180, 83, 9, .6); }
+html[data-tema="claro"] .declarar-rotulo { color: #5c2e04; }
+html[data-tema="claro"] .declarar-opcao {
+  border-color: #c9930a; background: #fff8e7; color: #5c2e04; }
+html[data-tema="claro"] .declarar-opcao.escolhida {
+  background: #ffb703; border-color: #e07b12; color: #1d1206; }
+html[data-tema="claro"] .acoes-dica { color: #5c2e04; }
+html[data-tema="claro"] .acoes-dica .fraco { color: #c2410c; }
+html[data-tema="claro"] .declarar-aviso {
+  background: rgba(255, 248, 231, .96); color: #7c2d12;
+  box-shadow: 0 10px 28px rgba(146, 64, 14, .35),
+    0 0 18px rgba(234, 88, 12, .35); }
+html[data-tema="claro"] .evidencia-dica { color: #5c2e04;
+  text-shadow: 0 2px 8px rgba(255, 250, 240, .95),
+    0 0 3px rgba(255, 250, 240, .95); }
+html[data-tema="claro"] .evidencia-dica small { color: #7a5a2e; }
+html[data-tema="claro"] .fora-frente {
+  background: rgba(92, 46, 4, .55); }
+html[data-tema="claro"] .fora-frente-dica { color: #fff8e7; }
+html[data-tema="claro"] .estouro-animacao {
+  background: rgba(255, 243, 214, .55); }
+html[data-tema="claro"] .modal {
+  background: rgba(92, 46, 4, .45); }
+html[data-tema="claro"] .modal-caixa h2 { color: #b45309; }
+html[data-tema="claro"] .toast {
+  background: #5c2e04; color: #fff3d6; }
+@keyframes pisca-passar-claro {
+  0%, 100% { transform: scale(1); background: transparent;
+    color: #7c2d12; border-color: #b45309; box-shadow: none; }
+  50% { transform: scale(1.13); background: #c2410c;
+    color: #fff7e6; border-color: #ffd23e;
+    box-shadow: 0 0 0 3px rgba(255, 210, 62, .8),
+      0 6px 22px rgba(234, 88, 12, .8); }
+}
+html[data-tema="claro"] .botao.passar.topo.piscando {
+  animation-name: pisca-passar-claro; }
