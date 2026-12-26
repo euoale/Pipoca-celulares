@@ -61,6 +61,10 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   fora em leque fechado atrás dela; tocar nela abre as de fora em
   leque à frente, com o fundo apagado, para escolher a que volta ao
   passar (ela entra com borda laranja escuro por 30 segundos).
+  Sem frase de status redundante no meio da mesa ("Supere...",
+  "Escolha até 3", "pode jogar" saíram na v6): só aparece o aviso
+  que explica por que não dá pra jogar (declarar valor, formação
+  inválida, não supera/Escalada, sem Pipoca dentro).
 
 O *Como jogar* dentro do jogo é sucinto e acompanha estas regras.
 
@@ -113,9 +117,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v5)
+## Limites conhecidos (v6)
 
-- Sem teste em aparelhos reais da v5: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v6: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 5;
+  var VERSAO_ATUAL = 6;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3625,6 +3625,10 @@
     }
     return '';
   }
+  /* Só o essencial: nada de "Supere..." / "Escolha até 3" /
+     "pode jogar" — a carta no centro e o botão Jogar já dizem.
+     Fica só o aviso que explica por que NÃO dá pra jogar. O <p>
+     vazio mantém a altura, pra mesa não pular quando o aviso vem. */
   function statusHtml(view) {
     if (!minhaVez(view)) return '<p class="acoes-dica"></p>';
     var f = selecaoFormacao(view);
@@ -3646,14 +3650,6 @@
         : '<span class="fraco">' + esc(formacaoTexto(f)) +
           ' não supera o ' +
           esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
-    } else if (f) {
-      dica = esc(formacaoTexto(f)) +
-        (ativa ? ' — supera!' : ' — pode jogar');
-    } else if (ativa) {
-      dica = 'Supere o ' + esc(formacaoTexto(ativa).toLowerCase()) +
-        ' ou passe';
-    } else {
-      dica = 'Escolha até 3 cartas';
     }
     return '<p class="acoes-dica">' + dica + '</p>';
   }
