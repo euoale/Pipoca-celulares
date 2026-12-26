@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 4;
+  var VERSAO_ATUAL = 5;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1486,6 +1486,8 @@
     voltouSeq: -1,       // passe que trouxe a carta (não repetir)
     ultimaAcaoHtml: '',  // faixa da última ação, como no Sea Salt
     placarVisivel: false,
+    bordaVezAtiva: false, // borda laranja pulsando (nó persistente)
+    vezDesde: 0,          // quando a vez chegou (fase do pulso)
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     buscaCodigo: null,
@@ -3064,7 +3066,9 @@
           '2→2 ou 3; 3→3). A abertura pode ter qualquer tamanho.</p>'
         : '<p><strong>Sem Escalada:</strong> pode responder com ' +
           'qualquer formação mais forte, de qualquer tamanho.</p>') +
-      '<p><strong>Na sua vez:</strong> toque numa carta do leque ' +
+      '<p><strong>Na sua vez</strong> a borda da tela pulsa em ' +
+      'laranja escuro e aparece “Sua vez” maior no topo. Toque ' +
+      'numa carta do leque ' +
       'para vê-la flutuando à frente e arraste para cima para ' +
       'escolher (até 3) — ou segure e já arraste para cima direto ' +
       'do leque. Para baixo, desiste. Declare os valores e jogue ' +
@@ -3114,6 +3118,7 @@
       '">Preencha seu nome para entrar</p>';
   }
   function renderHome() {
+    atualizarBordaVez();
     atualizarBolinhaStatus();
     atualizarBotoesCabecalho();
     if (ui.pendingInvite) return renderInviteLanding();
@@ -3242,6 +3247,7 @@
 
   /* ---------- sala de espera (lobby) ---------- */
   function renderLobby() {
+    atualizarBordaVez();
     var view = ui.view;
     var n = view.players.length;
     var impar = n % 2 !== 0;
@@ -3296,7 +3302,12 @@
   function linhaVezHtml(view) {
     var vez;
     if (view.phase === 'playing' && view.currentId === view.youId) {
-      vez = '<span class="sua-vez">Sua vez</span>';
+      /* delay negativo: o redesenho retoma o pulso do ponto em
+         que estava, sem reiniciar a animação */
+      var atraso = ui.vezDesde
+        ? -(((Date.now() - ui.vezDesde) % 1800) / 1000) : 0;
+      vez = '<span class="sua-vez" style="animation-delay:' +
+        atraso.toFixed(3) + 's">Sua vez</span>';
     } else if (view.phase === 'playing') {
       vez = 'Vez de ' + nomeIdHtml(view, view.currentId);
     } else {
@@ -3656,7 +3667,19 @@
       '>Jogar</button>' +
       '</div></section>';
   }
+  /* Borda da tela pulsando em laranja escuro na sua vez. O nó é
+     persistente (fora do $app) e a classe só muda quando a vez
+     muda: redesenho não reinicia o pulso. */
+  function atualizarBordaVez() {
+    var ativa = !!(ui.role && ui.view && minhaVez(ui.view));
+    if (ativa === ui.bordaVezAtiva) return;
+    ui.bordaVezAtiva = ativa;
+    ui.vezDesde = ativa ? Date.now() : 0;
+    var borda = document.getElementById('borda-vez');
+    if (borda) borda.classList.toggle('ativa', ativa);
+  }
   function renderGame() {
+    atualizarBordaVez();
     var view = ui.view;
     $app.innerHTML =
       '<section class="mesa">' +
@@ -3675,6 +3698,7 @@
     animarEvidencia();
   }
   function render() {
+    atualizarBordaVez();
     /* não redesenha no meio de um arrasto (ação remota/presença):
        o gesto termina e o próximo render mostra o estado novo */
     if (typeof arrasto !== 'undefined' &&

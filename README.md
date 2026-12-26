@@ -55,7 +55,9 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   só nome/cor/estrela/vez e a formação ativa pública.
 - Topo no estilo do Sea Salt: *Convite* e, só depois que alguém
   ganha uma rodada, *Placar*; abaixo, só *Rodada N*, a vez e a
-  última ação. A carta da **Panela** fica no meio, com as cartas de
+  última ação. Na sua vez, a borda da tela pulsa levemente em
+  laranja escuro e o *Sua vez* aparece maior, pulsando no mesmo
+  laranja. A carta da **Panela** fica no meio, com as cartas de
   fora em leque fechado atrás dela; tocar nela abre as de fora em
   leque à frente, com o fundo apagado, para escolher a que volta ao
   passar (ela entra com borda laranja escuro por 30 segundos).
@@ -111,9 +113,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v4)
+## Limites conhecidos (v5)
 
-- Sem teste em aparelhos reais da v4: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v5: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao
