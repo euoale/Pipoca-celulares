@@ -55,7 +55,10 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   animação girando/virando e a palavra **no topo de cada carta**:
   subiu sem virar curinga, escreve *Evoluiu*; só quando vira curinga
   (Nível 4) escreve *Estourou* (duas juntas, cada uma com a sua).
-  Estourar já no Nível 4 sai definitivamente e nunca volta.
+  Virar curinga (N3→N4) volta pra dentro da Panela pra usar de
+  novo; estourar já no Nível 4 sai definitivamente e nunca volta.
+  As cartas recolhidas da formação superada ficam com borda
+  laranja escuro por 30s pra serem achadas no leque.
 - **Trinca de 16 é insuperável** (manual págs. 4–6: a resposta
   precisa superar, empate não vale, valores 1–16 e trinca é a
   categoria mais forte; conferida a Escalada, é a única formação

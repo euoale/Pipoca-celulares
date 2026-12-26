@@ -1149,7 +1149,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 25;
+  var VERSAO_ATUAL = 26;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1590,6 +1590,7 @@
     foraAnimou: false,   // abertura animada já rodou nesta abertura
     animando: false,     // carta voando entre leque e área da frente
     voltouUid: null,     // carta que acabou de voltar de fora
+    voltouUids: {},      // cartas que voltaram da formação superada
     voltouAte: 0,        // borda laranja escuro só por 30 segundos
     voltouSeq: -1,       // passe que trouxe a carta (não repetir)
     ultimaAcaoHtml: '',  // faixa da última ação, como no Sea Salt
@@ -2174,6 +2175,30 @@
       ui.voltouSeq = state.seq; // reconectar não marca passe antigo
       return;
     }
+    if (ev && ev.kind === 'play' && ev.superouId === ui.myId &&
+        ev.estouradas && state.seq !== ui.voltouSeq) {
+      /* formação superada: as cartas recolhidas voltam pra dentro
+         (N3 vira curinga N4 e VOLTA pra mão; só sai de vez quem
+         já estava no N4). Borda laranja escuro por 30s em cada
+         uma que voltou, pra ele achar a que virou curinga no
+         leque — ela volta pro fim e pode ficar coberta pelas
+         outras que voltaram depois. */
+      ui.voltouSeq = state.seq;
+      ui.voltouUids = {};
+      ev.estouradas.forEach(function (e) {
+        if (!e.saiu) ui.voltouUids[e.uid] = true;
+      });
+      ui.voltouAte = Date.now() + 30000;
+      setTimeout(function () {
+        if (Date.now() >= ui.voltouAte) {
+          ui.voltouUids = {};
+          document.querySelectorAll('.carta.voltou')
+            .forEach(function (el) {
+              el.classList.remove('voltou');
+            });
+        }
+      }, 30100);
+    }
     if (ev && ev.kind === 'pass' && ev.actorId === ui.myId &&
         ev.voltouUid && state.seq !== ui.voltouSeq) {
       ui.voltouSeq = state.seq;
@@ -2190,7 +2215,9 @@
       }, 30100);
     }
   }
-  function limparVoltou() { ui.voltouUid = null; ui.voltouAte = 0; }
+  function limparVoltou() {
+    ui.voltouUid = null; ui.voltouUids = {}; ui.voltouAte = 0;
+  }
   function formacaoEventoTexto(f) {
     if (!f) return '';
     if (f.cat === 1) return 'carta ' + f.valor;
@@ -2332,9 +2359,14 @@
             (rotulo === 'Estourou' ? 'estourou' : 'evoluiu') + '">' +
             rotulo + '</div></div>';
       }).join('') + '</div>' +
+      (estouradas.some(function (e) {
+          return e.para === 4 && !e.saiu;
+        })
+        ? '<div class="estouro-sub">Virou curinga: voltou ' +
+          'para dentro da sua Panela.</div>' : '') +
       (estouradas.some(function (e) { return e.saiu; })
-        ? '<div class="estouro-sub">Curinga estourou: saiu de vez.</div>'
-        : '');
+        ? '<div class="estouro-sub">Já era curinga: ' +
+          'saiu de vez.</div>' : '');
     caixa.classList.remove('show');
     void caixa.offsetWidth;
     caixa.classList.add('show');
@@ -3288,8 +3320,10 @@
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma sobe de nível (gira ou vira a face): a ' +
       'animação escreve <em>Evoluiu</em> no topo dela, e só ' +
-      'quando ela vira curinga (Nível 4) escreve <em>Estourou</em>. ' +
-      'Estourar já no Nível 4: a carta sai de vez e nunca volta.</p>' +
+      'quando ela vira curinga (Nível 4) escreve <em>Estourou</em> ' +
+      '— e ela volta pra dentro da sua Panela como curinga, pra ' +
+      'usar de novo. Só sai de vez, e nunca volta, a carta que ' +
+      'já estava no Nível 4 quando estourou.</p>' +
       '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
       'uma carta de fora para dentro, no mesmo nível, sem ' +
       'estourar nem evoluir — ela só volta (curinga nunca ' +
@@ -3825,8 +3859,8 @@
     });
   }
   function voltouClasse(uid) {
-    return ui.voltouUid === uid && Date.now() < ui.voltouAte
-      ? ' voltou' : '';
+    return (ui.voltouUid === uid || ui.voltouUids[uid]) &&
+        Date.now() < ui.voltouAte ? ' voltou' : '';
   }
   function maoHtml(view) {
     var leque = lequeCartas(view);
