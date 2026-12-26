@@ -1130,7 +1130,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 13;
+  var VERSAO_ATUAL = 14;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1621,29 +1621,41 @@
       render();
     }
   });
-  /* Tela visível REAL: no Safari do iPhone a barra de endereço
-     come parte da altura e a viewport de layout (100vh/inset:0)
-     é maior que o que se vê — a borda da vez ficava cruzando o
-     botão de baixo e a mesa rolava. visualViewport diz o tamanho
-     e o deslocamento do que está de fato visível; a borda e a
-     altura da mesa acompanham isso a cada mudança da barra. */
+  /* Tamanho da tela: são DUAS medidas diferentes.
+     - A MESA acompanha a área visível de fato (visualViewport):
+       no Safari do iPhone a barra de endereço come parte da
+       altura; sem isso a mesa rolava e o conteúdo ficava abaixo
+       da dobra. --altura-visivel atualiza a cada mudança da barra.
+     - A BORDA da vez NÃO usa visualViewport: ela tem que ficar
+       nas extremidades da tela física, atrás da barra de status
+       e da barra do Safari (que são translúcidas). Medir a borda
+       pelo visualViewport desenhava um retângulo menor que a
+       tela, com sobra em cima e embaixo — era a queixa. A borda
+       é só CSS (fixed, largura toda, 100lvh = altura com as
+       barras recolhidas = tela cheia; no ícone tela cheia é a
+       tela inteira), sem tamanho vindo daqui. */
   function ajustarTelaVisivel() {
     var vv = window.visualViewport;
-    var largura = vv ? vv.width : window.innerWidth;
     var altura = vv ? vv.height : window.innerHeight;
     document.documentElement.style.setProperty(
       '--altura-visivel', altura + 'px');
-    var borda = document.getElementById('borda-vez');
-    if (borda) {
-      borda.style.left = (vv ? vv.offsetLeft : 0) + 'px';
-      borda.style.top = (vv ? vv.offsetTop : 0) + 'px';
-      borda.style.width = largura + 'px';
-      borda.style.height = altura + 'px';
-    }
+  }
+  var telaVisivelRaf = 0;
+  function aoMudarTelaVisivel() {
+    ajustarTelaVisivel();
+    /* barra do Safari aparecendo/sumindo muda a altura útil sem
+       disparar resize da janela: redesenha a mesa uma vez por
+       quadro pra ela ocupar a tela nova (render já se protege
+       no meio de arrasto) */
+    if (telaVisivelRaf) return;
+    telaVisivelRaf = requestAnimationFrame(function () {
+      telaVisivelRaf = 0;
+      if (ui.role && ui.view && ui.view.phase !== 'lobby') render();
+    });
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize',
-      ajustarTelaVisivel);
+      aoMudarTelaVisivel);
     window.visualViewport.addEventListener('scroll',
       ajustarTelaVisivel);
   }
