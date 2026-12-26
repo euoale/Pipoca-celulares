@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 30;
+  var VERSAO_ATUAL = 31;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1617,6 +1617,10 @@
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     curingaPopup: null, // {atualUid, rascunho:{uid:valor|null}}
+    vencedorEl: null,   // nó persistente da animação de vencedor
+    vencedorTimers: [], // etapas da panela (redesenho não reinicia)
+    vencedorPronta: false, // nome já apareceu: tocar fecha
+    vencedorSeq: -1,    // ação da 2ª estrela já apresentada
     buscaCodigo: null,
     codigoCandidatos: null
   };
@@ -1688,7 +1692,8 @@
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    if ($modal.classList.contains('aberto')) closeModal();
+    if (ui.vencedorEl && ui.vencedorPronta) fecharVencedor();
+    else if ($modal.classList.contains('aberto')) closeModal();
     else if (ui.evidenciaUid) {
       ui.evidenciaUid = null;
       render();
@@ -2279,6 +2284,16 @@
     var ev = ui.view.lastEvent;
     if (!ev) return;
     var view = ui.view;
+    /* Fim da partida (2ª estrela): a panela de pressão estoura
+       para TODOS — quem jogou e quem recebeu a jogada. Só na
+       ação ao vivo que encerrou: reconectar/entrar com a partida
+       já encerrada (snapshot) não repete a animação. */
+    if (cause.kind === 'action' && ev.kind === 'play' &&
+        ev.vitoria && view.phase === 'matchEnd' &&
+        view.matchWinnerId === ev.actorId) {
+      esconderEstouro();
+      mostrarVencedor(nomeDoJogador(view, ev.actorId), state.seq);
+    }
     if (ev.kind === 'sorteio') {
       toastHtml('Sorteio: ' + nomeCorToastHtml(
         nomeDoJogador(view, ev.starterId),
@@ -2308,7 +2323,8 @@
           nomeCorToastHtml(nomeDoJogador(view, ev.superouId),
             corDoJogador(view, ev.superouId)) + '.', 3500);
       }
-      if (ev.vitoria && ev.actorId !== ui.myId) {
+      if (ev.vitoria && ev.actorId !== ui.myId &&
+          view.phase !== 'matchEnd') {
         toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
           corDoJogador(view, ev.actorId)) +
           ' ficou sem Pipoca dentro e venceu a rodada!', 5000);
@@ -2403,6 +2419,320 @@
     caixa._timer = setTimeout(function () {
       caixa.classList.remove('show');
     }, 1900);
+  }
+
+  /* ---------- animação de vencedor (fim da partida) ----------
+     Como na prévia aprovada (preview-vencedor.html): a panela de
+     pressão treme, entreabre e sai pipoca + uma estrela que fica
+     no topo; abre mais, mais pipoca + a outra estrela; explosão
+     final com pipocas cobrindo a tela e confetes; aí aparece só
+     "NOME venceu a partida!". Sem legendas nem títulos. As três
+     pipocas desenhadas no corpo da panela ficam grudadas, a do
+     meio à frente. Nó persistente fora da mesa: redesenho
+     (presença, barra do Safari) não reinicia nem apaga a cena.
+     Tocar só fecha depois que o nome apareceu. */
+  function vencedorPanelaSvg() {
+    function pipocaDesenhada(x, y, giro) {
+      return '<g transform="translate(' + x + ' ' + y + ') rotate(' +
+        giro + ') scale(1.08)">' +
+        '<g fill="url(#vencedor-pipoca-grad)">' +
+        '<circle cx="-17" cy="-8" r="17"/><circle cx="2" cy="-19" r="20"/>' +
+        '<circle cx="19" cy="-6" r="16"/><circle cx="-9" cy="9" r="16"/>' +
+        '<circle cx="12" cy="10" r="15"/></g>' +
+        '<ellipse cx="1" cy="3" rx="9" ry="11" fill="#d97706"/>' +
+        '<ellipse cx="-2" cy="0" rx="4" ry="5" fill="#f59e0b"/></g>';
+    }
+    return '<svg class="vencedor-panela" viewBox="0 0 560 380" ' +
+      'role="img" aria-label="Panela de pressão prateada com ' +
+      'pipocas desenhadas">' +
+      '<defs>' +
+      '<linearGradient id="vencedor-corpo" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#747b86"/>' +
+      '<stop offset=".16" stop-color="#c8ced8"/>' +
+      '<stop offset=".38" stop-color="#f7f9fc"/>' +
+      '<stop offset=".62" stop-color="#d9dee7"/>' +
+      '<stop offset=".84" stop-color="#9ba2ae"/>' +
+      '<stop offset="1" stop-color="#666d78"/></linearGradient>' +
+      '<linearGradient id="vencedor-tampa-grad" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#5f6671"/>' +
+      '<stop offset=".24" stop-color="#c3c9d4"/>' +
+      '<stop offset=".5" stop-color="#f4f6fa"/>' +
+      '<stop offset=".78" stop-color="#aeb5c1"/>' +
+      '<stop offset="1" stop-color="#565d68"/></linearGradient>' +
+      '<radialGradient id="vencedor-pipoca-grad" cx=".38" cy=".3" r=".85">' +
+      '<stop offset="0" stop-color="#fffdf4"/>' +
+      '<stop offset=".58" stop-color="#ffe9b8"/>' +
+      '<stop offset="1" stop-color="#e9a83c"/></radialGradient>' +
+      '</defs>' +
+      '<ellipse cx="252" cy="352" rx="158" ry="17" ' +
+      'fill="rgba(0,0,0,.5)"/>' +
+      '<g class="vencedor-vapor" fill="#f8e8cf">' +
+      '<circle cx="238" cy="78" r="8" opacity=".55"/>' +
+      '<circle cx="254" cy="58" r="11" opacity=".45"/>' +
+      '<circle cx="240" cy="36" r="14" opacity=".35"/>' +
+      '<circle cx="262" cy="14" r="17" opacity=".25"/>' +
+      '<circle cx="226" cy="52" r="7" opacity=".4"/>' +
+      '<circle cx="270" cy="40" r="8" opacity=".3"/></g>' +
+      '<rect x="374" y="166" width="176" height="27" rx="13.5" ' +
+      'fill="#17191d"/>' +
+      '<rect x="374" y="166" width="176" height="9" rx="4.5" ' +
+      'fill="#343943"/>' +
+      '<path d="M126 176 q-48 2 -46 31 q2 27 48 27" fill="none" ' +
+      'stroke="#17191d" stroke-width="17" stroke-linecap="round"/>' +
+      '<path d="M124 170 q-42 3 -40 29" fill="none" ' +
+      'stroke="#3a404a" stroke-width="5" stroke-linecap="round"/>' +
+      '<g class="vencedor-pipocas-dentro">' +
+      '<g fill="url(#vencedor-pipoca-grad)" stroke="#d99a35" ' +
+      'stroke-width="2.5">' +
+      '<circle cx="158" cy="158" r="25"/><circle cx="196" cy="142" r="31"/>' +
+      '<circle cx="240" cy="136" r="34"/><circle cx="284" cy="141" r="31"/>' +
+      '<circle cx="324" cy="156" r="26"/><circle cx="178" cy="164" r="24"/>' +
+      '<circle cx="222" cy="160" r="27"/><circle cx="266" cy="161" r="27"/>' +
+      '<circle cx="306" cy="165" r="23"/></g>' +
+      '<g fill="#d97706">' +
+      '<circle cx="196" cy="148" r="7"/><circle cx="242" cy="142" r="8"/>' +
+      '<circle cx="286" cy="147" r="7"/><circle cx="158" cy="162" r="6"/>' +
+      '<circle cx="324" cy="160" r="6"/><circle cx="224" cy="164" r="6"/>' +
+      '</g></g>' +
+      '<path d="M122 158 L378 158 L360 318 Q356 346 322 346 ' +
+      'L178 346 Q144 346 140 318 Z" fill="url(#vencedor-corpo)"/>' +
+      '<path d="M122 158 L378 158 L374 190 L126 190 Z" ' +
+      'fill="rgba(255,255,255,.34)"/>' +
+      '<ellipse cx="250" cy="159" rx="130" ry="14" fill="#4b515b"/>' +
+      '<ellipse cx="250" cy="156" rx="119" ry="11" fill="#252a31"/>' +
+      /* três pipocas grudadas, sem borda; a do meio por último,
+         à frente sobrepondo as duas de trás */
+      pipocaDesenhada(216, 254, -12) +
+      pipocaDesenhada(284, 260, 10) +
+      pipocaDesenhada(250, 284, -4) +
+      '<g class="vencedor-tampa">' +
+      '<rect x="372" y="143" width="150" height="24" rx="12" ' +
+      'fill="#17191d"/>' +
+      '<rect x="372" y="143" width="150" height="8" rx="4" ' +
+      'fill="#343943"/>' +
+      '<path d="M118 158 Q126 104 198 94 L302 94 Q374 104 382 158 ' +
+      'Q250 176 118 158 Z" fill="url(#vencedor-tampa-grad)"/>' +
+      '<rect x="114" y="150" width="272" height="17" rx="8.5" ' +
+      'fill="#3d434d"/>' +
+      '<rect x="124" y="152" width="252" height="5" rx="2.5" ' +
+      'fill="#aeb5c1" opacity=".8"/>' +
+      '<rect x="238" y="76" width="24" height="24" rx="5" ' +
+      'fill="#2b2f36"/>' +
+      '<rect x="232" y="58" width="36" height="24" rx="9" ' +
+      'fill="#dc2626"/>' +
+      '<rect x="238" y="62" width="24" height="7" rx="3.5" ' +
+      'fill="#f87171"/>' +
+      '<rect x="176" y="88" width="11" height="20" rx="5" ' +
+      'fill="#3d434d"/>' +
+      '<circle cx="181" cy="84" r="8" fill="#dc2626"/>' +
+      '<circle cx="318" cy="112" r="7" fill="#3d434d"/>' +
+      '</g></svg>';
+  }
+  function fecharVencedor() {
+    ui.vencedorTimers.forEach(clearTimeout);
+    ui.vencedorTimers = [];
+    ui.vencedorPronta = false;
+    if (ui.vencedorEl && ui.vencedorEl.parentNode) {
+      ui.vencedorEl.parentNode.removeChild(ui.vencedorEl);
+    }
+    ui.vencedorEl = null;
+  }
+  function vencedorBoca(caixa) {
+    var area = caixa.querySelector('.vencedor-panela-area');
+    var palco = caixa.getBoundingClientRect();
+    var rect = area.getBoundingClientRect();
+    return {
+      x: rect.left - palco.left + rect.width * 0.445,
+      y: rect.top - palco.top + rect.height * 0.40
+    };
+  }
+  function explodirPipocasVencedor(caixa, qtd) {
+    var boca = vencedorBoca(caixa);
+    var W = caixa.clientWidth, H = caixa.clientHeight;
+    var svg = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<g fill="url(#vencedor-pipoca-particula)" stroke="#d99a35" ' +
+      'stroke-width="3">' +
+      '<circle cx="33" cy="42" r="20"/><circle cx="57" cy="29" r="24"/>' +
+      '<circle cx="77" cy="49" r="18"/><circle cx="43" cy="64" r="20"/>' +
+      '<circle cx="68" cy="68" r="17"/></g>' +
+      '<ellipse cx="54" cy="57" rx="11" ry="14" fill="#d97706"/>' +
+      '<ellipse cx="54" cy="50" rx="6" ry="8" fill="#92400e" ' +
+      'opacity=".65"/></svg>';
+    for (var i = 0; i < qtd; i++) {
+      (function () {
+        var el = document.createElement('div');
+        el.className = 'vencedor-pipoca';
+        var tam = 18 + Math.pow(Math.random(), 1.6) * 58;
+        el.style.width = tam + 'px';
+        el.style.height = tam + 'px';
+        el.innerHTML = svg;
+        caixa.appendChild(el);
+        var ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.05;
+        var forca = H * (0.38 + Math.random() * 0.58);
+        var picoX = boca.x + Math.cos(ang) * forca * 0.78;
+        var picoY = Math.max(18, boca.y + Math.sin(ang) * forca);
+        var fimX = Math.max(4, Math.min(W - tam - 4,
+          picoX + (Math.random() - 0.5) * W * 0.38));
+        var fimY = H - tam - Math.pow(Math.random(), 1.8) * H * 0.30;
+        var giro = (Math.random() - 0.5) * 760;
+        el.animate([
+          { transform: 'translate(' + (boca.x - tam / 2) + 'px,' +
+              (boca.y - tam / 2) + 'px) rotate(0deg) scale(.45)',
+            opacity: 0, offset: 0 },
+          { opacity: 1, offset: 0.07 },
+          { transform: 'translate(' + (picoX - tam / 2) + 'px,' +
+              (picoY - tam / 2) + 'px) rotate(' + giro * 0.55 +
+              'deg) scale(1)', opacity: 1, offset: 0.4 },
+          { transform: 'translate(' + (fimX - tam / 2) + 'px,' +
+              (fimY - tam / 2) + 'px) rotate(' + giro +
+              'deg) scale(1)', opacity: 1, offset: 0.9 },
+          { transform: 'translate(' + (fimX - tam / 2) + 'px,' +
+              (fimY - tam / 2 - 8) + 'px) rotate(' + (giro + 16) +
+              'deg) scale(1)', opacity: 1, offset: 0.96 },
+          { transform: 'translate(' + (fimX - tam / 2) + 'px,' +
+              (fimY - tam / 2) + 'px) rotate(' + giro +
+              'deg) scale(1)', opacity: 1, offset: 1 }
+        ], { duration: 1450 + Math.random() * 1150,
+          delay: Math.random() * 520,
+          easing: 'cubic-bezier(.25,.6,.45,1)', fill: 'both' });
+      })();
+    }
+  }
+  function lancarEstrelaVencedor(caixa, el) {
+    var boca = vencedorBoca(caixa);
+    var palco = caixa.getBoundingClientRect();
+    el.classList.add('saiu');
+    var r = el.getBoundingClientRect();
+    var dx = boca.x - (r.left - palco.left + r.width / 2);
+    var dy = boca.y - (r.top - palco.top + r.height / 2);
+    el.animate([
+      { transform: 'translate(' + dx + 'px,' + dy +
+          'px) rotate(-260deg) scale(.25)', opacity: 0 },
+      { opacity: 1, offset: .12 },
+      { transform: 'translate(' + dx * .35 + 'px,' +
+          (dy * .55 - 70) + 'px) rotate(-90deg) scale(1.25)',
+        opacity: 1, offset: .62 },
+      { transform: 'translate(0,0) rotate(12deg) scale(1.12)',
+        opacity: 1, offset: .86 },
+      { transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1 }
+    ], { duration: 1050, easing: 'cubic-bezier(.22,.75,.35,1)',
+      fill: 'both' });
+  }
+  function choverConfetesVencedor(caixa) {
+    var cores = ['#f59e0b', '#dc2626', '#fff3d6', '#facc15',
+      '#ea580c', '#fde68a'];
+    var W = caixa.clientWidth, H = caixa.clientHeight;
+    for (var i = 0; i < 95; i++) {
+      (function () {
+        var el = document.createElement('div');
+        el.className = 'vencedor-confete';
+        var larg = 5 + Math.random() * 7;
+        el.style.width = larg + 'px';
+        el.style.height = (larg * (0.45 + Math.random() * 0.9)) + 'px';
+        el.style.background =
+          cores[Math.floor(Math.random() * cores.length)];
+        caixa.appendChild(el);
+        var x = Math.random() * W;
+        var deriva = (Math.random() - 0.5) * W * 0.34;
+        var giro = 360 + Math.random() * 900;
+        el.animate([
+          { transform: 'translate(' + x + 'px,-30px) rotate(0deg)',
+            opacity: 0 },
+          { opacity: 1, offset: 0.08 },
+          { transform: 'translate(' + (x + deriva * 0.55) + 'px,' +
+              H * 0.55 + 'px) rotate(' + giro * 0.6 + 'deg)',
+            opacity: 1, offset: 0.58 },
+          { transform: 'translate(' + (x + deriva) + 'px,' +
+              (H + 34) + 'px) rotate(' + giro + 'deg)', opacity: 0.92 }
+        ], { duration: 2600 + Math.random() * 2200,
+          delay: Math.random() * 900,
+          easing: 'cubic-bezier(.3,.55,.55,1)', fill: 'both' });
+      })();
+    }
+  }
+  function mostrarVencedor(nome, seq) {
+    if (ui.vencedorEl && ui.vencedorSeq === seq) return;
+    fecharVencedor();
+    ui.vencedorSeq = seq;
+    var caixa = document.createElement('div');
+    caixa.id = 'vencedor-animacao';
+    caixa.className = 'vencedor-animacao';
+    caixa.setAttribute('role', 'dialog');
+    caixa.setAttribute('aria-modal', 'true');
+    caixa.setAttribute('aria-label', nome + ' venceu a partida!');
+    caixa.tabIndex = -1;
+    caixa.innerHTML =
+      '<svg class="vencedor-defs" aria-hidden="true"><defs>' +
+      '<radialGradient id="vencedor-pipoca-particula" cx=".38" ' +
+      'cy=".3" r=".85">' +
+      '<stop offset="0" stop-color="#fffdf4"/>' +
+      '<stop offset=".58" stop-color="#ffe9b8"/>' +
+      '<stop offset="1" stop-color="#e9a83c"/></radialGradient>' +
+      '</defs></svg>' +
+      '<div class="vencedor-vinheta"></div>' +
+      '<div class="vencedor-estrelas" aria-hidden="true">' +
+      '<span class="vencedor-estrela"></span>' +
+      '<span class="vencedor-estrela"></span></div>' +
+      '<div class="vencedor-nome" aria-live="polite"><h2>' +
+      esc(nome) + '<span>venceu a partida!</span></h2></div>' +
+      '<div class="vencedor-panela-area">' +
+      vencedorPanelaSvg() + '</div>';
+    document.body.appendChild(caixa);
+    ui.vencedorEl = caixa;
+    /* tocar só fecha depois que o nome apareceu */
+    caixa.addEventListener('click', function () {
+      if (ui.vencedorPronta) fecharVencedor();
+    });
+    try { caixa.focus({ preventScroll: true }); } catch (e) { /* ok */ }
+    var estrelas = caixa.querySelectorAll('.vencedor-estrela');
+    var reduzido = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduzido) {
+      /* movimento reduzido: direto ao resultado, sem etapas */
+      caixa.classList.add('estourou', 'mostrar-vencedor');
+      estrelas[0].classList.add('saiu');
+      estrelas[1].classList.add('saiu');
+      ui.vencedorPronta = true;
+      return;
+    }
+    function depois(ms, fn) {
+      ui.vencedorTimers.push(setTimeout(fn, ms));
+    }
+    function vibrar(padrao) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(padrao);
+      } catch (e) { /* aparelho sem vibração */ }
+    }
+    caixa.classList.add('esquentando');
+    depois(2000, function () { caixa.classList.add('levantando'); });
+    depois(2320, function () {
+      caixa.classList.remove('levantando');
+      caixa.classList.add('etapa');
+      explodirPipocasVencedor(caixa, 28);
+      vibrar(60);
+    });
+    depois(2620, function () {
+      lancarEstrelaVencedor(caixa, estrelas[0]);
+    });
+    depois(3950, function () {
+      caixa.classList.add('etapa2');
+      explodirPipocasVencedor(caixa, 38);
+      vibrar(60);
+    });
+    depois(4300, function () {
+      lancarEstrelaVencedor(caixa, estrelas[1]);
+    });
+    depois(5650, function () {
+      caixa.classList.remove('esquentando', 'etapa', 'etapa2');
+      caixa.classList.add('estourou');
+      explodirPipocasVencedor(caixa, 150);
+      choverConfetesVencedor(caixa);
+      vibrar([70, 40, 110]);
+    });
+    depois(6600, function () {
+      caixa.classList.add('mostrar-vencedor');
+      ui.vencedorPronta = true;
+    });
   }
 
   /* ---------- transporte das mensagens (MQTT criptografado) ---------- */
@@ -3282,7 +3612,10 @@
       '<div class="regras">' +
       '<p><strong>Objetivo:</strong> apresentar uma formação e ficar ' +
       'sem nenhuma Pipoca dentro da Panela. A 1ª vitória põe a ' +
-      'estrela ★ na sua Panela; a 2ª vence a partida.</p>' +
+      'estrela ★ na sua Panela; a 2ª vence a partida. Na 2ª, a ' +
+      'panela de pressão estoura para todos, as duas estrelas ' +
+      'saem uma de cada vez e aparece quem venceu — toque na ' +
+      'tela depois do nome para fechar.</p>' +
       '<p><strong>Jogadores:</strong> número par (2, 4, 6... até 20). ' +
       'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1. ' +
       'As de <em>dentro</em> da Panela jogam; as de <em>fora</em>, ' +
@@ -4287,6 +4620,10 @@
     animarEvidencia();
   }
   function render() {
+    if (ui.vencedorEl &&
+        (!ui.view || ui.view.phase !== 'matchEnd')) {
+      fecharVencedor();
+    }
     atualizarVez();
     /* não redesenha no meio de um arrasto (ação remota/presença):
        o gesto termina e o próximo render mostra o estado novo */
@@ -4457,6 +4794,7 @@
     ui.insuperavelChave = ''; ui.insuperavelAte = 0;
     ui.insuperavelAbriu = '';
     ui.qrAberto = false;
+    fecharVencedor();
     ui.ultimoEventoSeq = -1;
     limparHashConvite();
     closeModal();

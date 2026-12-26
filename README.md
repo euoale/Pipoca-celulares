@@ -88,6 +88,14 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
 - **Vitória da rodada imediata** ao apresentar uma formação e ficar
   sem Pipoca dentro: 1ª vitória põe a estrela ★ na Panela, 2ª vence
   a partida. Nova rodada redistribui no Nível 1 mantendo as estrelas.
+  Na 2ª vitória, todos veem a animação de vencedor em tela cheia:
+  a panela de pressão treme, sai pipoca e uma estrela que fica no
+  topo, sai mais pipoca e a outra estrela, explosão final de
+  pipocas/confetes e só “NOME venceu a partida!” (sem legendas;
+  três pipocas grudadas desenhadas na panela, uma à frente).
+  Tocar só fecha depois que o nome apareceu, voltando à mesa com
+  *Nova partida*; movimento reduzido vai direto ao resultado;
+  reconectar com a partida já encerrada não repete a animação.
 - 1ª rodada: quem começa é **sorteado** e informado a todos; nas
   seguintes, quem abre gira para o próximo na ordem.
 - **Ninguém vê quantas cartas o outro tem** (nem dentro, nem fora) —

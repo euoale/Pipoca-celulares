@@ -853,6 +853,167 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .fora-frente-cartas .carta.fora-frente-carta { transition: none; }
 }
 
+/* ---------- animação de vencedor (fim da partida) ----------
+   Cena da prévia aprovada, em tela cheia por cima da mesa:
+   panela de pressão treme, uma estrela sai e fica, outra
+   estrela, explosão de pipocas e só o nome de quem venceu.
+   Sem legendas/títulos. Nó persistente fora da mesa. */
+.vencedor-animacao {
+  position: fixed; inset: 0; z-index: 110; overflow: hidden;
+  font-family: Georgia, "Times New Roman", serif; color: #fff3d6;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation; outline: none;
+  background:
+    radial-gradient(75% 52% at 50% 43%, rgba(255,154,46,.34) 0%,
+      rgba(146,64,14,.20) 38%, rgba(0,0,0,0) 72%),
+    repeating-conic-gradient(from -90deg at 50% 43%,
+      rgba(255,205,120,.055) 0deg 5deg, rgba(0,0,0,0) 5deg 13deg),
+    radial-gradient(130% 105% at 50% 38%, #5a2b08 0%,
+      #381a04 48%, #1d0c01 100%);
+}
+.vencedor-animacao.mostrar-vencedor { cursor: pointer; }
+.vencedor-defs { position: absolute; width: 0; height: 0; }
+.vencedor-vinheta {
+  position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: radial-gradient(90% 78% at 50% 45%, transparent 55%,
+    rgba(0,0,0,.55) 100%);
+}
+.vencedor-estrelas {
+  position: absolute; left: 0; right: 0;
+  top: calc(12dvh + env(safe-area-inset-top)); z-index: 36;
+  display: flex; justify-content: center; gap: .45rem;
+  pointer-events: none;
+}
+/* estrelas invisíveis no começo: só aparecem saindo da panela */
+.vencedor-estrela {
+  width: clamp(3rem, 14vw, 4.6rem); aspect-ratio: 1;
+  opacity: 0; visibility: hidden;
+  background: linear-gradient(180deg, #ffe27a, #f5a623 72%, #d97706);
+  clip-path: polygon(50% 0%, 62% 35%, 98% 35%, 68% 57%, 79% 91%,
+    50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+  filter: drop-shadow(0 0 16px rgba(255,190,60,.75))
+    drop-shadow(0 5px 6px rgba(0,0,0,.45));
+}
+.vencedor-estrela.saiu { opacity: 1; visibility: visible; }
+.vencedor-nome {
+  position: absolute; left: 0; right: 0;
+  top: calc(21dvh + env(safe-area-inset-top)); z-index: 35;
+  text-align: center; padding: 0 1rem; pointer-events: none;
+  opacity: 0; transform: translateY(20px) scale(.86);
+}
+.vencedor-nome h2 {
+  margin: .25rem 0 0; font-size: clamp(2.25rem, 10.5vw, 3.8rem);
+  font-weight: 700; line-height: 1.08; color: #fff8e7;
+  text-wrap: balance;
+  text-shadow: 0 3px 0 rgba(124,45,18,.85),
+    0 10px 28px rgba(0,0,0,.65);
+}
+.vencedor-nome h2 span { display: block; font-size: .62em; }
+.vencedor-animacao.mostrar-vencedor .vencedor-nome {
+  opacity: 1; transform: none;
+  transition: opacity .5s ease,
+    transform .75s cubic-bezier(.2,1.55,.35,1);
+}
+.vencedor-panela-area {
+  position: absolute; left: 50%; bottom: 15.5dvh; z-index: 15;
+  width: min(88vw, 470px); transform: translateX(-50%);
+}
+.vencedor-panela {
+  width: 100%; height: auto; display: block; overflow: visible;
+  filter: drop-shadow(0 20px 24px rgba(0,0,0,.55));
+}
+.vencedor-animacao.esquentando .vencedor-panela-area {
+  animation: vencedor-treme 2s ease-in both;
+  transform-origin: 46% 94%;
+}
+@keyframes vencedor-treme {
+  0%, 100% { transform: translateX(-50%) rotate(0); }
+  18% { transform: translateX(calc(-50% - 1px)) rotate(-.35deg); }
+  34% { transform: translateX(calc(-50% + 1px)) rotate(.35deg); }
+  50% { transform: translateX(calc(-50% - 2px)) rotate(-.8deg); }
+  63% { transform: translateX(calc(-50% + 2px)) rotate(.9deg); }
+  74% { transform: translateX(calc(-50% - 3px)) rotate(-1.4deg); }
+  83% { transform: translateX(calc(-50% + 4px)) rotate(1.6deg); }
+  90% { transform: translateX(calc(-50% - 5px)) rotate(-2.1deg); }
+  96% { transform: translateX(calc(-50% + 5px)) rotate(2.2deg); }
+}
+.vencedor-animacao.estourou .vencedor-panela-area {
+  animation: vencedor-solavanco .55s ease-out both;
+}
+@keyframes vencedor-solavanco {
+  0% { transform: translateX(-50%) translateY(0) rotate(0); }
+  30% { transform: translateX(-50%) translateY(8px) rotate(-1.5deg); }
+  62% { transform: translateX(-50%) translateY(-3px) rotate(.9deg); }
+  100% { transform: translateX(-50%) translateY(0) rotate(0); }
+}
+.vencedor-tampa { transform-origin: 248px 150px; }
+.vencedor-animacao.levantando .vencedor-tampa {
+  transform: translate(16px, -26px) rotate(13deg);
+  transition: transform .28s ease-in;
+}
+.vencedor-animacao.etapa .vencedor-tampa {
+  transform: translate(26px, -44px) rotate(20deg);
+  transition: transform .3s ease-out;
+}
+.vencedor-animacao.etapa2 .vencedor-tampa {
+  transform: translate(48px, -78px) rotate(34deg);
+  transition: transform .3s ease-out;
+}
+.vencedor-animacao.estourou .vencedor-tampa {
+  transform: translate(330px, -520px) rotate(118deg);
+  transition: transform 1.05s cubic-bezier(.18,.68,.32,1);
+}
+.vencedor-vapor { opacity: 0; transform-origin: 248px 92px; }
+.vencedor-animacao.esquentando .vencedor-vapor {
+  animation: vencedor-vapor-sobe 2s ease-in both;
+}
+@keyframes vencedor-vapor-sobe {
+  0%, 18% { opacity: 0; transform: translateY(14px) scale(.65); }
+  48% { opacity: .55; }
+  78% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-58px) scale(1.3); }
+}
+.vencedor-pipocas-dentro {
+  opacity: 0; transform: translateY(22px) scale(.92);
+  transform-origin: 248px 158px;
+}
+.vencedor-animacao.estourou .vencedor-pipocas-dentro {
+  opacity: 1; transform: none;
+  transition: opacity .28s ease .1s,
+    transform .6s cubic-bezier(.2,1.65,.4,1) .1s;
+}
+.vencedor-pipoca, .vencedor-confete {
+  position: absolute; left: 0; top: 0; pointer-events: none;
+  will-change: transform, opacity;
+}
+.vencedor-pipoca {
+  z-index: 40; filter: drop-shadow(0 4px 5px rgba(0,0,0,.35));
+}
+.vencedor-pipoca svg { display: block; width: 100%; height: 100%; }
+.vencedor-confete {
+  z-index: 45; border-radius: 2px;
+  box-shadow: 0 2px 4px rgba(0,0,0,.3);
+}
+@media (max-height: 600px) {
+  .vencedor-estrelas {
+    top: calc(5dvh + env(safe-area-inset-top));
+  }
+  .vencedor-nome { top: calc(16dvh + env(safe-area-inset-top)); }
+  .vencedor-panela-area { bottom: 5dvh; width: min(72vw, 400px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vencedor-animacao.esquentando .vencedor-panela-area,
+  .vencedor-animacao.estourou .vencedor-panela-area,
+  .vencedor-animacao.esquentando .vencedor-vapor {
+    animation: none;
+  }
+  .vencedor-animacao .vencedor-tampa,
+  .vencedor-animacao .vencedor-nome,
+  .vencedor-animacao .vencedor-pipocas-dentro {
+    transition: none;
+  }
+}
+
 /* ---------- modal e toast ---------- */
 .modal {
   position: fixed; inset: 0; z-index: 90; display: none;
