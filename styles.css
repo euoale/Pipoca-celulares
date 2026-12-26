@@ -736,19 +736,21 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .estouro-cartas { display: flex; gap: .7rem; flex-wrap: wrap;
   justify-content: center; padding: 0 1rem; }
 .estouro-item { position: relative; flex: none; }
-/* palavra no topo da carta correspondente (não gira com ela),
-   estilo original de antes da v20 */
+/* palavra no topo da carta correspondente (não gira com ela).
+   Opção A da prévia preview-evoluiu-temas.html (v25):
+   escuro = marrom sólido da paleta, texto dourado;
+   Estourou marrom-alaranjado escuro. Claro logo abaixo. */
 .estouro-rotulo {
   position: absolute; z-index: 3; left: 50%; top: .5rem;
   transform: translateX(-50%) rotate(-4deg);
   padding: .12rem .7rem; border-radius: 999px; white-space: nowrap;
   font-size: clamp(.95rem, 5vw, 1.3rem); font-weight: 900;
-  color: #ffc61a; background: rgba(36, 19, 5, .85);
-  border: 2px solid #c85f06; text-shadow: 0 2px 0 #c85f06;
+  color: #ffd23e; background: linear-gradient(180deg, #4a2408, #241305);
+  border: 2px solid #c85f06; text-shadow: 0 2px 0 #160c02;
   box-shadow: 0 6px 16px rgba(0, 0, 0, .55); pointer-events: none;
 }
 .estouro-rotulo.estourou {
-  color: #fff3d6; background: rgba(194, 65, 12, .92);
+  color: #ffe9bd; background: linear-gradient(180deg, #7c2d12, #431407);
   border-color: #ffc61a;
 }
 .carta.estourando { width: min(29vw, 128px); }
@@ -943,6 +945,15 @@ html[data-tema="claro"] .fora-frente {
 html[data-tema="claro"] .fora-frente-dica { color: #fff8e7; }
 html[data-tema="claro"] .estouro-animacao {
   background: rgba(255, 243, 214, .55); }
+/* opção A no claro: creme pipoca, texto marrom;
+   Estourou creme-alaranjado */
+html[data-tema="claro"] .estouro-rotulo {
+  color: #5c2e04; background: linear-gradient(180deg, #fff8e7, #ffedc4);
+  border-color: #d97706; text-shadow: 0 1px 0 #fffaf0;
+  box-shadow: 0 6px 16px rgba(146, 64, 14, .35); }
+html[data-tema="claro"] .estouro-rotulo.estourou {
+  color: #7c2d12; background: linear-gradient(180deg, #ffe3ae, #ffc98a);
+  border-color: #c2410c; }
 html[data-tema="claro"] .modal {
   background: rgba(92, 46, 4, .45); }
 html[data-tema="claro"] .modal-caixa h2 { color: #b45309; }
