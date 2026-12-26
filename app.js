@@ -1130,7 +1130,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 15;
+  var VERSAO_ATUAL = 16;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1630,15 +1630,37 @@
        nas extremidades da tela física, atrás da barra de status
        e da barra do Safari (que são translúcidas). Medir a borda
        pelo visualViewport desenhava um retângulo menor que a
-       tela, com sobra em cima e embaixo — era a queixa. A borda
-       é só CSS (fixed, largura toda, 100lvh = altura com as
-       barras recolhidas = tela cheia; no ícone tela cheia é a
-       tela inteira), sem tamanho vindo daqui. */
+       tela, com sobra em cima e embaixo — era a queixa. Só
+       100lvh no CSS também não bastou no iPhone dele: a linha
+       de baixo parava antes da barra de endereço (a página não
+       rola, a barra nunca recolhe e o Safari entrega o lvh
+       igual à área visível). Então a borda é medida aqui pela
+       TELA FÍSICA (screen.height): altura = tela inteira,
+       deslocada pra cima metade da diferença entre a tela
+       física e a área da página (barra de status em cima,
+       barra do Safari embaixo, tamanhos parecidos) — as linhas
+       caem nas extremidades do aparelho, atrás das barras
+       translúcidas. No ícone tela cheia a diferença é zero e
+       a borda é a tela inteira. Diferença grande demais é
+       janela de computador menor que o monitor: aí não mexe,
+       vale o CSS (100lvh). */
   function ajustarTelaVisivel() {
     var vv = window.visualViewport;
     var altura = vv ? vv.height : window.innerHeight;
     document.documentElement.style.setProperty(
       '--altura-visivel', altura + 'px');
+    var borda = document.getElementById('borda-vez');
+    if (!borda) return;
+    var fisica = window.innerWidth > window.innerHeight
+      ? window.screen.width : window.screen.height;
+    var diferenca = (fisica || 0) - window.innerHeight;
+    if (diferenca > 0 && diferenca <= 220) {
+      borda.style.height = fisica + 'px';
+      borda.style.top = (-diferenca / 2) + 'px';
+    } else {
+      borda.style.height = '';
+      borda.style.top = '';
+    }
   }
   var telaVisivelRaf = 0;
   function aoMudarTelaVisivel() {

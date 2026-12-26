@@ -330,12 +330,13 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 /* borda da tela pulsando levemente em laranja escuro na sua vez;
    nó persistente fora da mesa, não captura toque. Fica nas
-   EXTREMIDADES DA TELA FÍSICA: largura toda e 100lvh (altura com
-   as barras do Safari recolhidas), passando atrás da barra de
-   status e da barra do Safari, translúcidas. NÃO usar dvh nem
-   visualViewport aqui: isso desenhava a borda menor que a tela,
-   com sobra em cima e embaixo. No ícone tela cheia, lvh é a
-   tela inteira. */
+   EXTREMIDADES DA TELA FÍSICA, atrás da barra de status e da
+   barra do Safari, translúcidas. NÃO usar dvh nem visualViewport
+   aqui: isso desenhava a borda menor que a tela. O 100lvh abaixo
+   é só o reserva; quem dimensiona de verdade é o JS
+   (ajustarTelaVisivel), pela altura física do aparelho
+   (screen.height) — no iPhone dele o lvh sozinho parava a linha
+   de baixo antes da barra de endereço. */
 .borda-vez {
   position: fixed; left: 0; right: 0; top: 0; z-index: 85;
   width: 100%;
