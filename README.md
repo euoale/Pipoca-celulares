@@ -46,7 +46,8 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
   o relógio; reduced-motion sem piscada).
 - Formação superada: o dono recolhe e cada carta sobe de nível, com
-  animação girando/virando e a frasezinha **na frente de cada carta**:
+  animação girando/virando e a palavra **bem no meio de cada carta**,
+  em cinza com letra pesada:
   subiu sem virar curinga, escreve *Evoluiu*; só quando vira curinga
   (Nível 4) escreve *Estourou* (duas juntas, cada uma com a sua).
   Estourar já no Nível 4 sai definitivamente e nunca volta.
@@ -78,13 +79,13 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   só nome/cor/estrela/vez e a formação ativa pública.
 - Topo no estilo do Sea Salt: *Convite* e, só depois que alguém
   ganha uma rodada, *Placar*; abaixo, só *Rodada N*, a vez e a
-  última ação. Na sua vez, a borda da tela pulsa levemente em
-  laranja escuro e o *Sua vez* aparece maior, pulsando no mesmo
-  laranja. A mesa tem exatamente a altura visível real
+  última ação. Na sua vez, o *Sua vez* aparece maior, pulsando em
+  laranja escuro (a borda laranja no entorno da tela saiu na v20:
+  não acertava o tamanho da tela no aparelho dele). A mesa tem
+  exatamente a altura visível real
   (`visualViewport`, acompanhando a barra do Safari) e não rola:
-  a borda acompanha a tela visível e nada fica abaixo da dobra
-  (saiu na v9; antes a mesa era mais alta que a tela e a borda
-  cruzava o botão de baixo). A carta da **Panela** fica no meio, com as cartas de
+  nada fica abaixo da dobra
+  (saiu na v9; antes a mesa era mais alta que a tela). A carta da **Panela** fica no meio, com as cartas de
   fora em leque fechado atrás dela; tocar nela abre as de fora em
   leque à frente, com o fundo apagado, para escolher a que volta ao
   passar (ela entra com borda laranja escuro por 30 segundos).

@@ -328,34 +328,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
     text-shadow: 0 0 14px rgba(234, 88, 12, .95),
       0 0 30px rgba(234, 88, 12, .6); }
 }
-/* borda da tela pulsando levemente em laranja escuro na sua vez;
-   nó persistente fora da mesa, não captura toque. Fica nas
-   EXTREMIDADES DA TELA FÍSICA, atrás da barra de status e da
-   barra do Safari, translúcidas. NÃO usar dvh nem visualViewport
-   aqui: isso desenhava a borda menor que a tela. O 100lvh abaixo
-   é só o reserva; quem dimensiona de verdade é o JS
-   (ajustarTelaVisivel), pela altura física do aparelho
-   (screen.height) — no iPhone dele o lvh sozinho parava a linha
-   de baixo antes da barra de endereço. */
-.borda-vez {
-  position: fixed; left: 0; right: 0; top: 0; z-index: 85;
-  width: 100%;
-  height: 100vh;
-  height: 100lvh;
-  pointer-events: none; opacity: 0;
-}
-.borda-vez.ativa {
-  opacity: 1;
-  box-shadow: inset 0 0 0 3px #c2410c,
-    inset 0 0 18px rgba(234, 88, 12, .45);
-  animation: pulsa-borda-vez 1.8s ease-in-out infinite;
-}
-@keyframes pulsa-borda-vez {
-  0%, 100% { box-shadow: inset 0 0 0 3px rgba(194, 65, 12, .55),
-    inset 0 0 12px rgba(234, 88, 12, .28); }
-  50% { box-shadow: inset 0 0 0 3px #c2410c,
-    inset 0 0 26px rgba(234, 88, 12, .65); }
-}
 .ultima-acao { font-size: 14px; color: #c9b18c; padding: 0 2px;
   min-height: 19px; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
@@ -701,20 +673,22 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .estouro-cartas { display: flex; gap: .7rem; flex-wrap: wrap;
   justify-content: center; padding: 0 1rem; }
 .estouro-item { position: relative; flex: none; }
-/* frasezinha na frente da carta correspondente (não gira com ela) */
+/* palavra bem no MEIO da carta correspondente (não gira com
+   ela): cinza, letra pesada, legível sobre qualquer face */
 .estouro-rotulo {
-  position: absolute; z-index: 3; left: 50%; top: .5rem;
-  transform: translateX(-50%) rotate(-4deg);
+  position: absolute; z-index: 3; left: 50%; top: 50%;
+  transform: translate(-50%, -50%) rotate(-4deg);
   padding: .12rem .7rem; border-radius: 999px; white-space: nowrap;
-  font-size: clamp(.95rem, 5vw, 1.3rem); font-weight: 900;
-  color: var(--amarelo); background: rgba(36, 19, 5, .85);
-  border: 2px solid var(--laranja-escuro);
-  text-shadow: 0 2px 0 var(--laranja-escuro);
+  font-size: clamp(1.05rem, 5.5vw, 1.45rem); font-weight: 900;
+  letter-spacing: .01em;
+  color: #3d3d42; background: rgba(235, 235, 238, .94);
+  border: 3px solid #6b6b72;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .8);
   box-shadow: 0 6px 16px rgba(0, 0, 0, .55); pointer-events: none;
 }
 .estouro-rotulo.estourou {
-  color: #fff3d6; background: rgba(194, 65, 12, .92);
-  border-color: var(--amarelo);
+  color: #26262b; background: rgba(205, 205, 212, .96);
+  border-color: #3d3d42;
 }
 .carta.estourando { width: min(29vw, 128px); }
 .carta.estourando.girando { animation: estoura-gira .9s ease-in-out 1; }
@@ -766,7 +740,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .carta.estourando.girando, .carta.estourando.virando,
   .status-bolinha.tentando, .aviso-nome.brilha,
   .cabecalho, .cabecalho-botao.surgiu, .vez-info .sua-vez,
-  .borda-vez.ativa, .botao.jogar.ao-lado.piscando,
+  .botao.jogar.ao-lado.piscando,
   .botao.passar.topo.piscando,
   .declarar-aviso,
   .panela-carta.com-fora, .mao-leque .carta.na-mao.voltou,

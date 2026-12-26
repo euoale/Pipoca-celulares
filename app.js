@@ -1131,7 +1131,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 19;
+  var VERSAO_ATUAL = 20;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1535,7 +1535,7 @@
     voltouSeq: -1,       // passe que trouxe a carta (não repetir)
     ultimaAcaoHtml: '',  // faixa da última ação, como no Sea Salt
     placarVisivel: false,
-    bordaVezAtiva: false, // borda laranja pulsando (nó persistente)
+    vezAtiva: false,      // é a minha vez (fase do pulso do "Sua vez")
     vezDesde: 0,          // quando a vez chegou (fase do pulso)
     jogarDesde: 0,        // quando a escolha ficou jogável (piscadas)
     jogarAssinatura: '',  // escolha jogável atual (mudar reinicia)
@@ -1622,46 +1622,17 @@
       render();
     }
   });
-  /* Tamanho da tela: são DUAS medidas diferentes.
-     - A MESA acompanha a área visível de fato (visualViewport):
-       no Safari do iPhone a barra de endereço come parte da
-       altura; sem isso a mesa rolava e o conteúdo ficava abaixo
-       da dobra. --altura-visivel atualiza a cada mudança da barra.
-     - A BORDA da vez NÃO usa visualViewport: ela tem que ficar
-       nas extremidades da tela física, atrás da barra de status
-       e da barra do Safari (que são translúcidas). Medir a borda
-       pelo visualViewport desenhava um retângulo menor que a
-       tela, com sobra em cima e embaixo — era a queixa. Só
-       100lvh no CSS também não bastou no iPhone dele: a linha
-       de baixo parava antes da barra de endereço (a página não
-       rola, a barra nunca recolhe e o Safari entrega o lvh
-       igual à área visível). Então a borda é medida aqui pela
-       TELA FÍSICA (screen.height): altura = tela inteira,
-       deslocada pra cima metade da diferença entre a tela
-       física e a área da página (barra de status em cima,
-       barra do Safari embaixo, tamanhos parecidos) — as linhas
-       caem nas extremidades do aparelho, atrás das barras
-       translúcidas. No ícone tela cheia a diferença é zero e
-       a borda é a tela inteira. Diferença grande demais é
-       janela de computador menor que o monitor: aí não mexe,
-       vale o CSS (100lvh). */
+  /* Tamanho da tela: a MESA acompanha a área visível de fato
+     (visualViewport): no Safari do iPhone a barra de endereço
+     come parte da altura; sem isso a mesa rolava e o conteúdo
+     ficava abaixo da dobra. --altura-visivel atualiza a cada
+     mudança da barra. (A borda laranja da vez saiu na v20: não
+     acertava o entorno da tela no aparelho dele.) */
   function ajustarTelaVisivel() {
     var vv = window.visualViewport;
     var altura = vv ? vv.height : window.innerHeight;
     document.documentElement.style.setProperty(
       '--altura-visivel', altura + 'px');
-    var borda = document.getElementById('borda-vez');
-    if (!borda) return;
-    var fisica = window.innerWidth > window.innerHeight
-      ? window.screen.width : window.screen.height;
-    var diferenca = (fisica || 0) - window.innerHeight;
-    if (diferenca > 0 && diferenca <= 220) {
-      borda.style.height = fisica + 'px';
-      borda.style.top = (-diferenca / 2) + 'px';
-    } else {
-      borda.style.height = '';
-      borda.style.top = '';
-    }
   }
   var telaVisivelRaf = 0;
   function aoMudarTelaVisivel() {
@@ -3215,8 +3186,8 @@
         : '<p><strong>Sem Escalada:</strong> a abertura pode ter ' +
           'qualquer tamanho e pode responder com qualquer formação ' +
           'mais forte, de qualquer tamanho.</p>') +
-      '<p><strong>Na sua vez</strong> a borda da tela pulsa em ' +
-      'laranja escuro e aparece “Sua vez” maior no topo. Toque ' +
+      '<p><strong>Na sua vez</strong> aparece “Sua vez” maior ' +
+      'pulsando em laranja escuro no topo. Toque ' +
       'numa carta do leque ' +
       'para vê-la flutuando à frente e arraste para cima para ' +
       'escolher (até 3) — ou segure e já arraste para cima direto ' +
@@ -3238,7 +3209,7 @@
       'ainda pode receber uma trinca.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma sobe de nível (gira ou vira a face): a ' +
-      'animação escreve <em>Evoluiu</em> na frente dela, e só ' +
+      'animação escreve <em>Evoluiu</em> bem no meio dela, e só ' +
       'quando ela vira curinga (Nível 4) escreve <em>Estourou</em>. ' +
       'Estourar já no Nível 4: a carta sai de vez e nunca volta.</p>' +
       '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
@@ -3282,7 +3253,7 @@
   }
   function renderHome() {
     document.body.classList.remove('na-mesa');
-    atualizarBordaVez();
+    atualizarVez();
     atualizarBolinhaStatus();
     atualizarBotoesCabecalho();
     if (ui.pendingInvite) return renderInviteLanding();
@@ -3412,7 +3383,7 @@
   /* ---------- sala de espera (lobby) ---------- */
   function renderLobby() {
     document.body.classList.remove('na-mesa');
-    atualizarBordaVez();
+    atualizarVez();
     var view = ui.view;
     var n = view.players.length;
     var impar = n % 2 !== 0;
@@ -3985,16 +3956,14 @@
   }
   /* Jogar fica ao lado das escolhidas; Passar fica no topo,
      na linha da rodada/vez (linhaVezHtml) */
-  /* Borda da tela pulsando em laranja escuro na sua vez. O nó é
-     persistente (fora do $app) e a classe só muda quando a vez
-     muda: redesenho não reinicia o pulso. */
-  function atualizarBordaVez() {
+  /* Sem borda na tela na vez (saiu na v20): só o "Sua vez"
+     maior pulsando no topo. Aqui fica só o relógio da fase do
+     pulso, pra redesenho não reiniciar a animação. */
+  function atualizarVez() {
     var ativa = !!(ui.role && ui.view && minhaVez(ui.view));
-    if (ativa === ui.bordaVezAtiva) return;
-    ui.bordaVezAtiva = ativa;
+    if (ativa === ui.vezAtiva) return;
+    ui.vezAtiva = ativa;
     ui.vezDesde = ativa ? Date.now() : 0;
-    var borda = document.getElementById('borda-vez');
-    if (borda) borda.classList.toggle('ativa', ativa);
   }
   /* Aviso de declarar valor: pílula flutuante visível (não fica
      por baixo das cartas), aparece e some a cada 10 segundos
@@ -4029,7 +3998,7 @@
     ajustarTelaVisivel();
     var view = ui.view;
     prepararInsuperavel(view);
-    atualizarBordaVez();
+    atualizarVez();
     $app.innerHTML =
       '<section class="mesa">' +
       linhaVezHtml(view) +
@@ -4048,7 +4017,7 @@
     animarEvidencia();
   }
   function render() {
-    atualizarBordaVez();
+    atualizarVez();
     /* não redesenha no meio de um arrasto (ação remota/presença):
        o gesto termina e o próximo render mostra o estado novo */
     if (typeof arrasto !== 'undefined' &&
