@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 6;
+  var VERSAO_ATUAL = 7;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3554,6 +3554,19 @@
       });
     });
   }
+  /* retângulo REAL da carta (sem o giro): getBoundingClientRect de
+     carta girada no leque devolve a caixa envolvente — mais larga e
+     mais baixa que a carta — e usar esse tamanho cortava a borda
+     branca em cima e embaixo ao segurar/arrastar. O centro vem da
+     caixa envolvente (é o mesmo), o tamanho vem do layout. */
+  function retanguloCarta(el) {
+    var r = el.getBoundingClientRect();
+    var w = el.offsetWidth || r.width;
+    var h = el.offsetHeight || r.height;
+    var cx = r.left + r.width / 2;
+    var cy = r.top + r.height / 2;
+    return { left: cx - w / 2, top: cy - h / 2, width: w, height: h };
+  }
   /* carta flutuando à frente: sai do leque animada, um pouco maior,
      sem esconder o fundo; arrastar pra cima escolhe, pra baixo
      desiste, tocar fora volta */
@@ -3581,7 +3594,7 @@
     ui.evidenciaOrigem = null;
     var el = document.querySelector('.carta.em-evidencia');
     if (!el) return;
-    var destino = el.getBoundingClientRect();
+    var destino = retanguloCarta(el);
     var dx = (origem.left + origem.width / 2) -
       (destino.left + destino.width / 2);
     var dy = (origem.top + origem.height / 2) -
@@ -3924,7 +3937,7 @@
     return true;
   }
   function cloneVoando(el) {
-    var de = el.getBoundingClientRect();
+    var de = retanguloCarta(el);
     var clone = el.cloneNode(true);
     clone.classList.remove('arrastando', 'vai-escolher',
       'vai-desistir', 'vai-voltar');
@@ -3939,7 +3952,7 @@
   function voarClone(clone, destinoEl) {
     if (!destinoEl) { clone.remove(); ui.animando = false; return; }
     destinoEl.style.visibility = 'hidden';
-    var para = destinoEl.getBoundingClientRect();
+    var para = retanguloCarta(destinoEl);
     requestAnimationFrame(function () {
       clone.style.transition = 'left .36s cubic-bezier(.3,.7,.3,1),' +
         'top .36s cubic-bezier(.3,.7,.3,1),width .36s ease,' +
@@ -3987,7 +4000,7 @@
     var view = ui.view;
     if (!view || !view.you || ui.animando || ui.foraAberta) return;
     if (el) {
-      var r = el.getBoundingClientRect();
+      var r = retanguloCarta(el);
       var m = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || '');
       ui.evidenciaOrigem = { left: r.left, top: r.top,
         width: r.width, height: r.height,
@@ -4096,7 +4109,7 @@
     if (!a.ativo) {
       if (Math.hypot(a.mx, a.my) < 10) return;
       a.ativo = true;
-      var r = a.el.getBoundingClientRect();
+      var r = retanguloCarta(a.el);
       a.dx = ev.clientX - r.left;
       a.dy = ev.clientY - r.top;
       a.w = r.width; a.h = r.height;

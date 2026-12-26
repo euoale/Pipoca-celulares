@@ -369,7 +369,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   user-select: none; -webkit-user-select: none;
 }
 .carta-img { position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; display: block; pointer-events: none; }
+  object-fit: contain; display: block; pointer-events: none; }
 .carta-img.girada { transform: rotate(180deg); }
 .carta-check {
   position: absolute; top: 6px; right: 6px; z-index: 2;
