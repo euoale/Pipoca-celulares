@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 3;
+  var VERSAO_ATUAL = 4;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1171,6 +1171,26 @@
     var buffer = {}; // seq -> mensagem de ação esperando o buraco fechar
     var lastApplied = null; // {seq, actor, action, prev} p/ resolver empate
     var syncWanted = false;
+    var lastSyncRequestAt = -Infinity;
+    var knownRemoteSeq = -1; // maior seq que outro aparelho já anunciou
+    var SYNC_RETRY_MS = 4000;
+    function noteRemoteSeq(seq) {
+      if (typeof seq === 'number' && seq > knownRemoteSeq) {
+        knownRemoteSeq = seq;
+      }
+    }
+    function hasGap() {
+      var mine = peer.seq();
+      return Object.keys(buffer).some(function (k) {
+        return Number(k) > mine + 1 || mine < 0;
+      });
+    }
+    function behind() {
+      return knownRemoteSeq > peer.seq() || hasGap();
+    }
+    function caughtUp() {
+      if (!behind()) syncWanted = false;
+    }
 
     function emit(to, msg) {
       msg.proto = PROTO;
@@ -1185,25 +1205,42 @@
       lastApplied = null;
       buffer = {};
       syncWanted = false;
+      noteRemoteSeq(peer.state.seq);
       onChange(peer.state, { kind: 'genesis' });
     };
     peer.adoptSnapshot = function (state) {
       peer.state = sanitizeState(state);
       lastApplied = null;
-      syncWanted = false;
+      noteRemoteSeq(peer.state.seq);
       onChange(peer.state, { kind: 'snapshot' });
       processBuffer();
+      caughtUp();
     };
     function codigoAtual() {
       var c = getRoomCode();
       return c && c.code ? { roomCode: c.code, roomCodeTs: c.ts || 0 } : {};
     }
+    /* Pedido de snapshot com repetição: uma ação (ou o próprio
+       snapshot) perdida no relay não pode travar este aparelho no
+       estado velho. Sem force, repete no máximo a cada
+       SYNC_RETRY_MS — mas repete, sem ficar preso no syncWanted. */
     peer.requestSync = function (force) {
-      if (syncWanted && !force) return;
+      var t = now();
+      if (!force && t - lastSyncRequestAt < SYNC_RETRY_MS) return false;
+      lastSyncRequestAt = t;
       syncWanted = true;
       emit('todos', Object.assign({ type: 'sync-request',
         playerId: peer.myId, name: peer.name, haveSeq: peer.seq() },
         codigoAtual()));
+      return true;
+    };
+    /* Chamado periodicamente (heartbeat da interface): se este
+       aparelho ficou para trás ou há buraco no buffer, pede o
+       snapshot de novo até alcançar os outros. */
+    peer.checkSync = function () {
+      if (behind()) return peer.requestSync();
+      caughtUp();
+      return false;
     };
     peer.announcePresence = function (to) {
       emit(to || 'todos', Object.assign({ type: 'presenca',
@@ -1228,7 +1265,8 @@
       peer.state = trial;
       lastApplied = { seq: trial.seq, actor: actor,
         action: cloneJson(action), prev: prev };
-      syncWanted = false;
+      noteRemoteSeq(trial.seq);
+      caughtUp();
       onChange(peer.state, { kind: 'action', actor: actor, action: action });
     }
     /* Aplica localmente (validando numa cópia) e transmite p/ os outros. */
@@ -1267,9 +1305,12 @@
       Object.keys(buffer).forEach(function (k) {
         if (Number(k) <= peer.state.seq) delete buffer[k];
       });
+      if (hasGap()) peer.requestSync();
+      else caughtUp();
     }
     function handleAction(msg) {
       if (typeof msg.seq !== 'number' || !msg.action) return;
+      noteRemoteSeq(msg.seq);
       if (!peer.state) {
         buffer[msg.seq] = msg;
         peer.requestSync();
@@ -1329,14 +1370,25 @@
           }
           break;
         case 'snapshot':
+          noteRemoteSeq(msg.seq);
           if (msg.state && (!peer.state || msg.seq > peer.state.seq)) {
             peer.adoptSnapshot(msg.state);
+          } else if (behind()) {
+            peer.requestSync();
           }
           break;
         case 'quem-esta-ai':
           if (peer.state && peer.joined) peer.announcePresence(from);
           break;
         case 'presenca':
+          /* presença carrega o seq de quem manda: se ele está na
+             frente, uma ação se perdeu no caminho — pede snapshot
+             já, sem esperar reconectar. */
+          noteRemoteSeq(msg.seq);
+          if (msg.playerId !== peer.myId &&
+              typeof msg.seq === 'number' && msg.seq > peer.seq()) {
+            peer.requestSync();
+          }
           if (!presenceWasKnown && peer.state && peer.joined &&
               msg.playerId !== peer.myId) {
             peer.announcePresence(from);
@@ -2476,7 +2528,10 @@
     /* presença: heartbeat a cada 5s; quem some por 15s aparece
        desconectado (sem sair da partida) */
     relay.pingTimer = setInterval(function () {
-      if (ui.peer && ui.peer.joined) ui.peer.announcePresence();
+      if (ui.peer && ui.peer.joined) {
+        ui.peer.announcePresence();
+        ui.peer.checkSync(); // ficou para trás? pede snapshot de novo
+      }
     }, 5000);
     relay.checkTimer = setInterval(function () {
       var sig = JSON.stringify(presenceMap());
@@ -3412,9 +3467,7 @@
           (1 + Math.min(i, 7)) + '"'
       });
     }).join('');
-    return '<div class="zona-rotulo">Dentro da Panela · toque ou ' +
-      'arraste para cima</div>' +
-      '<div class="mao-leque-wrap"><div class="mao-leque">' + cartas +
+    return '<div class="mao-leque-wrap"><div class="mao-leque">' + cartas +
       '</div></div>' +
       '<div class="panela-zona">' +
       '<div class="fora-leque" aria-hidden="true">' + foraLeque +

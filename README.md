@@ -108,11 +108,12 @@ voltando/escolhendo/sem elegível estourando, fim de disputa e
 abridor (2 e 4+), vitória/estrela/2ª vitória, par/ímpar pra começar
 (até 20), distribuição por decks sem misturar, sorteio e rotação do
 starter, privacidade da visão, peer-to-peer (sequência/snapshot/
-presença) e convite/código/criptografia.
+presença, recuperação de ação perdida no relay) e
+convite/código/criptografia.
 
-## Limites conhecidos (v3)
+## Limites conhecidos (v4)
 
-- Sem teste em aparelhos reais da v3: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v4: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

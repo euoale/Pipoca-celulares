@@ -365,10 +365,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   margin: .7rem 0; }
 
 /* mão em leque contido: nenhuma ponta sai da tela */
-.zona-rotulo {
-  font-size: 13px; font-weight: 700; color: #c9b18c;
-  letter-spacing: .4px; text-transform: uppercase; margin: 0;
-}
 .mao-leque-wrap { position: relative; height: min(54vw, 238px);
   margin-top: 2px; }
 .mao-leque { position: absolute; inset: 0; }
