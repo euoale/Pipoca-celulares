@@ -33,7 +33,9 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   maior número, **não dá a volta** — 16 é o maior).
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
-  qualquer 1–16) ou passe. Seleção manual; o botão **Jogar fica ao
+  qualquer 1–16) ou passe. Declarar é liga/desliga: tocar de novo
+  no mesmo valor desclica e fica sem nenhum, pra pensar de novo
+  (tocar no outro troca). Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão
   **Passar fica no topo**, na linha da rodada/vez) e **só
   habilita** se a formação superar a ativa (e
@@ -72,8 +74,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   passar (ela entra com borda laranja escuro por 30 segundos).
   Sem frase de status redundante no meio da mesa ("Supere...",
   "Escolha até 3", "pode jogar" saíram na v6): só aparece o aviso
-  que explica por que não dá pra jogar (declarar valor, formação
-  inválida, não supera/Escalada, sem Pipoca dentro). Carta
+  que explica por que não dá pra jogar (formação inválida, não
+  supera/Escalada, sem Pipoca dentro). O aviso "Declare o valor da
+  carta escolhida" saiu dessa linha (ficava por baixo das cartas):
+  virou pílula flutuante visível que aparece e some a cada 10
+  segundos enquanto houver carta escolhida sem valor declarado
+  (v10; reduced-motion fica visível parada). Carta
   segurada/arrastada/flutuante sempre inteira, com a borda branca
   completa (tamanho real do layout, sem o corte do retângulo da
   carta girada no leque; saiu na v7).
@@ -129,9 +135,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v9)
+## Limites conhecidos (v10)
 
-- Sem teste em aparelhos reais da v9: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v10: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

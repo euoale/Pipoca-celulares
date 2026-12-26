@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 9;
+  var VERSAO_ATUAL = 10;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1490,6 +1490,8 @@
     vezDesde: 0,          // quando a vez chegou (fase do pulso)
     jogarDesde: 0,        // quando a escolha ficou jogável (piscadas)
     jogarAssinatura: '',  // escolha jogável atual (mudar reinicia)
+    declararDesde: 0,     // desde quando falta declarar valor
+    declararAssinatura: '', // cartas sem valor (mudar reinicia)
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     buscaCodigo: null,
@@ -3108,7 +3110,8 @@
       '20 e 30 segundos) — ou passe pelo botão Passar no ' +
       'topo. Declare um ' +
       'dos dois valores impressos; o curinga vale qualquer número ' +
-      'de 1 a 16.</p>' +
+      'de 1 a 16. Tocando de novo no valor declarado, ele desclica ' +
+      'e fica sem nenhum, pra pensar de novo.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma <em>estoura</em> — sobe de nível (gira ou ' +
       'vira a face). Estourar no Nível 4: a carta sai de vez e ' +
@@ -3484,7 +3487,9 @@
             (carta.nivel === 4 ? ' mini' : '') +
             (s.declared === valor ? ' escolhida' : '') +
             '" data-action="declarar" data-uid="' + esc(s.uid) +
-            '" data-valor="' + valor + '">' + valor + '</button>';
+            '" data-valor="' + valor + '" aria-pressed="' +
+            (s.declared === valor ? 'true' : 'false') + '">' + valor +
+            '</button>';
         }).join('') + '</span>');
     });
     return partes.length
@@ -3729,12 +3734,15 @@
     var dica = '';
     if (!view.you.dentro.length) {
       dica = 'Sem Pipoca dentro: você só pode passar.';
-    } else if (ui.selecionadas.length && !f) {
-      dica = ui.selecionadas.some(function (s) {
+    } else if (ui.selecionadas.length && !f &&
+        !ui.selecionadas.some(function (s) {
           return s.declared == null;
-        })
-        ? 'Declare o valor da carta escolhida'
-        : '<span class="fraco">Isso não é uma formação</span>';
+        })) {
+      /* falta declarar valor não é frase daqui: essa linha fica
+         por baixo das cartas do leque — o aviso virou pílula
+         flutuante que aparece a cada 10s e some
+         (declararAvisoHtml) */
+      dica = '<span class="fraco">Isso não é uma formação</span>';
     } else if (f && ativa &&
         !superaFormacao(f, ativa, view.escalada)) {
       dica = view.escalada &&
@@ -3759,6 +3767,34 @@
     var borda = document.getElementById('borda-vez');
     if (borda) borda.classList.toggle('ativa', ativa);
   }
+  /* Aviso de declarar valor: pílula flutuante visível (não fica
+     por baixo das cartas), aparece e some a cada 10 segundos
+     enquanto houver carta escolhida sem valor declarado. O
+     relógio fica fora do redesenho (delay negativo retoma a
+     fase); mudar o conjunto sem valor reinicia e mostra já. */
+  function declararAvisoHtml(view) {
+    var pendentes = minhaVez(view)
+      ? ui.selecionadas.filter(function (s) {
+          return s.declared == null;
+        })
+      : [];
+    if (!pendentes.length) {
+      ui.declararDesde = 0;
+      ui.declararAssinatura = '';
+      return '';
+    }
+    var assinatura = pendentes.map(function (s) {
+      return s.uid;
+    }).join('|');
+    if (assinatura !== ui.declararAssinatura) {
+      ui.declararAssinatura = assinatura;
+      ui.declararDesde = Date.now();
+    }
+    var atraso = -(((Date.now() - ui.declararDesde) % 10000) / 1000);
+    return '<p class="declarar-aviso" role="status" ' +
+      'style="animation-delay:' + atraso.toFixed(3) + 's">' +
+      'Declare o valor da carta escolhida</p>';
+  }
   function renderGame() {
     document.body.classList.add('na-mesa');
     ajustarTelaVisivel();
@@ -3774,6 +3810,7 @@
       statusHtml(view) +
       maoHtml(view) +
       '</section>' +
+      declararAvisoHtml(view) +
       foraFrenteHtml(view) +
       evidenciaHtml(view);
     animarAberturaFora();
@@ -4509,10 +4546,14 @@
         if (!ui.animando) fecharEvidencia(false);
         break;
       case 'declarar': {
+        /* liga/desliga: tocar no mesmo valor desclica e fica sem
+           nenhum, pra pensar de novo; tocar no outro troca */
         var uidD = el.getAttribute('data-uid');
+        var valorD = Number(el.getAttribute('data-valor'));
         ui.selecionadas.forEach(function (s) {
-          if (s.uid === uidD) s.declared = Number(
-            el.getAttribute('data-valor'));
+          if (s.uid === uidD) {
+            s.declared = s.declared === valorD ? null : valorD;
+          }
         });
         render();
         break;
