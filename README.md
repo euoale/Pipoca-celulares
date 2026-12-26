@@ -10,7 +10,8 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
 ## Como joga
 
 - **Modo claro** (creme pipoca) ou **escuro** (o de sempre) pelo
-  botão ☀/☾ no topo; a escolha fica salva no aparelho. Botões
+  botão ☀/☾ no topo; a escolha fica salva no aparelho e vale pra
+  tela inteira, inclusive a faixa de cima/safe-area. Botões
   sempre na paleta do jogo (laranja/marrom/dourado), nenhum verde.
 - Sala com **código de 3 letras** (só letras) ou **QR Code**; nome
   obrigatório e cor do jogador (nomes na cor, nunca dois iguais —
@@ -65,7 +66,8 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   confirmar o passe). Trinca de 16 esvaziando a Panela vence a
   rodada na hora, sem passe.
 - **Um passe encerra a disputa**: quem passa escolhe uma carta de
-  fora para voltar para dentro no mesmo nível (curinga nunca volta;
+  fora para voltar para dentro **no mesmo nível, sem estourar nem
+  evoluir** (manual pág. 08/18; curinga nunca volta;
   sem carta elegível fora, estoura uma de dentro à escolha dele). O
   dono da formação põe aquelas cartas fora, sem mudar de nível. Nova
   abertura: com 4+, o próximo depois de quem passou (pulando o dono,

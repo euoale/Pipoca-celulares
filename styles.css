@@ -23,6 +23,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #241305;
   color-scheme: dark; }
+/* modo escuro explícito: fundo e topo escuros por inteiro,
+   sem faixa clara herdada do modo claro */
+html[data-tema="escuro"], html[data-tema="escuro"] body {
+  background-color: #241305; color-scheme: dark; }
 body {
   background: radial-gradient(120% 70% at 50% 0%, #3a2110 0%,
     #241305 45%, #160c02 100%);
@@ -40,7 +44,7 @@ button:disabled { cursor: default; opacity: .45; }
 
 /* ---------- cabeçalho (estilo Sea Salt) ---------- */
 .cabecalho {
-  position: sticky; top: 0; z-index: 30;
+  position: sticky; top: 0; z-index: 30; isolation: isolate;
   display: flex; align-items: center; gap: 8px;
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
   background: linear-gradient(90deg, #3a1c05, #7c3f0e 45%,
@@ -48,6 +52,14 @@ button:disabled { cursor: default; opacity: .45; }
   background-size: 200% 100%;
   animation: brilho-topo 9s ease-in-out infinite alternate;
   box-shadow: 0 3px 12px rgba(0, 0, 0, .45);
+}
+/* pinta também a área ACIMA do cabeçalho (safe-area/barra do
+   Safari) com o mesmo fundo do cabeçalho do tema atual */
+.cabecalho::before {
+  content: ''; position: absolute; left: 0; right: 0;
+  bottom: 100%; height: 100lvh; z-index: -1;
+  background: inherit; background-size: 200% 100%;
+  animation: brilho-topo 9s ease-in-out infinite alternate;
 }
 @keyframes brilho-topo {
   from { background-position: 0% 0; }

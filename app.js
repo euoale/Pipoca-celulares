@@ -32,8 +32,9 @@
  * superada: o dono recolhe
  * e ESTOURA cada carta (sobe de nível; Nível 4 sai definitivamente).
  * Um passe encerra a disputa: quem passa traz uma carta de fora para
- * dentro (curinga N4 nunca volta; sem carta elegível fora, estoura
- * uma de dentro). Ficar sem Pipoca dentro ao apresentar vence a
+ * dentro NO MESMO NÍVEL, sem estourar/evoluir (manual pág. 08/18:
+ * "Ela volta para dentro, no mesmo nível"; curinga N4 nunca volta;
+ * sem carta elegível fora, aí sim estoura uma de dentro). Ficar sem Pipoca dentro ao apresentar vence a
  * rodada na hora: 1ª vitória põe a estrela na Panela, 2ª vence a
  * partida.
  */
@@ -659,7 +660,13 @@
           passador.fora = passador.fora.filter(function (c) {
             return c.uid !== action.voltaUid;
           });
-          passador.dentro.push(voltando); // mesmo nível
+          /* volta no MESMO nível, sem estourar/evoluir (manual
+             pág. 08/18) — cópia explícita com o nível intacto;
+             estourarCarta NÃO é chamado neste caminho e o evento
+             vai com estourou: null (sem animação de Evoluiu) */
+          passador.dentro.push({ uid: voltando.uid,
+            deck: voltando.deck, idx: voltando.idx,
+            nivel: voltando.nivel });
           voltouUid = voltando.uid;
         } else if (opcoes.tipo === 'estoura') {
           if (opcoes.uids.indexOf(action.estouraUid) === -1) {
@@ -1142,7 +1149,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 22;
+  var VERSAO_ATUAL = 23;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1514,13 +1521,28 @@
      salva no aparelho, botão ☀/☾ discreto no cabeçalho. */
   function aplicarTema() {
     var claro = ui.tema === 'claro';
-    if (claro) {
-      document.documentElement.setAttribute('data-tema', 'claro');
-    } else {
-      document.documentElement.removeAttribute('data-tema');
-    }
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', claro ? '#fff3d6' : '#241305');
+    /* tema sempre explícito (claro OU escuro): nada do claro
+       vaza pro escuro, inclusive a faixa de cima/safe-area */
+    document.documentElement.setAttribute('data-tema',
+      claro ? 'claro' : 'escuro');
+    var fundo = claro ? '#fff3d6' : '#241305';
+    document.documentElement.style.backgroundColor = fundo;
+    if (document.body) document.body.style.backgroundColor = fundo;
+    /* troca os <meta> por elementos novos: o Safari do iPhone
+       nem sempre repinta a barra de cima só mudando o content */
+    [['theme-color', fundo],
+     ['color-scheme', claro ? 'light' : 'dark']].forEach(function (par) {
+      var velho = document.querySelector(
+        'meta[name="' + par[0] + '"]');
+      var novo = document.createElement('meta');
+      novo.setAttribute('name', par[0]);
+      novo.setAttribute('content', par[1]);
+      if (velho && velho.parentNode) {
+        velho.parentNode.replaceChild(novo, velho);
+      } else if (document.head) {
+        document.head.appendChild(novo);
+      }
+    });
     var btn = document.getElementById('tema-botao');
     if (btn) {
       btn.textContent = claro ? '☾' : '☀';
@@ -2254,6 +2276,12 @@
     } else if (ev.kind === 'pass' && ev.actorId !== ui.myId) {
       toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
         corDoJogador(view, ev.actorId)) + ' passou.', 3000);
+    } else if (ev.kind === 'pass' && ev.voltouUid) {
+      /* carta de fora voltou no mesmo nível: NÃO estoura, sem
+         animação de Evoluiu/Estourou — e apaga qualquer animação
+         de estouro anterior ainda na tela pra não parecer que
+         foi a carta que voltou que evoluiu */
+      esconderEstouro();
     } else if (ev.kind === 'pass' && ev.estourou) {
       animarEstouro([ev.estourou]);
     }
@@ -2276,7 +2304,15 @@
      face (N2→N3); estourou no N4, ela sai de vez. Mostra a carta no
      nível de antes, anima, e troca para o nível novo no meio. Cada
      carta leva o seu rótulo (Evoluiu/Estourou) na frente dela. */
+  function esconderEstouro() {
+    var caixa = document.getElementById('estouro-animacao');
+    if (!caixa) return;
+    clearTimeout(caixa._timer);
+    caixa.classList.remove('show');
+    caixa.innerHTML = '';
+  }
   function animarEstouro(estouradas) {
+    if (!estouradas || !estouradas.length) return;
     var caixa = document.getElementById('estouro-animacao');
     if (!caixa) {
       caixa = document.createElement('div');
@@ -3250,7 +3286,8 @@
       'quando ela vira curinga (Nível 4) escreve <em>Estourou</em>. ' +
       'Estourar já no Nível 4: a carta sai de vez e nunca volta.</p>' +
       '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
-      'uma carta de fora para dentro, no mesmo nível (curinga nunca ' +
+      'uma carta de fora para dentro, no mesmo nível, sem ' +
+      'estourar nem evoluir — ela só volta (curinga nunca ' +
       'volta; sem carta elegível fora, evolui/estoura uma de ' +
       'dentro). O dono da formação põe aquelas cartas fora, sem ' +
       'mudar de ' +
