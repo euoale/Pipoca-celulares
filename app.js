@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 2;
+  var VERSAO_ATUAL = 3;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1422,10 +1422,18 @@
     })(),
     qrAberto: false,     // QR Code do convite (sala/pop-up)
     conviteAberto: false,
-    selecionadas: [],    // [{uid, declared}] cartas de dentro tocadas
-    evidenciaUid: null,  // carta do leque aberta grande, se houver
-    reorganizar: false,  // modo reorganizar a mão (tocar/tocar)
-    moverUid: null,      // carta esperando destino no reorganizar
+    selecionadas: [],    // [{uid, declared}] escolhidas na área da frente
+    evidenciaUid: null,  // carta do leque flutuando à frente, se houver
+    evidenciaOrigem: null, // retângulo dela no leque (animação de sair)
+    foraAberta: false,   // cartas de fora abertas em leque à frente
+    foraModo: 'ver',     // 'ver' (tocou na Panela) | 'passar'
+    foraAnimou: false,   // abertura animada já rodou nesta abertura
+    animando: false,     // carta voando entre leque e área da frente
+    voltouUid: null,     // carta que acabou de voltar de fora
+    voltouAte: 0,        // borda laranja escuro só por 30 segundos
+    voltouSeq: -1,       // passe que trouxe a carta (não repetir)
+    ultimaAcaoHtml: '',  // faixa da última ação, como no Sea Salt
+    placarVisivel: false,
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     buscaCodigo: null,
@@ -1758,20 +1766,6 @@
       ' aria-label="' + esc(cartaRotulo(card, opts.declared)) + '">' +
       miolo + check + '</' + tag + '>';
   }
-  function panelaHtml(comEstrela, classe) {
-    var dados = cartasImg();
-    var src = dados ? (comEstrela ? dados.panelaCom : dados.panelaSem)
-      : null;
-    return '<div class="panela' + (classe ? ' ' + classe : '') +
-      '" aria-label="Panela' + (comEstrela ? ' com estrela' : '') + '">' +
-      (src ? '<img class="carta-img" src="' + src +
-          '" alt="" draggable="false">'
-        : '<span class="carta-sem-img">Panela' +
-          (comEstrela ? ' ★' : '') + '</span>') +
-      (comEstrela ? '<span class="panela-estrela">★</span>' : '') +
-      '</div>';
-  }
-
   /* ---------- QR: mostrar e ler ---------- */
   function drawQr(canvas, text) {
     var qr = null;
@@ -1902,6 +1896,10 @@
         if (ui.evidenciaUid && !dentroUids[ui.evidenciaUid]) {
           ui.evidenciaUid = null;
         }
+        if (!ui.view.you.fora.length) ui.foraAberta = false;
+        if (ui.voltouUid && !dentroUids[ui.voltouUid]) {
+          ui.voltouUid = null;
+        }
       }
     }
   }
@@ -1946,6 +1944,8 @@
           ' entrou na sala!');
       }
     }
+    registrarVoltou(state, cause);
+    atualizarUltimaAcao(state, cause);
     anunciarEvento(state, cause);
     persistGame();
     if (ui.view) render();
@@ -1962,6 +1962,67 @@
     return true;
   }
 
+  /* Carta que voltou de fora ao passar: borda laranja escuro
+     pulsante por 30 segundos, depois some sozinha. */
+  function registrarVoltou(state, cause) {
+    var ev = state.lastEvent;
+    if (cause.kind !== 'action') {
+      ui.voltouSeq = state.seq; // reconectar não marca passe antigo
+      return;
+    }
+    if (ev && ev.kind === 'pass' && ev.actorId === ui.myId &&
+        ev.voltouUid && state.seq !== ui.voltouSeq) {
+      ui.voltouSeq = state.seq;
+      ui.voltouUid = ev.voltouUid;
+      ui.voltouAte = Date.now() + 30000;
+      setTimeout(function () {
+        if (ui.voltouUid === ev.voltouUid &&
+            Date.now() >= ui.voltouAte) {
+          ui.voltouUid = null;
+          var el = document.querySelector(
+            '.carta.voltou[data-uid="' + ev.voltouUid + '"]');
+          if (el) el.classList.remove('voltou');
+        }
+      }, 30100);
+    }
+  }
+  function limparVoltou() { ui.voltouUid = null; ui.voltouAte = 0; }
+  function formacaoEventoTexto(f) {
+    if (!f) return '';
+    if (f.cat === 1) return 'carta ' + f.valor;
+    if (f.cat === 2) return 'sequência ' + (f.valor - 1) + '–' + f.valor;
+    if (f.cat === 3) {
+      return 'sequência ' + (f.valor - 2) + '–' + (f.valor - 1) +
+        '–' + f.valor;
+    }
+    if (f.cat === 4) return 'par de ' + f.valor;
+    return 'trinca de ' + f.valor;
+  }
+  /* Faixa da última ação (como no Sea Salt): só jogada, passe,
+     sorteio, nova rodada e vitória trocam a faixa — reorganizar a
+     mão ou trocar de cor não apaga o que aconteceu. */
+  function atualizarUltimaAcao(state, cause) {
+    var ev = state.lastEvent;
+    if (!ev || !ui.view) return;
+    var view = ui.view;
+    function quem(id) {
+      return id === ui.myId
+        ? nomeCorHtml('Você', corDoJogador(view, id))
+        : nomeIdHtml(view, id);
+    }
+    if (ev.kind === 'play') {
+      ui.ultimaAcaoHtml = quem(ev.actorId) + ' jogou ' +
+        esc(formacaoEventoTexto(ev.formacao)) +
+        (ev.vitoria ? ' e ganhou a rodada ★' : '');
+    } else if (ev.kind === 'pass') {
+      ui.ultimaAcaoHtml = quem(ev.actorId) + ' passou';
+    } else if (ev.kind === 'sorteio') {
+      ui.ultimaAcaoHtml = 'Sorteio: ' + quem(ev.starterId) + ' começa';
+    } else if (ev.kind === 'novaRodada') {
+      ui.ultimaAcaoHtml = quem(ev.starterId) + ' abre a rodada ' +
+        ev.round;
+    }
+  }
   /* Avisos e animação do que acabou de acontecer, uma vez por ação
      (state.seq): sorteio informado a todos, formação superada com
      estouro girando/virando as cartas de quem recolheu, passe e
@@ -2949,10 +3010,12 @@
         : '<p><strong>Sem Escalada:</strong> pode responder com ' +
           'qualquer formação mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Na sua vez:</strong> toque numa carta do leque ' +
-      'para vê-la grande e toque nela para selecionar (até 3). ' +
-      'Declare os valores e jogue uma formação que supere a da ' +
-      'mesa — ou passe. Declare um dos dois valores impressos; o ' +
-      'curinga vale qualquer número de 1 a 16.</p>' +
+      'para vê-la flutuando à frente e arraste para cima para ' +
+      'escolher (até 3) — ou segure e já arraste para cima direto ' +
+      'do leque. Para baixo, desiste. Declare os valores e jogue ' +
+      'uma formação que supere a da mesa — ou passe. Declare um ' +
+      'dos dois valores impressos; o curinga vale qualquer número ' +
+      'de 1 a 16.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma <em>estoura</em> — sobe de nível (gira ou ' +
       'vira a face). Estourar no Nível 4: a carta sai de vez e ' +
@@ -2966,8 +3029,9 @@
       'seguintes, quem abre gira para o próximo da ordem. Nova ' +
       'rodada redistribui as cartas no Nível 1, mantendo as ' +
       'estrelas.</p>' +
-      '<p>Arraste as cartas da sua mão para reorganizar, ou toque em ' +
-      '<em>Reorganizar</em> e toque em duas cartas para trocar.</p>' +
+      '<p>Arraste uma carta de lado no leque para mudar de posição ' +
+      '(o contorno mostra onde ela fica). As cartas de fora ficam ' +
+      'atrás da Panela: toque nela para vê-las em leque.</p>' +
       '</div>' +
       '<button class="botao" data-action="fechar-modal">Entendi</button>';
   }
@@ -2996,7 +3060,7 @@
   }
   function renderHome() {
     atualizarBolinhaStatus();
-    atualizarBotaoConvite();
+    atualizarBotoesCabecalho();
     if (ui.pendingInvite) return renderInviteLanding();
     var salva = savedGame();
     var nomeOk = nomePreenchido(
@@ -3148,22 +3212,13 @@
     if (ui.qrAberto) showQr(inviteQrText());
   }
 
-  /* ---------- mesa ---------- */
-  function jogadoresHtml(view) {
-    return '<div class="jogadores">' + view.players.map(function (p) {
-      return '<span class="jogador-chip' +
-        (p.isCurrent ? ' vez' : '') +
-        (p.connected ? '' : ' fora') + '">' +
-        colorDotHtml(p, view) + nomeDeHtml(p) +
-        (p.star ? ' <span class="estrela" title="Já venceu uma ' +
-          'rodada">★</span>' : '') +
-        (p.id === view.youId ? ' (você)' : '') +
-        (p.isCurrent ? ' <span class="vez-marca">vez</span>' : '') +
-        (p.connected ? '' : ' <span class="desconectado">' +
-          'desconectado</span>') +
-        '</span>';
-    }).join('') + '</div>';
-  }
+  /* ---------- mesa (prévia aprovada) ----------
+   * Topo como no Sea Salt: título + Convite (Placar só quando
+   * alguém tem estrela); abaixo só "Rodada N", a vez e a faixa da
+   * última ação. Formação ativa no centro, área da frente com as
+   * cartas escolhidas, mão dentro da Panela em leque contido,
+   * carta da Panela no meio com as de fora em leque fechado atrás
+   * dela. Sem selo de nível; carta inteira, sem escurecer. */
   function formacaoTexto(f) {
     if (!f) return '';
     var v = f.valores || [f.valor];
@@ -3183,27 +3238,41 @@
         return c.declared;
       }).sort(function (a, b) { return a - b; }) };
   }
+  function linhaVezHtml(view) {
+    var vez;
+    if (view.phase === 'playing' && view.currentId === view.youId) {
+      vez = '<span class="sua-vez">Sua vez</span>';
+    } else if (view.phase === 'playing') {
+      vez = 'Vez de ' + nomeIdHtml(view, view.currentId);
+    } else {
+      vez = '';
+    }
+    return '<div class="linha-vez">' +
+      '<span class="rodada-info">Rodada ' + view.round + '</span>' +
+      '<span class="vez-info">' + vez + '</span></div>' +
+      '<div class="ultima-acao">' + ui.ultimaAcaoHtml + '</div>';
+  }
   function formacaoAtivaHtml(view) {
     if (!view.active) {
       var abre = view.currentId === view.youId
         ? 'Nova disputa — você abre a formação'
         : 'Nova disputa — ' + nomeIdHtml(view, view.currentId) +
           ' abre a formação';
-      return '<div class="mesa-centro vazia"><p class="mesa-aviso">' +
-        abre + '</p></div>';
+      return '<section class="centro"><div class="centro-cartas">' +
+        '<div class="centro-vazio">' + abre + '</div></div></section>';
     }
     var a = view.active;
     var dono = a.playerId === view.youId
-      ? nomeCorHtml('Você', corDoJogador(view, view.youId)) + ' jogou'
+      ? nomeCorHtml('Você jogou', corDoJogador(view, view.youId))
       : nomeIdHtml(view, a.playerId) + ' jogou';
-    return '<div class="mesa-centro">' +
-      '<p class="mesa-dono">' + dono + '</p>' +
-      '<div class="mesa-cartas">' + a.cards.map(function (c) {
+    return '<section class="centro">' +
+      '<div class="centro-rotulo">' + dono + '</div>' +
+      '<div class="centro-cartas">' + a.cards.map(function (c) {
         return cartaHtml(c, { classe: 'na-mesa',
           declared: c.declared });
       }).join('') + '</div>' +
       '<span class="formacao-nome">' +
-      esc(formacaoTexto(formacaoAtiva(view))) + '</span></div>';
+      esc(formacaoTexto(formacaoAtiva(view))) + '</span></section>';
   }
   /* seleção atual -> formação (ou null) e se pode jogar */
   function selecaoFormacao(view) {
@@ -3221,6 +3290,34 @@
     }
     var f = selecaoFormacao(view);
     return !!f && superaFormacao(f, view.active, view.escalada);
+  }
+  function minhaVez(view) {
+    return view.phase === 'playing' && view.currentId === view.youId;
+  }
+  /* área da frente: cartas escolhidas lá em cima, visíveis;
+     arrastar uma pra baixo desiste e ela volta pro leque */
+  function escolhidasHtml(view) {
+    if (!minhaVez(view) && !ui.selecionadas.length) return '';
+    var dentro = {};
+    view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
+    var cartas = ui.selecionadas.filter(function (s) {
+      return dentro[s.uid];
+    });
+    var miolo = cartas.length
+      ? cartas.map(function (s, j) {
+          var giro = (j - (cartas.length - 1) / 2) * 4;
+          return cartaHtml(dentro[s.uid], {
+            classe: 'escolhida',
+            selecionada: true,
+            declared: s.declared,
+            extraAttrs: ' style="transform:rotate(' + giro +
+              'deg);z-index:' + (10 + j) + '"'
+          });
+        }).join('')
+      : '<div class="escolhidas-vazio" aria-hidden="true">↑</div>';
+    return '<section class="escolhidas-wrap" ' +
+      'aria-label="Cartas escolhidas">' +
+      '<div class="escolhidas">' + miolo + '</div></section>';
   }
   function declararHtml(view) {
     /* declarar um dos dois valores impressos e o curinga (1–16),
@@ -3249,103 +3346,194 @@
     return partes.length
       ? '<div class="declarar-linha">' + partes.join('') + '</div>' : '';
   }
-  /* geometria do leque da prévia: arco com sobreposição; a
-     selecionada sobe, cresce um pouco e vem pra frente das outras */
-  function posicaoLeque(i, n, selecionada) {
-    var meio = (n - 1) / 2, d = i - meio;
+  /* geometria do leque da prévia: arco contido na tela — a carta
+     da esquerda e a da direita nunca saem nem somem */
+  function geometriaLeque(n) {
+    var meio = (n - 1) / 2;
     var largura = Math.min(window.innerWidth, 480) - 24;
-    var cartaW = Math.min(largura * 0.352, 160);
-    var passo = n > 1
-      ? Math.min(58, Math.max(30, (largura - cartaW) / (n - 1))) : 0;
-    var ang = d * (n > 5 ? 7 : 9);
-    var sobe = Math.abs(d) * Math.abs(d) * 3.2 +
-      (selecionada ? 34 : 0);
-    return 'translateX(calc(-50% + ' + (d * passo).toFixed(1) +
+    var cartaW = Math.min(largura * 0.33, 150);
+    var cartaH = cartaW * 2079 / 1488;
+    var passoAng = n > 1 ? Math.min(5.5, 22 / (n - 1)) : 0;
+    var angMax = Math.abs(meio) * passoAng;
+    var giro = 0.62 * cartaH * Math.sin(angMax * Math.PI / 180);
+    var passo = 0;
+    if (n > 1) {
+      var cabe = (largura / 2 - 4 - cartaW / 2 - giro) /
+        Math.abs(meio);
+      passo = Math.max(18, Math.min(46, cabe));
+    }
+    return { meio: meio, passo: passo, passoAng: passoAng,
+      cartaW: cartaW, cartaH: cartaH };
+  }
+  function posicaoLeque(i, n, selecionada) {
+    var g = geometriaLeque(n), d = i - g.meio;
+    var ang = d * g.passoAng;
+    var sobe = Math.abs(d) * Math.abs(d) * 2.2 +
+      (selecionada ? 30 : 0);
+    return 'translateX(calc(-50% + ' + (d * g.passo).toFixed(1) +
       'px)) translateY(' + (-sobe).toFixed(1) + 'px) rotate(' +
       ang.toFixed(1) + 'deg)' + (selecionada ? ' scale(1.04)' : '');
   }
+  function lequeCartas(view) {
+    var escolhidas = {};
+    ui.selecionadas.forEach(function (s) { escolhidas[s.uid] = true; });
+    return view.you.dentro.filter(function (c) {
+      return !escolhidas[c.uid];
+    });
+  }
+  function voltouClasse(uid) {
+    return ui.voltouUid === uid && Date.now() < ui.voltouAte
+      ? ' voltou' : '';
+  }
   function maoHtml(view) {
-    var dentro = view.you.dentro;
-    var leque = dentro.length
-      ? dentro.map(function (c, i) {
-          var selIdx = -1;
-          ui.selecionadas.forEach(function (s, idx) {
-            if (s.uid === c.uid) selIdx = idx;
-          });
-          var sel = selIdx >= 0 ? ui.selecionadas[selIdx] : null;
+    var leque = lequeCartas(view);
+    var cartas = leque.length
+      ? leque.map(function (c, i) {
           return cartaHtml(c, {
-            classe: 'na-mao' +
-              (ui.moverUid === c.uid ? ' movendo' : ''),
-            selecionada: !!sel,
-            declared: sel && sel.declared != null ? sel.declared : null,
-            acao: 'carta-mao',
+            classe: 'na-mao' + voltouClasse(c.uid),
             extraAttrs: ' data-zona="dentro" style="transform:' +
-              posicaoLeque(i, dentro.length, !!sel) + ';z-index:' +
-              (sel ? 30 + selIdx : 10 + i) + '"'
+              posicaoLeque(i, leque.length, false) + ';z-index:' +
+              (10 + i) + '"'
           });
         }).join('')
       : '<p class="mao-vazia no-leque">Nenhuma Pipoca dentro.</p>';
-    var fora = view.you.fora.length
-      ? view.you.fora.map(function (c) {
-          return cartaHtml(c, {
-            classe: 'na-mao fora' +
-              (ui.moverUid === c.uid ? ' movendo' : ''),
-            acao: 'carta-mao',
-            extraAttrs: ' data-zona="fora"'
-          });
-        }).join('')
-      : '<p class="mao-vazia">Nenhuma Pipoca fora.</p>';
-    return '<section class="mao">' +
-      '<div class="mao-cabecalho">' +
-      '<p class="zona-rotulo">' + (ui.reorganizar
-        ? 'Dentro da Panela · toque em duas cartas para trocar'
-        : 'Dentro da Panela · toque numa carta para ver') + '</p>' +
-      '<button type="button" class="botao mini' +
-      (ui.reorganizar ? ' ligado' : '') +
-      '" data-action="alternar-reorganizar" aria-pressed="' +
-      (ui.reorganizar ? 'true' : 'false') + '">Reorganizar</button>' +
-      '</div>' +
-      (ui.reorganizar
-        ? '<p class="mao-dica">Toque numa carta e depois em outra ' +
-          'para trocar de lugar — ou arraste.</p>' : '') +
-      '<div class="mao-leque-wrap"><div class="mao-leque">' + leque +
+    /* cartas de fora em leque bem fechado ATRÁS da Panela */
+    var fora = view.you.fora;
+    var nFora = fora.length;
+    var foraLeque = fora.map(function (c, i) {
+      var d = i - (nFora - 1) / 2;
+      var passoFora = nFora > 1 ? Math.min(12, 64 / (nFora - 1)) : 0;
+      return cartaHtml(c, {
+        classe: 'fora-atras',
+        extraAttrs: ' style="left:calc(50% + ' +
+          (d * passoFora).toFixed(1) + 'px);transform:translateX(-50%)' +
+          ' translateY(' + (Math.abs(d) * Math.abs(d) * 2).toFixed(1) +
+          'px) rotate(' + (d * 5).toFixed(1) + 'deg);z-index:' +
+          (1 + Math.min(i, 7)) + '"'
+      });
+    }).join('');
+    return '<div class="zona-rotulo">Dentro da Panela · toque ou ' +
+      'arraste para cima</div>' +
+      '<div class="mao-leque-wrap"><div class="mao-leque">' + cartas +
       '</div></div>' +
-      '<div class="panela-separador">' +
-      panelaHtml(view.you.star, 'separadora') +
-      '<span class="zona-rotulo panela-rotulo">' +
-      'Panela · fora não joga</span>' +
-      '<span class="panela-linha" aria-hidden="true"></span></div>' +
-      '<div class="mao-fora">' + fora + '</div>' +
-      '<p class="zona-rotulo fora-legenda">Cartas fora da panela</p>' +
-      '</section>';
+      '<div class="panela-zona">' +
+      '<div class="fora-leque" aria-hidden="true">' + foraLeque +
+      '</div>' +
+      '<button type="button" class="panela-carta' +
+      (nFora ? ' com-fora' : '') + '" data-action="abrir-fora" ' +
+      'aria-label="Panela' + (view.you.star ? ' com estrela' : '') +
+      ' — toque para ver as cartas de fora">' +
+      panelaImgHtml(view.you.star) + '</button></div>';
   }
-  /* carta do leque em evidência: inteira e grande; tocar nela
-     seleciona/desseleciona e volta ao leque; tocar fora volta */
+  function panelaImgHtml(comEstrela) {
+    var dados = cartasImg();
+    var src = dados ? (comEstrela ? dados.panelaCom : dados.panelaSem)
+      : null;
+    return (src ? '<img class="carta-img" src="' + src +
+        '" alt="" draggable="false">'
+      : '<span class="carta-sem-img">Panela' +
+        (comEstrela ? ' ★' : '') + '</span>') +
+      (comEstrela ? '<span class="panela-estrela">★</span>' : '');
+  }
+  /* cartas de fora à frente: abrem animadas em leque igual ao da
+     mão, com tudo atrás apagado. Escolher traz de volta (no passe);
+     tocar fora fecha. Curinga nunca volta: aparece apagado. */
+  function foraFrenteHtml(view) {
+    if (!ui.foraAberta || !view.you || !view.you.fora.length) {
+      return '<div class="fora-frente" data-action="fechar-fora" ' +
+        'aria-hidden="true"></div>';
+    }
+    var fora = view.you.fora;
+    var elegiveis = {};
+    var opcoes = view.passOptions;
+    if (ui.foraModo === 'passar' && opcoes && opcoes.tipo === 'volta') {
+      opcoes.uids.forEach(function (uid) { elegiveis[uid] = true; });
+    }
+    var podeVoltar = ui.foraModo === 'passar' && minhaVez(view);
+    var dica = podeVoltar
+      ? 'Toque na carta que volta para a Panela'
+      : 'Cartas fora da Panela';
+    var cartas = fora.map(function (c, i) {
+      var elegivel = !podeVoltar || elegiveis[c.uid];
+      var d = i - (fora.length - 1) / 2;
+      var inicial = ui.foraAnimou
+        ? 'transform:' + posicaoLeque(i, fora.length, false)
+        : 'transition:none;opacity:0;transform:translateX(calc(-50% + ' +
+          (d * 10).toFixed(1) + 'px)) translateY(86px) rotate(' +
+          (d * 3).toFixed(1) + 'deg) scale(.52)';
+      return cartaHtml(c, {
+        classe: 'fora-frente-carta' + (elegivel ? '' : ' inelegivel'),
+        acao: 'carta-fora',
+        extraAttrs: ' style="' + inicial + ';z-index:' + (10 + i) +
+          '" data-indice="' + i + '"'
+      });
+    }).join('');
+    return '<div class="fora-frente aberta" data-action="fechar-fora" ' +
+      'role="dialog" aria-label="Cartas de fora da Panela">' +
+      '<div class="fora-frente-dica">' + dica + '</div>' +
+      '<div class="fora-frente-cartas">' + cartas + '</div></div>';
+  }
+  function animarAberturaFora() {
+    if (!ui.foraAberta || ui.foraAnimou) return;
+    ui.foraAnimou = true;
+    var els = document.querySelectorAll('.fora-frente-carta');
+    var n = els.length;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        Array.prototype.forEach.call(els, function (el, i) {
+          el.style.transition = 'transform .48s ' +
+            'cubic-bezier(.22,1.15,.36,1) ' + (i * 45) +
+            'ms,opacity .3s ease ' + (i * 45) + 'ms';
+          el.style.opacity = '1';
+          el.style.transform = posicaoLeque(i, n, false);
+        });
+      });
+    });
+  }
+  /* carta flutuando à frente: sai do leque animada, um pouco maior,
+     sem esconder o fundo; arrastar pra cima escolhe, pra baixo
+     desiste, tocar fora volta */
   function evidenciaHtml(view) {
-    if (!ui.evidenciaUid || ui.reorganizar || !view.you) return '';
+    if (!ui.evidenciaUid || !view.you) return '';
     var carta = view.you.dentro.filter(function (c) {
       return c.uid === ui.evidenciaUid;
     })[0];
     if (!carta) return '';
-    var sel = ui.selecionadas.filter(function (s) {
-      return s.uid === carta.uid;
-    })[0];
-    var minhaVez = view.phase === 'playing' &&
-      view.currentId === view.youId;
-    var dica = minhaVez
-      ? (sel ? 'Toque na carta para desselecionar'
-          : 'Toque na carta para selecionar') +
-        '<small>toque fora para voltar sem mexer</small>'
+    var dica = minhaVez(view)
+      ? 'Arraste para cima para escolher' +
+        '<small>para baixo para desistir · toque fora para voltar</small>'
       : 'Toque fora para voltar';
     return '<div class="evidencia" data-action="fechar-evidencia" ' +
       'role="dialog" aria-label="Carta em evidência">' +
+      '<div class="evidencia-carta-wrap">' +
       cartaHtml(carta, {
-        classe: 'em-evidencia',
-        selecionada: !!sel,
-        declared: sel && sel.declared != null ? sel.declared : null,
-        acao: 'carta-evidencia'
-      }) +
+        classe: 'em-evidencia' + voltouClasse(carta.uid)
+      }) + '</div>' +
       '<p class="evidencia-dica">' + dica + '</p></div>';
+  }
+  function animarEvidencia() {
+    var origem = ui.evidenciaOrigem;
+    if (!origem) return;
+    ui.evidenciaOrigem = null;
+    var el = document.querySelector('.carta.em-evidencia');
+    if (!el) return;
+    var destino = el.getBoundingClientRect();
+    var dx = (origem.left + origem.width / 2) -
+      (destino.left + destino.width / 2);
+    var dy = (origem.top + origem.height / 2) -
+      (destino.top + destino.height / 2);
+    var escala = origem.width / destino.width;
+    el.style.transition = 'none';
+    el.style.transform = 'translate(' + dx + 'px,' + dy +
+      'px) scale(' + escala + ') rotate(' + (origem.angulo || 0) +
+      'deg)';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        el.style.transition =
+          'transform .38s cubic-bezier(.22,1.2,.36,1)';
+        el.style.transform = 'none';
+      });
+    });
   }
   function fimHtml(view) {
     if (view.phase === 'roundEnd') {
@@ -3374,12 +3562,7 @@
     return '';
   }
   function statusHtml(view) {
-    var fim = fimHtml(view);
-    if (fim) return fim;
-    if (view.currentId !== view.youId) {
-      return '<p class="esperando">Vez de ' +
-        nomeIdHtml(view, view.currentId) + '…</p>';
-    }
+    if (!minhaVez(view)) return '<p class="acoes-dica"></p>';
     var f = selecaoFormacao(view);
     var ativa = formacaoAtiva(view);
     var dica = '';
@@ -3389,7 +3572,7 @@
       dica = ui.selecionadas.some(function (s) {
           return s.declared == null;
         })
-        ? 'Declare o valor da carta selecionada'
+        ? 'Declare o valor da carta escolhida'
         : '<span class="fraco">Isso não é uma formação</span>';
     } else if (f && ativa &&
         !superaFormacao(f, ativa, view.escalada)) {
@@ -3411,9 +3594,7 @@
     return '<p class="acoes-dica">' + dica + '</p>';
   }
   function botoesHtml(view) {
-    if (view.phase !== 'playing' || view.currentId !== view.youId) {
-      return '';
-    }
+    if (!minhaVez(view)) return '';
     return '<section class="acoes"><div class="acoes-botoes">' +
       '<button type="button" class="botao passar" ' +
       'data-action="passar">Passar</button>' +
@@ -3424,38 +3605,33 @@
   }
   function renderGame() {
     var view = ui.view;
-    var rodadaInfo = 'Rodada ' + view.round +
-      (view.escalada ? ' · Escalada' : '') +
-      (view.sorteio && view.phase === 'playing'
-        ? ' · sorteio: ' + esc(nomeDoJogador(view,
-            view.sorteio.starterId)) + ' começou'
-        : '');
-    var minhaVez = view.phase === 'playing' &&
-      view.currentId === view.youId;
     $app.innerHTML =
       '<section class="mesa">' +
-      '<div class="mesa-topo">' +
-      '<span class="rodada-info">' + rodadaInfo + '</span>' +
-      '<span class="mesa-topo-botoes">' +
-      '<button type="button" class="botao mini" ' +
-      'data-action="mostrar-convite">Convite</button>' +
-      '<button type="button" class="botao mini" ' +
-      'data-action="regras">Como jogar</button>' +
-      '<button type="button" class="botao mini fantasma" ' +
-      'data-action="sair">Sair</button>' +
-      '</span></div>' +
-      jogadoresHtml(view) +
+      linhaVezHtml(view) +
       formacaoAtivaHtml(view) +
-      (minhaVez ? declararHtml(view) : '') +
+      fimHtml(view) +
+      escolhidasHtml(view) +
+      (minhaVez(view) ? declararHtml(view) : '') +
       statusHtml(view) +
       maoHtml(view) +
       botoesHtml(view) +
       '</section>' +
+      foraFrenteHtml(view) +
       evidenciaHtml(view);
+    animarAberturaFora();
+    animarEvidencia();
   }
   function render() {
+    /* não redesenha no meio de um arrasto (ação remota/presença):
+       o gesto termina e o próximo render mostra o estado novo */
+    if (typeof arrasto !== 'undefined' &&
+        (arrasto || arrastoEv || arrastoEsc)) {
+      ui.renderPendente = true;
+      return;
+    }
+    ui.renderPendente = false;
     atualizarBolinhaStatus();
-    atualizarBotaoConvite();
+    atualizarBotoesCabecalho();
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
       openInviteModal(true);
     }
@@ -3463,19 +3639,101 @@
     if (ui.view.phase === 'lobby') return renderLobby();
     return renderGame();
   }
-  function atualizarBotaoConvite() {
-    var btn = document.getElementById('convite-botao');
-    if (!btn) return;
-    btn.classList.toggle('oculta', !(ui.role && ui.view &&
-      ui.view.phase !== 'lobby'));
+  /* Convite sempre na sala; Placar só existe quando alguém já
+     ganhou uma rodada (tem estrela) */
+  function atualizarBotoesCabecalho() {
+    var convite = document.getElementById('convite-botao');
+    var placar = document.getElementById('placar-botao');
+    var naMesa = !!(ui.role && ui.view && ui.view.phase !== 'lobby');
+    if (convite) convite.classList.toggle('oculta', !naMesa);
+    var temEstrela = naMesa && ui.view.players.some(function (p) {
+      return p.star;
+    });
+    if (placar) {
+      placar.classList.toggle('oculta', !temEstrela);
+      if (temEstrela && !ui.placarVisivel) {
+        placar.classList.remove('surgiu');
+        void placar.offsetWidth;
+        placar.classList.add('surgiu');
+      }
+    }
+    ui.placarVisivel = !!temEstrela;
+  }
+  function abrirPlacar() {
+    var view = ui.view;
+    if (!view) return;
+    var linhas = view.players.map(function (p) {
+      return '<p class="placar-linha">' + colorDotHtml(p, view) +
+        nomeDeHtml(p) +
+        (p.star ? ' <span class="estrela">★</span>' : '') +
+        (p.id === view.youId ? ' (você)' : '') +
+        (p.isCurrent ? ' <span class="vez-marca">vez</span>' : '') +
+        (p.connected ? ''
+          : ' <span class="desconectado">desconectado</span>') +
+        '</p>';
+    }).join('');
+    openModal('<h2>Placar</h2>' + linhas +
+      '<p class="legenda">Quem ganhar a segunda rodada vence a ' +
+      'partida.</p>' +
+      '<button class="botao fantasma" data-action="fechar-modal">' +
+      'Fechar</button>');
+  }
+  function abrirMenuJogo() {
+    if (!ui.role || !ui.view) { abrirRegras(); return; }
+    openModal('<h2>Pipoca</h2>' +
+      (ui.view.escalada
+        ? '<p class="escalada-selo">Escalada ligada</p>' : '') +
+      '<button class="botao" data-action="regras">Como jogar</button>' +
+      '<button class="botao fantasma" data-action="sair">' +
+      'Sair da sala</button>' +
+      '<button class="botao fantasma" data-action="fechar-modal">' +
+      'Fechar</button>');
   }
 
-  /* Passar: confirma e, quando a regra pede, escolhe a carta que
-     volta (de fora) ou a que estoura (de dentro). */
+  /* Passar: com carta elegível fora, as de fora abrem em leque à
+     frente (fundo apagado) pra escolher a que volta — tocar nela
+     conclui o passe. Sem elegível, modal pra estourar uma de
+     dentro ou confirmar o passe sem trazer nada. */
+  function abrirFora(modo) {
+    var view = ui.view;
+    if (!view || !view.you || ui.animando || ui.evidenciaUid) return;
+    if (!view.you.fora.length) {
+      toast('Nenhuma carta fora da Panela');
+      return;
+    }
+    devolverEscolhidas();
+    ui.foraAberta = true;
+    ui.foraModo = modo;
+    ui.foraAnimou = false;
+    render();
+  }
+  function fecharFora() {
+    ui.foraAberta = false;
+    ui.foraModo = 'ver';
+    render();
+  }
+  function tocarFora(uid) {
+    var view = ui.view;
+    if (!view || !ui.foraAberta) return;
+    if (ui.foraModo !== 'passar' || !minhaVez(view)) {
+      fecharFora();
+      return;
+    }
+    var opcoes = view.passOptions || { tipo: 'nada', uids: [] };
+    if (opcoes.tipo !== 'volta' || opcoes.uids.indexOf(uid) === -1) {
+      return; // curinga nunca volta
+    }
+    ui.foraAberta = false;
+    ui.foraModo = 'ver';
+    ui.selecionadas = [];
+    limparVoltou();
+    doAction({ type: 'pass', voltaUid: uid });
+  }
   function abrirPassar() {
     var view = ui.view;
     if (!view || view.currentId !== view.youId) return;
     var opcoes = view.passOptions || { tipo: 'nada', uids: [] };
+    if (opcoes.tipo === 'volta') { abrirFora('passar'); return; }
     var titulo = view.active
       ? 'Passar e encerrar a disputa?'
       : 'Passar a abertura?';
@@ -3485,17 +3743,7 @@
         'mudar de nível.'
       : 'Você não tem Pipoca dentro para abrir.';
     var escolha = '';
-    if (opcoes.tipo === 'volta') {
-      escolha = '<p class="legenda">Escolha uma carta de <strong>' +
-        'fora</strong> para voltar para dentro, no mesmo nível ' +
-        '(curinga nunca volta):</p><div class="escolha-cartas">' +
-        view.you.fora.filter(function (c) {
-          return opcoes.uids.indexOf(c.uid) !== -1;
-        }).map(function (c) {
-          return cartaHtml(c, { classe: 'escolhivel',
-            acao: 'passar-volta' });
-        }).join('') + '</div>';
-    } else if (opcoes.tipo === 'estoura') {
+    if (opcoes.tipo === 'estoura') {
       escolha = '<p class="legenda">Sem carta elegível fora, escolha ' +
         'uma de <strong>dentro</strong> para estourar:</p>' +
         '<div class="escolha-cartas">' +
@@ -3529,7 +3777,8 @@
     ui.pendingInvite = null;
     ui.inicioAberto = null; ui.codigoDigitado = '';
     ui.selecionadas = []; ui.evidenciaUid = null;
-    ui.reorganizar = false; ui.moverUid = null;
+    ui.foraAberta = false; ui.foraModo = 'ver'; ui.animando = false;
+    limparVoltou(); ui.ultimaAcaoHtml = ''; ui.placarVisivel = false;
     ui.qrAberto = false;
     ui.ultimoEventoSeq = -1;
     limparHashConvite();
@@ -3572,143 +3821,419 @@
     }, relay && relay.mqtt && relay.mqtt.connected ? 600 : 50);
   }
 
-  /* ---------- seleção e reorganização da mão ---------- */
-  function tocarCartaMao(uid, zona) {
+  /* ---------- seleção e gestos da mão (prévia aprovada) ----------
+   * Toque curto no leque: a carta sai animada e flutua à frente;
+   * daí, arrastar pra cima escolhe (vai pra área da frente) e pra
+   * baixo desiste. Segurar e já arrastar pra cima direto do leque
+   * escolhe sem tocar antes. Arrastar de lado reordena, com o
+   * contorno vazio mostrando onde ela fica se soltar agora; a
+   * direção inicial decide o gesto, mudar de ideia troca o modo.
+   * Carta escolhida lá em cima arrastada pra baixo volta pro leque. */
+  function devolverEscolhidas() {
+    ui.selecionadas = [];
+  }
+  function escolherCarta(uid) {
     var view = ui.view;
-    if (!view || !view.you) return;
-    if (ui.reorganizar) {
-      if (!ui.moverUid) { ui.moverUid = uid; render(); return; }
-      if (ui.moverUid === uid) { ui.moverUid = null; render(); return; }
-      trocarNaMao(ui.moverUid, uid);
-      ui.moverUid = null;
-      return;
+    if (!view || !minhaVez(view)) return false;
+    if (ui.selecionadas.some(function (s) { return s.uid === uid; })) {
+      return false;
     }
-    if (zona !== 'dentro') return; // fora não joga, só reorganiza
-    /* tocar no leque abre a carta em evidência, inteira e grande */
+    if (ui.selecionadas.length >= 3) {
+      toast('No máximo 3 cartas');
+      return false;
+    }
+    var carta = view.you.dentro.filter(function (c) {
+      return c.uid === uid;
+    })[0];
+    if (!carta) return false;
+    ui.selecionadas.push({ uid: uid, declared: fixedValue(carta) });
+    limparVoltou();
+    return true;
+  }
+  function cloneVoando(el) {
+    var de = el.getBoundingClientRect();
+    var clone = el.cloneNode(true);
+    clone.classList.remove('arrastando', 'vai-escolher',
+      'vai-desistir', 'vai-voltar');
+    clone.classList.add('voando');
+    clone.removeAttribute('data-action');
+    clone.style.cssText = 'left:' + de.left + 'px;top:' + de.top +
+      'px;width:' + de.width + 'px;height:' + de.height +
+      'px;transform:none';
+    document.body.appendChild(clone);
+    return { clone: clone, de: de };
+  }
+  function voarClone(clone, destinoEl) {
+    if (!destinoEl) { clone.remove(); ui.animando = false; return; }
+    destinoEl.style.visibility = 'hidden';
+    var para = destinoEl.getBoundingClientRect();
+    requestAnimationFrame(function () {
+      clone.style.transition = 'left .36s cubic-bezier(.3,.7,.3,1),' +
+        'top .36s cubic-bezier(.3,.7,.3,1),width .36s ease,' +
+        'height .36s ease,transform .36s ease';
+      clone.style.left = para.left + 'px';
+      clone.style.top = para.top + 'px';
+      clone.style.width = para.width + 'px';
+      clone.style.height = para.height + 'px';
+      var m = /rotate\((-?[\d.]+)deg\)/.exec(
+        destinoEl.style.transform || '');
+      clone.style.transform = 'rotate(' + (m ? m[1] : 0) + 'deg)';
+    });
+    setTimeout(function () {
+      clone.remove();
+      destinoEl.style.visibility = '';
+      ui.animando = false;
+    }, 400);
+  }
+  function elDoLeque(uid) {
+    return document.querySelector(
+      '.mao-leque .carta.na-mao[data-uid="' + uid + '"]');
+  }
+  function elEscolhida(uid) {
+    return document.querySelector(
+      '.escolhidas .carta.escolhida[data-uid="' + uid + '"]');
+  }
+  /* fecha a flutuante voando até o destino (leque ou área da frente) */
+  function fecharEvidencia(escolher) {
+    var uid = ui.evidenciaUid;
+    var flutuante = document.querySelector('.carta.em-evidencia');
+    if (!uid || !flutuante) { ui.evidenciaUid = null; render(); return; }
+    if (escolher && ui.selecionadas.length >= 3) {
+      toast('No máximo 3 cartas');
+      escolher = false;
+    }
+    var v = cloneVoando(flutuante);
+    if (escolher) v.clone.classList.add('selecionada');
+    ui.evidenciaUid = null;
+    ui.animando = true;
+    if (escolher) escolherCarta(uid);
+    render();
+    voarClone(v.clone, escolher ? elEscolhida(uid) : elDoLeque(uid));
+  }
+  function tocarCartaMao(uid, el) {
+    var view = ui.view;
+    if (!view || !view.you || ui.animando || ui.foraAberta) return;
+    if (el) {
+      var r = el.getBoundingClientRect();
+      var m = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || '');
+      ui.evidenciaOrigem = { left: r.left, top: r.top,
+        width: r.width, height: r.height,
+        angulo: m ? parseFloat(m[1]) : 0 };
+    }
     ui.evidenciaUid = uid;
     render();
   }
-  function tocarEvidencia() {
-    var view = ui.view;
-    var uid = ui.evidenciaUid;
-    if (!view || !view.you || !uid) return;
-    ui.evidenciaUid = null;
-    if (view.phase !== 'playing' || view.currentId !== view.youId) {
-      render();
-      return;
-    }
-    var i = -1;
-    ui.selecionadas.forEach(function (sel, idx) {
-      if (sel.uid === uid) i = idx;
-    });
-    if (i !== -1) {
-      ui.selecionadas.splice(i, 1);
-    } else if (ui.selecionadas.length >= 3) {
-      toast('No máximo 3 cartas');
-    } else {
-      var carta = view.you.dentro.filter(function (c) {
-        return c.uid === uid;
-      })[0];
-      if (carta) {
-        ui.selecionadas.push({ uid: uid, declared: fixedValue(carta) });
-      }
-    }
-    render();
-  }
-  function trocarNaMao(uidA, uidB) {
-    var view = ui.view;
-    function zonaDe(uid) {
-      if (view.you.dentro.some(function (c) { return c.uid === uid; })) {
-        return 'dentro';
-      }
-      if (view.you.fora.some(function (c) { return c.uid === uid; })) {
-        return 'fora';
-      }
-      return null;
-    }
-    var zonaA = zonaDe(uidA), zonaB = zonaDe(uidB);
-    if (!zonaA || zonaA !== zonaB) {
-      toast('Só troca dentro da mesma zona (dentro ou fora).');
-      render();
-      return;
-    }
-    var ordem = view.you[zonaA].map(function (c) { return c.uid; });
-    var ia = ordem.indexOf(uidA), ib = ordem.indexOf(uidB);
-    ordem[ia] = uidB; ordem[ib] = uidA;
-    var acao = { type: 'reorder' };
-    acao[zonaA] = ordem;
-    doAction(acao);
-  }
-  function moverNaMao(zona, uid, novoIndice) {
+  function moverNaMao(uid, novoIndiceLeque) {
     var view = ui.view;
     if (!view || !view.you) return;
-    var ordem = view.you[zona].map(function (c) { return c.uid; });
-    var de = ordem.indexOf(uid);
+    var leque = lequeCartas(view).map(function (c) { return c.uid; });
+    var de = leque.indexOf(uid);
     if (de === -1) return;
-    ordem.splice(de, 1);
-    novoIndice = Math.max(0, Math.min(ordem.length, novoIndice));
-    ordem.splice(novoIndice, 0, uid);
-    var atual = view.you[zona].map(function (c) { return c.uid; });
+    leque.splice(de, 1);
+    novoIndiceLeque = Math.max(0,
+      Math.min(leque.length, novoIndiceLeque));
+    leque.splice(novoIndiceLeque, 0, uid);
+    var ordem = leque.concat(ui.selecionadas.map(function (s) {
+      return s.uid;
+    }));
+    var atual = view.you.dentro.map(function (c) { return c.uid; });
     if (ordem.join(',') === atual.join(',')) { render(); return; }
-    var acao = { type: 'reorder' };
-    acao[zona] = ordem;
-    doAction(acao);
+    doAction({ type: 'reorder', dentro: ordem });
   }
-  /* Arrastar para reorganizar (pointer events, funciona no toque):
-     passar do limiar vira arrasto e o clique seguinte é suprimido;
-     soltar sobre a mesma zona move a carta para aquela posição. */
+
+  /* arrastar no leque: pra cima escolhe direto, de lado reordena
+     com contorno vazio de destino */
   var arrasto = null;
-  document.addEventListener('pointerdown', function (ev) {
-    var el = ev.target.closest
-      ? ev.target.closest('.carta.na-mao') : null;
-    if (!el || !ui.view) return;
-    arrasto = { uid: el.getAttribute('data-uid'),
-      zona: el.getAttribute('data-zona'),
-      x0: ev.clientX, y0: ev.clientY, el: el, ativo: false,
-      transformBase: el.style.transform || '',
-      zBase: el.style.zIndex || '' };
-  });
-  document.addEventListener('pointermove', function (ev) {
-    if (!arrasto) return;
-    var dx = ev.clientX - arrasto.x0, dy = ev.clientY - arrasto.y0;
-    if (!arrasto.ativo && Math.sqrt(dx * dx + dy * dy) < 12) return;
-    if (!arrasto.ativo) {
-      arrasto.ativo = true;
-      arrasto.el.classList.add('arrastando');
+  function alvoDoArrasto(centroX) {
+    var n = lequeCartas(ui.view).length;
+    var g = geometriaLeque(n);
+    if (n < 2 || !g.passo) return arrasto.indice;
+    var wrap = document.querySelector('.mao-leque-wrap');
+    if (!wrap) return arrasto.indice;
+    var r = wrap.getBoundingClientRect();
+    var alvo = Math.round(g.meio +
+      (centroX - (r.left + r.width / 2)) / g.passo);
+    return Math.max(0, Math.min(n - 1, alvo));
+  }
+  function desenharDestino() {
+    var leque = lequeCartas(ui.view);
+    var n = leque.length;
+    var ordem = leque.map(function (_, j) { return j; });
+    ordem.splice(arrasto.indice, 1);
+    ordem.splice(arrasto.alvo, 0, arrasto.indice);
+    var filhos = document.querySelectorAll('.mao-leque .carta.na-mao');
+    ordem.forEach(function (j, slot) {
+      if (j === arrasto.indice || !filhos[j]) return;
+      filhos[j].style.transform = posicaoLeque(slot, n, false);
+      filhos[j].style.zIndex = 10 + slot;
+    });
+    if (arrasto.contorno) {
+      arrasto.contorno.style.transform =
+        posicaoLeque(arrasto.alvo, n, false);
     }
-    arrasto.el.style.zIndex = '60';
-    arrasto.el.style.transform =
-      'translate(' + dx + 'px,' + dy + 'px) ' +
-      arrasto.transformBase + ' scale(1.06)';
-    arrasto.x = ev.clientX; arrasto.y = ev.clientY;
-  });
-  function fimArrasto(ev) {
-    if (!arrasto) return;
+  }
+  function ativarModoArrasto(modo) {
+    var a = arrasto;
+    if (!a || a.modo === modo) return;
+    a.modo = modo;
+    var leque = lequeCartas(ui.view);
+    var filhos = document.querySelectorAll('.mao-leque .carta.na-mao');
+    if (modo === 'escolher') {
+      if (a.contorno) { a.contorno.remove(); a.contorno = null; }
+      leque.forEach(function (c, j) {
+        if (j === a.indice || !filhos[j]) return;
+        filhos[j].style.transform = posicaoLeque(j, leque.length, false);
+        filhos[j].style.zIndex = 10 + j;
+      });
+    } else {
+      a.el.classList.remove('vai-escolher');
+      if (!a.contorno) {
+        a.contorno = document.createElement('div');
+        a.contorno.className = 'contorno-destino';
+        a.contorno.setAttribute('aria-hidden', 'true');
+        var caixa = document.querySelector('.mao-leque');
+        if (caixa) caixa.appendChild(a.contorno);
+      }
+      desenharDestino();
+    }
+  }
+  function iniciarArrastoLeque(ev, el) {
+    if (!ui.view || !ui.view.you || ui.animando || ui.foraAberta ||
+        ui.evidenciaUid || arrasto) return;
+    if (ev.button != null && ev.button !== 0) return;
+    var uid = el.getAttribute('data-uid');
+    var leque = lequeCartas(ui.view);
+    var indice = -1;
+    leque.forEach(function (c, i) { if (c.uid === uid) indice = i; });
+    if (indice === -1) return;
+    arrasto = { uid: uid, indice: indice, el: el, id: ev.pointerId,
+      x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0, mx: 0, my: 0,
+      w: 0, h: 0, alvo: indice, ativo: false, modo: null,
+      contorno: null };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+    el.addEventListener('pointermove', moverArrastoLeque);
+    el.addEventListener('pointerup', soltarArrastoLeque);
+    el.addEventListener('pointercancel', cancelarArrastoLeque);
+  }
+  function moverArrastoLeque(ev) {
+    if (!arrasto || ev.pointerId !== arrasto.id) return;
+    var a = arrasto;
+    a.mx = ev.clientX - a.x0;
+    a.my = ev.clientY - a.y0;
+    if (!a.ativo) {
+      if (Math.hypot(a.mx, a.my) < 10) return;
+      a.ativo = true;
+      var r = a.el.getBoundingClientRect();
+      a.dx = ev.clientX - r.left;
+      a.dy = ev.clientY - r.top;
+      a.w = r.width; a.h = r.height;
+      a.el.classList.add('arrastando');
+      a.el.style.width = a.w + 'px';
+      a.el.style.height = a.h + 'px';
+      a.el.style.zIndex = 80;
+      ativarModoArrasto(minhaVez(ui.view) && a.my < 0 &&
+        -a.my >= Math.abs(a.mx) ? 'escolher' : 'reordenar');
+    } else if (a.modo === 'reordenar' && minhaVez(ui.view) &&
+        a.my < -80 && -a.my > Math.abs(a.mx) * 1.2) {
+      ativarModoArrasto('escolher');
+    } else if (a.modo === 'escolher' && a.my > -25 &&
+        Math.abs(a.mx) > 35) {
+      a.alvo = alvoDoArrasto(ev.clientX - a.dx + a.w / 2);
+      ativarModoArrasto('reordenar');
+    }
+    ev.preventDefault();
+    a.el.style.left = (ev.clientX - a.dx) + 'px';
+    a.el.style.top = (ev.clientY - a.dy) + 'px';
+    if (a.modo === 'escolher') {
+      a.el.style.transform = 'rotate(' +
+        Math.max(-6, Math.min(6, a.mx * 0.03)) + 'deg) scale(1.05)';
+      a.el.classList.toggle('vai-escolher',
+        a.my < -55 && ui.selecionadas.length < 3);
+      return;
+    }
+    a.el.style.transform = 'rotate(-2deg) scale(1.03)';
+    var alvo = alvoDoArrasto(ev.clientX - a.dx + a.w / 2);
+    if (alvo !== a.alvo) { a.alvo = alvo; desenharDestino(); }
+  }
+  function encerrarArrastoLeque(soltou) {
     var a = arrasto;
     arrasto = null;
-    if (!a.ativo) return;
+    a.el.removeEventListener('pointermove', moverArrastoLeque);
+    a.el.removeEventListener('pointerup', soltarArrastoLeque);
+    a.el.removeEventListener('pointercancel', cancelarArrastoLeque);
     ui.suppressClickUntil = Date.now() + 400;
-    a.el.classList.remove('arrastando');
-    a.el.style.transform = a.transformBase;
-    a.el.style.zIndex = a.zBase;
-    a.el.style.visibility = 'hidden';
-    var alvo = document.elementFromPoint(
-      ev.clientX != null ? ev.clientX : a.x,
-      ev.clientY != null ? ev.clientY : a.y);
-    a.el.style.visibility = '';
-    var cartaAlvo = alvo && alvo.closest
-      ? alvo.closest('.carta.na-mao') : null;
-    if (cartaAlvo && cartaAlvo.getAttribute('data-zona') === a.zona &&
-        cartaAlvo.getAttribute('data-uid') !== a.uid) {
-      var ordem = ui.view.you[a.zona].map(function (c) { return c.uid; });
-      moverNaMao(a.zona, a.uid,
-        ordem.indexOf(cartaAlvo.getAttribute('data-uid')));
+    if (!a.ativo) {
+      if (soltou) tocarCartaMao(a.uid, a.el);
+      return;
+    }
+    var escolher = soltou && a.modo === 'escolher' && a.my < -55 &&
+      ui.selecionadas.length < 3;
+    if (soltou && a.modo === 'escolher' && a.my < -55 && !escolher) {
+      toast('No máximo 3 cartas');
+    }
+    var v = cloneVoando(a.el);
+    if (escolher) v.clone.classList.add('selecionada');
+    ui.animando = true;
+    if (escolher) {
+      escolherCarta(a.uid);
+      render();
+      voarClone(v.clone, elEscolhida(a.uid));
+    } else if (soltou && a.modo === 'reordenar' &&
+        a.alvo !== a.indice) {
+      /* reordena pelo motor; a carta voa até o novo lugar */
+      moverNaMao(a.uid, a.alvo);
+      voarClone(v.clone, elDoLeque(a.uid));
+    } else {
+      render();
+      voarClone(v.clone, elDoLeque(a.uid));
+    }
+  }
+  function soltarArrastoLeque(ev) {
+    if (!arrasto || ev.pointerId !== arrasto.id) return;
+    encerrarArrastoLeque(true);
+  }
+  function cancelarArrastoLeque(ev) {
+    if (!arrasto || ev.pointerId !== arrasto.id) return;
+    if (!arrasto.ativo) { arrasto = null; return; }
+    encerrarArrastoLeque(false);
+  }
+
+  /* arrastar a carta flutuante: pra cima escolhe, pra baixo desiste */
+  var arrastoEv = null;
+  function iniciarArrastoEvidencia(ev, el) {
+    if (ui.animando || arrastoEv) return;
+    if (ev.button != null && ev.button !== 0) return;
+    ev.stopPropagation();
+    arrastoEv = { el: el, id: ev.pointerId, x0: ev.clientX,
+      y0: ev.clientY, dx: 0, dy: 0 };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+    el.addEventListener('pointermove', moverArrastoEvidencia);
+    el.addEventListener('pointerup', soltarArrastoEvidencia);
+    el.addEventListener('pointercancel', cancelarArrastoEvidencia);
+  }
+  function dicaEvidencia(texto) {
+    var dica = document.querySelector('.evidencia-dica');
+    if (dica && dica.firstChild) dica.firstChild.textContent = texto;
+  }
+  function moverArrastoEvidencia(ev) {
+    if (!arrastoEv || ev.pointerId !== arrastoEv.id) return;
+    var a = arrastoEv;
+    a.dx = ev.clientX - a.x0;
+    a.dy = ev.clientY - a.y0;
+    ev.preventDefault();
+    a.el.style.transition = 'none';
+    a.el.style.transform = 'translate(' + (a.dx * 0.45) + 'px,' +
+      a.dy + 'px) rotate(' +
+      Math.max(-6, Math.min(6, a.dx * 0.03)) + 'deg)';
+    var pode = minhaVez(ui.view);
+    a.el.classList.toggle('vai-escolher', pode && a.dy < -45);
+    a.el.classList.toggle('vai-desistir', a.dy > 45);
+    if (pode && a.dy < -45) {
+      dicaEvidencia('Solte para escolher esta carta');
+    } else if (a.dy > 45) {
+      dicaEvidencia('Solte para desistir dela');
+    } else if (pode) {
+      dicaEvidencia('Arraste para cima para escolher');
+    }
+  }
+  function encerrarArrastoEvidencia() {
+    var a = arrastoEv;
+    arrastoEv = null;
+    a.el.removeEventListener('pointermove', moverArrastoEvidencia);
+    a.el.removeEventListener('pointerup', soltarArrastoEvidencia);
+    a.el.removeEventListener('pointercancel', cancelarArrastoEvidencia);
+    ui.suppressClickUntil = Date.now() + 400;
+    return a;
+  }
+  function soltarArrastoEvidencia(ev) {
+    if (!arrastoEv || ev.pointerId !== arrastoEv.id) return;
+    var a = encerrarArrastoEvidencia();
+    if (minhaVez(ui.view) && a.dy < -55) fecharEvidencia(true);
+    else if (a.dy > 55) fecharEvidencia(false);
+    else {
+      a.el.classList.remove('vai-escolher', 'vai-desistir');
+      a.el.style.transition =
+        'transform .28s cubic-bezier(.22,1.2,.36,1)';
+      a.el.style.transform = 'none';
+      if (ui.renderPendente) { render(); return; }
+      if (minhaVez(ui.view)) {
+        dicaEvidencia('Arraste para cima para escolher');
+      }
+    }
+  }
+  function cancelarArrastoEvidencia(ev) {
+    if (!arrastoEv || ev.pointerId !== arrastoEv.id) return;
+    var a = encerrarArrastoEvidencia();
+    a.el.classList.remove('vai-escolher', 'vai-desistir');
+    a.el.style.transition = 'transform .28s ease';
+    a.el.style.transform = 'none';
+  }
+
+  /* carta escolhida lá em cima: arrastar pra baixo desiste */
+  var arrastoEsc = null;
+  function iniciarArrastoEscolhida(ev, el) {
+    if (!ui.view || !minhaVez(ui.view) || ui.animando ||
+        ui.foraAberta || arrastoEsc) return;
+    if (ev.button != null && ev.button !== 0) return;
+    arrastoEsc = { uid: el.getAttribute('data-uid'), el: el,
+      id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0 };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+    el.addEventListener('pointermove', moverArrastoEscolhida);
+    el.addEventListener('pointerup', soltarArrastoEscolhida);
+    el.addEventListener('pointercancel', cancelarArrastoEscolhida);
+  }
+  function moverArrastoEscolhida(ev) {
+    if (!arrastoEsc || ev.pointerId !== arrastoEsc.id) return;
+    var a = arrastoEsc;
+    a.dx = ev.clientX - a.x0;
+    a.dy = ev.clientY - a.y0;
+    ev.preventDefault();
+    a.el.style.transition = 'none';
+    a.el.style.zIndex = 70;
+    a.el.style.transform = 'translate(' + (a.dx * 0.45) + 'px,' +
+      Math.max(0, a.dy) + 'px) rotate(' +
+      Math.max(-6, Math.min(6, a.dx * 0.03)) + 'deg)';
+    a.el.classList.toggle('vai-voltar', a.dy > 45);
+  }
+  function encerrarArrastoEscolhida() {
+    var a = arrastoEsc;
+    arrastoEsc = null;
+    a.el.removeEventListener('pointermove', moverArrastoEscolhida);
+    a.el.removeEventListener('pointerup', soltarArrastoEscolhida);
+    a.el.removeEventListener('pointercancel',
+      cancelarArrastoEscolhida);
+    ui.suppressClickUntil = Date.now() + 400;
+    return a;
+  }
+  function soltarArrastoEscolhida(ev) {
+    if (!arrastoEsc || ev.pointerId !== arrastoEsc.id) return;
+    var a = encerrarArrastoEscolhida();
+    if (a.dy > 55) {
+      var v = cloneVoando(a.el);
+      ui.selecionadas = ui.selecionadas.filter(function (s) {
+        return s.uid !== a.uid;
+      });
+      ui.animando = true;
+      render();
+      voarClone(v.clone, elDoLeque(a.uid));
     } else {
       render();
     }
   }
-  document.addEventListener('pointerup', fimArrasto);
-  document.addEventListener('pointercancel', fimArrasto);
+  function cancelarArrastoEscolhida(ev) {
+    if (!arrastoEsc || ev.pointerId !== arrastoEsc.id) return;
+    encerrarArrastoEscolhida();
+    render();
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    if (!ev.target.closest) return;
+    var evEl = ev.target.closest('.carta.em-evidencia');
+    if (evEl) { iniciarArrastoEvidencia(ev, evEl); return; }
+    var escEl = ev.target.closest('.escolhidas .carta.escolhida');
+    if (escEl) { iniciarArrastoEscolhida(ev, escEl); return; }
+    var maoEl = ev.target.closest('.mao-leque .carta.na-mao');
+    if (maoEl) iniciarArrastoLeque(ev, maoEl);
+  });
 
   /* ---------- eventos (delegação por data-action) ---------- */
   document.addEventListener('click', function (ev) {
@@ -3808,20 +4333,21 @@
         break;
       case 'sair': confirmarSair(); break;
       case 'confirmar-sair': sairDaSala(); break;
-      case 'carta-mao':
-        tocarCartaMao(el.getAttribute('data-uid'),
-          el.getAttribute('data-zona'));
+      case 'menu-jogo': abrirMenuJogo(); break;
+      case 'mostrar-placar': abrirPlacar(); break;
+      case 'abrir-fora':
+        /* na sua vez, com carta elegível, tocar na Panela já é o
+           caminho de escolher a que volta ao passar */
+        abrirFora(minhaVez(ui.view) && ui.view.passOptions &&
+          ui.view.passOptions.tipo === 'volta' ? 'passar' : 'ver');
         break;
-      case 'carta-evidencia': tocarEvidencia(); break;
+      case 'carta-fora':
+        ev.stopPropagation();
+        tocarFora(el.getAttribute('data-uid'));
+        break;
+      case 'fechar-fora': fecharFora(); break;
       case 'fechar-evidencia':
-        ui.evidenciaUid = null;
-        render();
-        break;
-      case 'alternar-reorganizar':
-        ui.reorganizar = !ui.reorganizar;
-        ui.moverUid = null;
-        ui.evidenciaUid = null;
-        render();
+        if (!ui.animando) fecharEvidencia(false);
         break;
       case 'declarar': {
         var uidD = el.getAttribute('data-uid');
@@ -3839,25 +4365,22 @@
         });
         ui.selecionadas = [];
         ui.evidenciaUid = null;
+        limparVoltou();
         doAction({ type: 'play', cards: cartas });
         break;
       }
       case 'passar': abrirPassar(); break;
-      case 'passar-volta':
-        closeModal();
-        ui.selecionadas = [];
-        doAction({ type: 'pass',
-          voltaUid: el.getAttribute('data-uid') });
-        break;
       case 'passar-estoura':
         closeModal();
         ui.selecionadas = [];
+        limparVoltou();
         doAction({ type: 'pass',
           estouraUid: el.getAttribute('data-uid') });
         break;
       case 'passar-confirmar':
         closeModal();
         ui.selecionadas = [];
+        limparVoltou();
         doAction({ type: 'pass' });
         break;
       case 'proxima-rodada': doAction({ type: 'nextRound' }); break;

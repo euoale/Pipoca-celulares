@@ -18,11 +18,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   Começar só habilita no par.
 - **1 deck por par**, embaralhado separado (decks nunca se misturam):
   8 Pipocas no Nível 1 + Panela sem estrela por pessoa. A mão de
-  dentro fica em **leque**, com cartas grandes e inteiras (sem selo
-  de nível e sem escurecer a metade de baixo): tocar numa carta abre
-  ela em evidência, tocar nela seleciona/desseleciona (até 3, borda
-  dourada na frente do leque). Reorganize arrastando ou tocando em
-  *Reorganizar* e tocando em duas cartas.
+  dentro fica em **leque** contido na tela, com cartas grandes e
+  inteiras (sem selo de nível e sem escurecer a metade de baixo):
+  tocar numa carta faz ela flutuar à frente; arrastar para cima
+  escolhe (vai para a área da frente, até 3) e para baixo desiste —
+  ou segure e já arraste para cima direto do leque. Arrastar de lado
+  muda de posição, com o contorno vazio mostrando o destino.
 - Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
   botão *Criar uma sala*, acende dourado): a resposta mantém a
   quantidade de cartas ou acrescenta só uma (1→1 ou 2; 2→2 ou 3;
@@ -52,6 +53,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   seguintes, quem abre gira para o próximo na ordem.
 - **Ninguém vê quantas cartas o outro tem** (nem dentro, nem fora) —
   só nome/cor/estrela/vez e a formação ativa pública.
+- Topo no estilo do Sea Salt: *Convite* e, só depois que alguém
+  ganha uma rodada, *Placar*; abaixo, só *Rodada N*, a vez e a
+  última ação. A carta da **Panela** fica no meio, com as cartas de
+  fora em leque fechado atrás dela; tocar nela abre as de fora em
+  leque à frente, com o fundo apagado, para escolher a que volta ao
+  passar (ela entra com borda laranja escuro por 30 segundos).
 
 O *Como jogar* dentro do jogo é sucinto e acompanha estas regras.
 
@@ -103,9 +110,9 @@ abridor (2 e 4+), vitória/estrela/2ª vitória, par/ímpar pra começar
 starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença) e convite/código/criptografia.
 
-## Limites conhecidos (v2)
+## Limites conhecidos (v3)
 
-- Sem teste em aparelhos reais da v2: leque/evidência no celular,
+- Sem teste em aparelhos reais da v3: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao
