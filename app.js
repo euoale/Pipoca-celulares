@@ -727,6 +727,11 @@
         if (state.phase !== 'roundEnd') {
           return err('A rodada ainda não acabou.');
         }
+        /* quem venceu a rodada é quem inicia a nova (os outros
+           veem "Aguardando NOME iniciar a nova rodada") */
+        if (state.roundWinnerId && actorId !== state.roundWinnerId) {
+          return err('Quem venceu a rodada inicia a nova.');
+        }
         state.round += 1;
         dealRound(state, false); // redistribui N1, estrelas mantidas
         state.lastEvent = { kind: 'novaRodada',
@@ -1125,7 +1130,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 12;
+  var VERSAO_ATUAL = 13;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3866,14 +3871,18 @@
   function fimHtml(view) {
     if (view.phase === 'roundEnd') {
       var vencedor = view.roundWinnerId;
+      var souVencedor = view.youId === vencedor;
       return '<section class="fim-rodada">' +
         '<p class="fim-titulo">' + nomeIdHtml(view, vencedor) +
         ' venceu a rodada! <span class="estrela">★</span></p>' +
-        '<p class="legenda">A estrela foi para a Panela de ' +
-        nomeIdHtml(view, vencedor) +
-        '. Mais uma vitória e a partida é dele(a).</p>' +
-        '<button type="button" class="botao grande" ' +
-        'data-action="proxima-rodada">Nova rodada</button>' +
+        (souVencedor ? '' :
+          '<p class="legenda">Aguardando ' +
+          nomeIdHtml(view, vencedor) +
+          ' iniciar a nova rodada</p>') +
+        (souVencedor
+          ? '<button type="button" class="botao grande" ' +
+            'data-action="proxima-rodada">Nova rodada</button>'
+          : '') +
         '</section>';
     }
     if (view.phase === 'matchEnd') {
