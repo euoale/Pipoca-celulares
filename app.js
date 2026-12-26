@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 1;
+  var VERSAO_ATUAL = 2;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1393,7 +1393,7 @@
 
   /* ================= Interface (navegador) =================
    * Só modo escuro. Tema pipoca: amarelo/laranja sobre fundo escuro.
-   * Só botões utilizáveis aparecem; Enviar só habilita quando a
+   * Só botões utilizáveis aparecem; Jogar só habilita quando a
    * seleção forma uma formação válida que supera a ativa (respeitando
    * a Escalada). Nomes sempre escapados e na cor do jogador. */
   var $app = document.getElementById('app');
@@ -1423,6 +1423,7 @@
     qrAberto: false,     // QR Code do convite (sala/pop-up)
     conviteAberto: false,
     selecionadas: [],    // [{uid, declared}] cartas de dentro tocadas
+    evidenciaUid: null,  // carta do leque aberta grande, se houver
     reorganizar: false,  // modo reorganizar a mão (tocar/tocar)
     moverUid: null,      // carta esperando destino no reorganizar
     suppressClickUntil: 0,
@@ -1496,9 +1497,16 @@
     if (ev.target === $modal) closeModal(); // tocar fora fecha
   });
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
-      closeModal();
+    if (ev.key !== 'Escape') return;
+    if ($modal.classList.contains('aberto')) closeModal();
+    else if (ui.evidenciaUid) {
+      ui.evidenciaUid = null;
+      render();
     }
+  });
+  window.addEventListener('resize', function () {
+    /* o leque depende da largura da tela: redesenha a mesa */
+    if (ui.role && ui.view && ui.view.phase !== 'lobby') render();
   });
 
   function requestWakeLock() {
@@ -1696,11 +1704,11 @@
   }
 
   /* ---------- cartas na tela ----------
-   * Imagens de cards-data.js (PIPOCA_CARTAS): carta em pé, metade
-   * ativa em cima e metade inativa esmaecida embaixo (como na prévia
-   * aprovada). N1 frente 0°, N2 frente 180°, N3 verso 0°, N4 verso
-   * 180°. Sem as imagens, a carta vira um bloco com os valores — o
-   * jogo continua jogável. */
+   * Imagens de cards-data.js (PIPOCA_CARTAS): carta em pé e inteira,
+   * sem escurecer a metade de baixo e sem selo de nível — a cor de
+   * cada metade já diz o nível (como na prévia aprovada). Frente em
+   * 0°/180° e verso em 0°/180°, conforme o nível. Sem as imagens, a
+   * carta vira um bloco com os valores — o jogo continua jogável. */
   function cartasImg() {
     return global.PIPOCA_CARTAS || null;
   }
@@ -1716,12 +1724,12 @@
   function cartaRotulo(card, declared) {
     var v = cardValues(card.idx);
     if (card.nivel === 1) return 'Pipoca ' + v.n1;
-    if (card.nivel === 2) return 'Pipoca ' + v.n2 + ' (Nível 2)';
+    if (card.nivel === 2) return 'Pipoca ' + v.n2;
     if (card.nivel === 3) {
-      return 'Pipoca ' + v.n3[0] + ' ou ' + v.n3[1] + ' (Nível 3)' +
+      return 'Pipoca ' + v.n3[0] + ' ou ' + v.n3[1] +
         (declared != null ? ', declarada ' + declared : '');
     }
-    return 'Curinga (Nível 4)' +
+    return 'Curinga' +
       (declared != null ? ', declarado ' + declared : '');
   }
   /* opts: {classe, declared, selecionada, acao, extraAttrs} */
@@ -1729,9 +1737,8 @@
     opts = opts || {};
     var src = cartaSrc(card);
     var v = cardValues(card.idx);
-    var selo = opts.declared != null
-      ? '<span class="carta-declarado">' + opts.declared + '</span>'
-      : '<span class="carta-nivel">N' + card.nivel + '</span>';
+    var check = opts.selecionada
+      ? '<span class="carta-check" aria-hidden="true">✓</span>' : '';
     var miolo = src
       ? '<img class="carta-img' + (cartaGirada(card) ? ' girada' : '') +
         '" src="' + src + '" alt="" draggable="false">'
@@ -1749,8 +1756,7 @@
       '" data-uid="' + esc(card.uid) + '"' +
       (opts.extraAttrs || '') +
       ' aria-label="' + esc(cartaRotulo(card, opts.declared)) + '">' +
-      miolo + '<span class="carta-inativa" aria-hidden="true"></span>' +
-      selo + '</' + tag + '>';
+      miolo + check + '</' + tag + '>';
   }
   function panelaHtml(comEstrela, classe) {
     var dados = cartasImg();
@@ -1893,6 +1899,9 @@
         ui.selecionadas = ui.selecionadas.filter(function (s) {
           return dentroUids[s.uid];
         });
+        if (ui.evidenciaUid && !dentroUids[ui.evidenciaUid]) {
+          ui.evidenciaUid = null;
+        }
       }
     }
   }
@@ -2939,11 +2948,11 @@
           '2→2 ou 3; 3→3). A abertura pode ter qualquer tamanho.</p>'
         : '<p><strong>Sem Escalada:</strong> pode responder com ' +
           'qualquer formação mais forte, de qualquer tamanho.</p>') +
-      '<p><strong>Na sua vez:</strong> toque em até 3 cartas de ' +
-      'dentro, declare os valores e envie uma formação que supere a ' +
-      'da mesa — ou passe. No Nível 3 declare um dos dois valores ' +
-      'impressos; o curinga do Nível 4 vale qualquer número de 1 ' +
-      'a 16.</p>' +
+      '<p><strong>Na sua vez:</strong> toque numa carta do leque ' +
+      'para vê-la grande e toque nela para selecionar (até 3). ' +
+      'Declare os valores e jogue uma formação que supere a da ' +
+      'mesa — ou passe. Declare um dos dois valores impressos; o ' +
+      'curinga vale qualquer número de 1 a 16.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas e cada uma <em>estoura</em> — sobe de nível (gira ou ' +
       'vira a face). Estourar no Nível 4: a carta sai de vez e ' +
@@ -3155,25 +3164,48 @@
         '</span>';
     }).join('') + '</div>';
   }
+  function formacaoTexto(f) {
+    if (!f) return '';
+    var v = f.valores || [f.valor];
+    if (f.cat === 1) return 'Carta ' + f.valor;
+    if (f.cat === 2) return 'Sequência ' + v[0] + '–' + v[1];
+    if (f.cat === 3) {
+      return 'Sequência ' + v[0] + '–' + v[1] + '–' + v[2];
+    }
+    if (f.cat === 4) return 'Par de ' + f.valor;
+    return 'Trinca de ' + f.valor;
+  }
+  function formacaoAtiva(view) {
+    if (!view.active) return null;
+    return { cat: view.active.cat, nome: view.active.nome,
+      valor: view.active.valor, qtd: view.active.qtd,
+      valores: view.active.cards.map(function (c) {
+        return c.declared;
+      }).sort(function (a, b) { return a - b; }) };
+  }
   function formacaoAtivaHtml(view) {
     if (!view.active) {
       var abre = view.currentId === view.youId
-        ? 'Você abre a disputa.'
-        : nomeIdHtml(view, view.currentId) + ' abre a disputa.';
+        ? 'Nova disputa — você abre a formação'
+        : 'Nova disputa — ' + nomeIdHtml(view, view.currentId) +
+          ' abre a formação';
       return '<div class="mesa-centro vazia"><p class="mesa-aviso">' +
         abre + '</p></div>';
     }
     var a = view.active;
+    var dono = a.playerId === view.youId
+      ? nomeCorHtml('Você', corDoJogador(view, view.youId)) + ' jogou'
+      : nomeIdHtml(view, a.playerId) + ' jogou';
     return '<div class="mesa-centro">' +
-      '<p class="mesa-dono">' + nomeIdHtml(view, a.playerId) +
-      ' apresentou <strong>' + esc(a.nome) + ' de ' + a.valor +
-      '</strong></p>' +
+      '<p class="mesa-dono">' + dono + '</p>' +
       '<div class="mesa-cartas">' + a.cards.map(function (c) {
         return cartaHtml(c, { classe: 'na-mesa',
           declared: c.declared });
-      }).join('') + '</div></div>';
+      }).join('') + '</div>' +
+      '<span class="formacao-nome">' +
+      esc(formacaoTexto(formacaoAtiva(view))) + '</span></div>';
   }
-  /* seleção atual -> formação (ou null) e se pode enviar */
+  /* seleção atual -> formação (ou null) e se pode jogar */
   function selecaoFormacao(view) {
     if (!ui.selecionadas.length) return null;
     var declarados = ui.selecionadas.map(function (s) {
@@ -3182,70 +3214,92 @@
     if (declarados.some(function (d) { return d == null; })) return null;
     return classifyFormation(declarados);
   }
-  function podeEnviar(view) {
-    if (view.phase !== 'playing' || view.currentId !== view.youId) {
+  function podeJogar(view) {
+    if (!view || view.phase !== 'playing' ||
+        view.currentId !== view.youId) {
       return false;
     }
     var f = selecaoFormacao(view);
     return !!f && superaFormacao(f, view.active, view.escalada);
   }
   function declararHtml(view) {
-    /* declarar N3 (um dos dois) e N4 (1–16) das cartas selecionadas */
+    /* declarar um dos dois valores impressos e o curinga (1–16),
+       em chips como na prévia, sem rótulo de nível */
     var partes = [];
     ui.selecionadas.forEach(function (s) {
       var carta = view.you.dentro.filter(function (c) {
         return c.uid === s.uid;
       })[0];
       if (!carta || carta.nivel < 3) return;
-      if (carta.nivel === 3) {
-        var v = cardValues(carta.idx);
-        partes.push('<span class="declarar-grupo">' +
-          '<span class="declarar-rotulo">Declare:</span>' +
-          v.n3.map(function (valor) {
-            return '<button type="button" class="declarar-opcao' +
-              (s.declared === valor ? ' escolhida' : '') +
-              '" data-action="declarar" data-uid="' + esc(s.uid) +
-              '" data-valor="' + valor + '">' + valor + '</button>';
-          }).join('') + '</span>');
-      } else {
-        partes.push('<span class="declarar-grupo">' +
-          '<span class="declarar-rotulo">Curinga vale:</span>' +
-          '<button type="button" class="declarar-opcao' +
-          (s.declared != null ? ' escolhida' : '') +
-          '" data-action="declarar-curinga" data-uid="' + esc(s.uid) +
-          '">' + (s.declared != null ? s.declared : '?') +
-          '</button></span>');
-      }
+      var opcoes = carta.nivel === 3
+        ? cardValues(carta.idx).n3
+        : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+      partes.push('<span class="declarar-grupo">' +
+        '<span class="declarar-rotulo">' +
+        (carta.nivel === 3 ? 'Declarar:' : 'Declarar curinga:') +
+        '</span>' +
+        opcoes.map(function (valor) {
+          return '<button type="button" class="declarar-opcao' +
+            (carta.nivel === 4 ? ' mini' : '') +
+            (s.declared === valor ? ' escolhida' : '') +
+            '" data-action="declarar" data-uid="' + esc(s.uid) +
+            '" data-valor="' + valor + '">' + valor + '</button>';
+        }).join('') + '</span>');
     });
     return partes.length
       ? '<div class="declarar-linha">' + partes.join('') + '</div>' : '';
   }
+  /* geometria do leque da prévia: arco com sobreposição; a
+     selecionada sobe, cresce um pouco e vem pra frente das outras */
+  function posicaoLeque(i, n, selecionada) {
+    var meio = (n - 1) / 2, d = i - meio;
+    var largura = Math.min(window.innerWidth, 480) - 24;
+    var cartaW = Math.min(largura * 0.352, 160);
+    var passo = n > 1
+      ? Math.min(58, Math.max(30, (largura - cartaW) / (n - 1))) : 0;
+    var ang = d * (n > 5 ? 7 : 9);
+    var sobe = Math.abs(d) * Math.abs(d) * 3.2 +
+      (selecionada ? 34 : 0);
+    return 'translateX(calc(-50% + ' + (d * passo).toFixed(1) +
+      'px)) translateY(' + (-sobe).toFixed(1) + 'px) rotate(' +
+      ang.toFixed(1) + 'deg)' + (selecionada ? ' scale(1.04)' : '');
+  }
   function maoHtml(view) {
-    var minhaVez = view.phase === 'playing' &&
-      view.currentId === view.youId;
-    function linha(cartas, zona) {
-      if (!cartas.length) {
-        return '<p class="mao-vazia">' +
-          (zona === 'dentro' ? 'Nenhuma Pipoca dentro.'
-            : 'Nenhuma Pipoca fora.') + '</p>';
-      }
-      return '<div class="mao-cartas" data-zona="' + zona + '">' +
-        cartas.map(function (c) {
-          var sel = ui.selecionadas.filter(function (s) {
-            return s.uid === c.uid;
-          })[0];
+    var dentro = view.you.dentro;
+    var leque = dentro.length
+      ? dentro.map(function (c, i) {
+          var selIdx = -1;
+          ui.selecionadas.forEach(function (s, idx) {
+            if (s.uid === c.uid) selIdx = idx;
+          });
+          var sel = selIdx >= 0 ? ui.selecionadas[selIdx] : null;
           return cartaHtml(c, {
-            classe: 'na-mao' + (zona === 'fora' ? ' fora' : '') +
+            classe: 'na-mao' +
               (ui.moverUid === c.uid ? ' movendo' : ''),
             selecionada: !!sel,
             declared: sel && sel.declared != null ? sel.declared : null,
             acao: 'carta-mao',
-            extraAttrs: ' data-zona="' + zona + '"'
+            extraAttrs: ' data-zona="dentro" style="transform:' +
+              posicaoLeque(i, dentro.length, !!sel) + ';z-index:' +
+              (sel ? 30 + selIdx : 10 + i) + '"'
           });
-        }).join('') + '</div>';
-    }
+        }).join('')
+      : '<p class="mao-vazia no-leque">Nenhuma Pipoca dentro.</p>';
+    var fora = view.you.fora.length
+      ? view.you.fora.map(function (c) {
+          return cartaHtml(c, {
+            classe: 'na-mao fora' +
+              (ui.moverUid === c.uid ? ' movendo' : ''),
+            acao: 'carta-mao',
+            extraAttrs: ' data-zona="fora"'
+          });
+        }).join('')
+      : '<p class="mao-vazia">Nenhuma Pipoca fora.</p>';
     return '<section class="mao">' +
-      '<div class="mao-cabecalho"><h2>Sua mão</h2>' +
+      '<div class="mao-cabecalho">' +
+      '<p class="zona-rotulo">' + (ui.reorganizar
+        ? 'Dentro da Panela · toque em duas cartas para trocar'
+        : 'Dentro da Panela · toque numa carta para ver') + '</p>' +
       '<button type="button" class="botao mini' +
       (ui.reorganizar ? ' ligado' : '') +
       '" data-action="alternar-reorganizar" aria-pressed="' +
@@ -3254,17 +3308,46 @@
       (ui.reorganizar
         ? '<p class="mao-dica">Toque numa carta e depois em outra ' +
           'para trocar de lugar — ou arraste.</p>' : '') +
-      '<p class="zona-rotulo">Dentro da Panela</p>' +
-      linha(view.you.dentro, 'dentro') +
+      '<div class="mao-leque-wrap"><div class="mao-leque">' + leque +
+      '</div></div>' +
       '<div class="panela-separador">' +
       panelaHtml(view.you.star, 'separadora') +
+      '<span class="zona-rotulo panela-rotulo">' +
+      'Panela · fora não joga</span>' +
       '<span class="panela-linha" aria-hidden="true"></span></div>' +
-      '<p class="zona-rotulo">Fora da Panela</p>' +
-      linha(view.you.fora, 'fora') +
-      (minhaVez ? declararHtml(view) : '') +
+      '<div class="mao-fora">' + fora + '</div>' +
+      '<p class="zona-rotulo fora-legenda">Cartas fora da panela</p>' +
       '</section>';
   }
-  function acoesHtml(view) {
+  /* carta do leque em evidência: inteira e grande; tocar nela
+     seleciona/desseleciona e volta ao leque; tocar fora volta */
+  function evidenciaHtml(view) {
+    if (!ui.evidenciaUid || ui.reorganizar || !view.you) return '';
+    var carta = view.you.dentro.filter(function (c) {
+      return c.uid === ui.evidenciaUid;
+    })[0];
+    if (!carta) return '';
+    var sel = ui.selecionadas.filter(function (s) {
+      return s.uid === carta.uid;
+    })[0];
+    var minhaVez = view.phase === 'playing' &&
+      view.currentId === view.youId;
+    var dica = minhaVez
+      ? (sel ? 'Toque na carta para desselecionar'
+          : 'Toque na carta para selecionar') +
+        '<small>toque fora para voltar sem mexer</small>'
+      : 'Toque fora para voltar';
+    return '<div class="evidencia" data-action="fechar-evidencia" ' +
+      'role="dialog" aria-label="Carta em evidência">' +
+      cartaHtml(carta, {
+        classe: 'em-evidencia',
+        selecionada: !!sel,
+        declared: sel && sel.declared != null ? sel.declared : null,
+        acao: 'carta-evidencia'
+      }) +
+      '<p class="evidencia-dica">' + dica + '</p></div>';
+  }
+  function fimHtml(view) {
     if (view.phase === 'roundEnd') {
       var vencedor = view.roundWinnerId;
       return '<section class="fim-rodada">' +
@@ -3288,13 +3371,17 @@
         'data-action="nova-partida">Nova partida</button>' +
         '</section>';
     }
-    var minhaVez = view.currentId === view.youId;
-    if (!minhaVez) {
-      return '<section class="acoes"><p class="esperando">Vez de ' +
-        nomeIdHtml(view, view.currentId) + '…</p></section>';
+    return '';
+  }
+  function statusHtml(view) {
+    var fim = fimHtml(view);
+    if (fim) return fim;
+    if (view.currentId !== view.youId) {
+      return '<p class="esperando">Vez de ' +
+        nomeIdHtml(view, view.currentId) + '…</p>';
     }
     var f = selecaoFormacao(view);
-    var enviarOk = podeEnviar(view);
+    var ativa = formacaoAtiva(view);
     var dica = '';
     if (!view.you.dentro.length) {
       dica = 'Sem Pipoca dentro: você só pode passar.';
@@ -3302,28 +3389,37 @@
       dica = ui.selecionadas.some(function (s) {
           return s.declared == null;
         })
-        ? 'Declare o valor da carta selecionada.'
-        : 'Isso não é uma formação válida.';
-    } else if (f && view.active &&
-        !superaFormacao(f, view.active, view.escalada)) {
+        ? 'Declare o valor da carta selecionada'
+        : '<span class="fraco">Isso não é uma formação</span>';
+    } else if (f && ativa &&
+        !superaFormacao(f, ativa, view.escalada)) {
       dica = view.escalada &&
-          f.qtd !== view.active.qtd && f.qtd !== view.active.qtd + 1
+          f.qtd !== ativa.qtd && f.qtd !== ativa.qtd + 1
         ? 'Com Escalada, mantenha a quantidade ou acrescente uma.'
-        : 'Precisa superar ' + view.active.nome + ' de ' +
-          view.active.valor + '.';
+        : '<span class="fraco">' + esc(formacaoTexto(f)) +
+          ' não supera o ' +
+          esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
     } else if (f) {
-      dica = f.nome + ' de ' + f.valor + ' — pode enviar.';
-    } else if (!view.active) {
-      dica = 'Você abre: toque em até 3 cartas de dentro.';
+      dica = esc(formacaoTexto(f)) +
+        (ativa ? ' — supera!' : ' — pode jogar');
+    } else if (ativa) {
+      dica = 'Supere o ' + esc(formacaoTexto(ativa).toLowerCase()) +
+        ' ou passe';
+    } else {
+      dica = 'Escolha até 3 cartas';
     }
-    return '<section class="acoes">' +
-      (dica ? '<p class="acoes-dica">' + esc(dica) + '</p>' : '') +
-      '<div class="acoes-botoes">' +
-      '<button type="button" class="botao grande enviar" ' +
-      'data-action="enviar"' + (enviarOk ? '' : ' disabled') +
-      '>Enviar</button>' +
-      '<button type="button" class="botao grande passar" ' +
+    return '<p class="acoes-dica">' + dica + '</p>';
+  }
+  function botoesHtml(view) {
+    if (view.phase !== 'playing' || view.currentId !== view.youId) {
+      return '';
+    }
+    return '<section class="acoes"><div class="acoes-botoes">' +
+      '<button type="button" class="botao passar" ' +
       'data-action="passar">Passar</button>' +
+      '<button type="button" class="botao jogar" ' +
+      'data-action="jogar"' + (podeJogar(view) ? '' : ' disabled') +
+      '>Jogar</button>' +
       '</div></section>';
   }
   function renderGame() {
@@ -3334,6 +3430,8 @@
         ? ' · sorteio: ' + esc(nomeDoJogador(view,
             view.sorteio.starterId)) + ' começou'
         : '');
+    var minhaVez = view.phase === 'playing' &&
+      view.currentId === view.youId;
     $app.innerHTML =
       '<section class="mesa">' +
       '<div class="mesa-topo">' +
@@ -3348,9 +3446,12 @@
       '</span></div>' +
       jogadoresHtml(view) +
       formacaoAtivaHtml(view) +
-      acoesHtml(view) +
+      (minhaVez ? declararHtml(view) : '') +
+      statusHtml(view) +
       maoHtml(view) +
-      '</section>';
+      botoesHtml(view) +
+      '</section>' +
+      evidenciaHtml(view);
   }
   function render() {
     atualizarBolinhaStatus();
@@ -3413,23 +3514,6 @@
       '<button type="button" class="botao fantasma" ' +
       'data-action="fechar-modal">Voltar</button>');
   }
-  function abrirDeclararCuringa(uid) {
-    var sel = ui.selecionadas.filter(function (s) {
-      return s.uid === uid;
-    })[0];
-    var botoes = '';
-    for (var i = 1; i <= 16; i++) {
-      botoes += '<button type="button" class="declarar-numero' +
-        (sel && sel.declared === i ? ' escolhida' : '') +
-        '" data-action="declarar" data-uid="' + esc(uid) +
-        '" data-valor="' + i + '">' + i + '</button>';
-    }
-    openModal('<h2>O curinga vale…</h2>' +
-      '<div class="declarar-grade">' + botoes + '</div>' +
-      '<button type="button" class="botao fantasma" ' +
-      'data-action="fechar-modal">Voltar</button>');
-  }
-
   /* ---------- sair da sala (igual para todos) ---------- */
   function limparHashConvite() {
     try {
@@ -3444,7 +3528,8 @@
     ui.peer = null;
     ui.pendingInvite = null;
     ui.inicioAberto = null; ui.codigoDigitado = '';
-    ui.selecionadas = []; ui.reorganizar = false; ui.moverUid = null;
+    ui.selecionadas = []; ui.evidenciaUid = null;
+    ui.reorganizar = false; ui.moverUid = null;
     ui.qrAberto = false;
     ui.ultimoEventoSeq = -1;
     limparHashConvite();
@@ -3499,25 +3584,34 @@
       return;
     }
     if (zona !== 'dentro') return; // fora não joga, só reorganiza
+    /* tocar no leque abre a carta em evidência, inteira e grande */
+    ui.evidenciaUid = uid;
+    render();
+  }
+  function tocarEvidencia() {
+    var view = ui.view;
+    var uid = ui.evidenciaUid;
+    if (!view || !view.you || !uid) return;
+    ui.evidenciaUid = null;
     if (view.phase !== 'playing' || view.currentId !== view.youId) {
+      render();
       return;
     }
     var i = -1;
-    ui.selecionadas.forEach(function (s, idx) {
-      if (s.uid === uid) i = idx;
+    ui.selecionadas.forEach(function (sel, idx) {
+      if (sel.uid === uid) i = idx;
     });
     if (i !== -1) {
       ui.selecionadas.splice(i, 1);
+    } else if (ui.selecionadas.length >= 3) {
+      toast('No máximo 3 cartas');
     } else {
-      if (ui.selecionadas.length >= 3) {
-        toast('A formação tem no máximo 3 cartas.');
-        return;
-      }
       var carta = view.you.dentro.filter(function (c) {
         return c.uid === uid;
       })[0];
-      ui.selecionadas.push({ uid: uid,
-        declared: carta ? fixedValue(carta) : null });
+      if (carta) {
+        ui.selecionadas.push({ uid: uid, declared: fixedValue(carta) });
+      }
     }
     render();
   }
@@ -3570,7 +3664,9 @@
     if (!el || !ui.view) return;
     arrasto = { uid: el.getAttribute('data-uid'),
       zona: el.getAttribute('data-zona'),
-      x0: ev.clientX, y0: ev.clientY, el: el, ativo: false };
+      x0: ev.clientX, y0: ev.clientY, el: el, ativo: false,
+      transformBase: el.style.transform || '',
+      zBase: el.style.zIndex || '' };
   });
   document.addEventListener('pointermove', function (ev) {
     if (!arrasto) return;
@@ -3580,8 +3676,10 @@
       arrasto.ativo = true;
       arrasto.el.classList.add('arrastando');
     }
+    arrasto.el.style.zIndex = '60';
     arrasto.el.style.transform =
-      'translate(' + dx + 'px,' + dy + 'px) scale(1.06)';
+      'translate(' + dx + 'px,' + dy + 'px) ' +
+      arrasto.transformBase + ' scale(1.06)';
     arrasto.x = ev.clientX; arrasto.y = ev.clientY;
   });
   function fimArrasto(ev) {
@@ -3591,10 +3689,13 @@
     if (!a.ativo) return;
     ui.suppressClickUntil = Date.now() + 400;
     a.el.classList.remove('arrastando');
-    a.el.style.transform = '';
+    a.el.style.transform = a.transformBase;
+    a.el.style.zIndex = a.zBase;
+    a.el.style.visibility = 'hidden';
     var alvo = document.elementFromPoint(
       ev.clientX != null ? ev.clientX : a.x,
       ev.clientY != null ? ev.clientY : a.y);
+    a.el.style.visibility = '';
     var cartaAlvo = alvo && alvo.closest
       ? alvo.closest('.carta.na-mao') : null;
     if (cartaAlvo && cartaAlvo.getAttribute('data-zona') === a.zona &&
@@ -3711,9 +3812,15 @@
         tocarCartaMao(el.getAttribute('data-uid'),
           el.getAttribute('data-zona'));
         break;
+      case 'carta-evidencia': tocarEvidencia(); break;
+      case 'fechar-evidencia':
+        ui.evidenciaUid = null;
+        render();
+        break;
       case 'alternar-reorganizar':
         ui.reorganizar = !ui.reorganizar;
         ui.moverUid = null;
+        ui.evidenciaUid = null;
         render();
         break;
       case 'declarar': {
@@ -3722,19 +3829,16 @@
           if (s.uid === uidD) s.declared = Number(
             el.getAttribute('data-valor'));
         });
-        closeModal();
         render();
         break;
       }
-      case 'declarar-curinga':
-        abrirDeclararCuringa(el.getAttribute('data-uid'));
-        break;
-      case 'enviar': {
-        if (!podeEnviar(ui.view)) break;
+      case 'jogar': {
+        if (!podeJogar(ui.view)) break;
         var cartas = ui.selecionadas.map(function (s) {
           return { uid: s.uid, declared: s.declared };
         });
         ui.selecionadas = [];
+        ui.evidenciaUid = null;
         doAction({ type: 'play', cards: cartas });
         break;
       }

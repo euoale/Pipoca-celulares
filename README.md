@@ -1,8 +1,8 @@
 # Pipoca — versão celulares
 
 Jogo de cartas **Pipoca** (Arthur Lacerda) para jogar nos celulares,
-cada um no seu aparelho, na mesma sala. Página estática (pensada para
-GitHub Pages, ainda **não publicada**), sem servidor próprio: a
+cada um no seu aparelho, na mesma sala. Página estática no
+GitHub Pages, sem servidor próprio: a
 partida é peer-to-peer, com o estado replicado em todos os aparelhos
 e mensagens cifradas (AES-GCM) por um relay MQTT público
 (EMQX/HiveMQ/Mosquitto), que só repassa texto cifrado.
@@ -17,8 +17,12 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   aguarda com o aviso “precisa ser número par pra começar”; o botão
   Começar só habilita no par.
 - **1 deck por par**, embaralhado separado (decks nunca se misturam):
-  8 Pipocas no Nível 1 + Panela sem estrela por pessoa. Reorganize a
-  mão arrastando ou tocando em *Reorganizar* e tocando em duas cartas.
+  8 Pipocas no Nível 1 + Panela sem estrela por pessoa. A mão de
+  dentro fica em **leque**, com cartas grandes e inteiras (sem selo
+  de nível e sem escurecer a metade de baixo): tocar numa carta abre
+  ela em evidência, tocar nela seleciona/desseleciona (até 3, borda
+  dourada na frente do leque). Reorganize arrastando ou tocando em
+  *Reorganizar* e tocando em duas cartas.
 - Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
   botão *Criar uma sala*, acende dourado): a resposta mantém a
   quantidade de cartas ou acrescenta só uma (1→1 ou 2; 2→2 ou 3;
@@ -28,7 +32,7 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   maior número, **não dá a volta** — 16 é o maior).
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
-  qualquer 1–16) ou passe. Seleção manual; **Enviar só habilita** se
+  qualquer 1–16) ou passe. Seleção manual; **Jogar só habilita** se
   a formação superar a ativa (e respeitar a Escalada).
 - Formação superada: o dono recolhe e **estoura** cada carta (sobe de
   nível, com animação girando/virando; Nível 4 sai definitivamente e
@@ -63,10 +67,10 @@ Sea Salt não foi tocado):
   (`module.exports` com guarda, sem DOM no `require`).
 - `cards-data.js` — faces das cartas (WebP em data URL):
   `PIPOCA_CARTAS = { deck: [{n1, n2, n3: [a, b], frente, verso} × 16],
-  panelaSem, panelaCom }`. Carta em pé, metade ativa em cima e
-  metade inativa esmaecida embaixo: N1 frente 0°, N2 frente 180°,
-  N3 verso 0°, N4 verso 180°. Sem
-  esse arquivo o jogo continua jogável com blocos de valores.
+  panelaSem, panelaCom }`. Carta em pé e inteira, sem escurecer a
+  metade de baixo e sem selo de nível: frente em 0°/180° e verso em
+  0°/180°, conforme o nível. Sem esse arquivo o jogo continua
+  jogável com blocos de valores.
 - `vendor/` — `mqtt.js`, `qrcode.js` (gerar QR) e `jsqr.js` (ler QR
   pela câmera), copiados do projeto do Sea Salt.
 - Sala: segredo de 128 bits só no convite (QR) ou no convite retido
@@ -99,11 +103,10 @@ abridor (2 e 4+), vitória/estrela/2ª vitória, par/ímpar pra começar
 starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença) e convite/código/criptografia.
 
-## Limites conhecidos (v1)
+## Limites conhecidos (v2)
 
-- Ainda **não publicado** (sem repositório/página no GitHub) e sem
-  teste em aparelhos reais: câmera do QR, brokers públicos e layout
-  no celular precisam de conferência ao vivo.
+- Sem teste em aparelhos reais da v2: leque/evidência no celular,
+  câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao
   código da página conseguiria inspecionar o estado).
