@@ -85,6 +85,21 @@ button:disabled { cursor: default; opacity: .45; }
 
 .app { max-width: 480px; margin: 0 auto;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
+/* na mesa, a página tem exatamente a altura visível real
+   (--altura-visivel vem do visualViewport; 100dvh é o reserva)
+   e não rola: nada fica abaixo da dobra cruzando a borda */
+body.na-mesa {
+  height: 100dvh; height: var(--altura-visivel, 100dvh);
+  overflow: hidden; display: flex; flex-direction: column;
+}
+body.na-mesa .cabecalho { flex: none; }
+body.na-mesa .app {
+  flex: 1 1 auto; min-height: 0; width: 100%; overflow: hidden;
+}
+.mesa { height: 100%; display: flex; flex-direction: column; }
+.mesa > * { flex: none; }
+.mesa > .mao-leque-wrap { flex: 1 1 auto; min-height: 0; }
+.mesa > .panela-zona { margin-top: auto; }
 
 /* ---------- botões e campos ---------- */
 .botao {
@@ -273,8 +288,13 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 
 /* ---------- mesa (prévia aprovada) ---------- */
 /* linha da rodada e da vez, como no Sea Salt */
-.linha-vez { display: flex; align-items: baseline; gap: 10px;
+.linha-vez { display: flex; align-items: center; gap: 10px;
   padding: 2px 2px 0; }
+.botao.passar.topo {
+  width: auto; margin: 0; padding: 5px 16px; border-radius: 999px;
+  font-size: 15px; font-weight: 800; line-height: 1.2;
+}
+.botao.passar.topo.passar-espaco { visibility: hidden; }
 .rodada-info { font-size: 17px; font-weight: 800; color: #ffe9bd; }
 .vez-info { margin-left: auto; font-size: 17px; font-weight: 800;
   color: #ffe9bd; white-space: nowrap; }
@@ -296,8 +316,10 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 /* borda da tela pulsando levemente em laranja escuro na sua vez;
    nó persistente fora da mesa, não captura toque */
 .borda-vez {
-  position: fixed; inset: 0; z-index: 85; pointer-events: none;
-  opacity: 0;
+  position: fixed; left: 0; top: 0; z-index: 85;
+  width: 100vw; height: 100dvh;
+  height: var(--altura-visivel, 100dvh);
+  pointer-events: none; opacity: 0;
 }
 .borda-vez.ativa {
   opacity: 1;
@@ -324,12 +346,13 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   margin: .45rem 0; font-weight: 600; }
 
 /* formação ativa no centro */
-.centro { display: flex; flex-direction: column; align-items: center;
+.centro { position: relative; z-index: 40; display: flex;
+  flex-direction: column; align-items: center;
   justify-content: center; gap: 5px; padding-top: 2px; }
 .centro-rotulo { font-size: 16px; font-weight: 700; color: #e8d9bd; }
 .centro-cartas { display: flex; justify-content: center;
-  align-items: flex-end; min-height: 124px; }
-.centro-cartas .carta { width: min(26vw, 112px); }
+  align-items: flex-end; }
+.centro-cartas .carta { width: min(26vw, 112px, 14.5dvh); }
 .centro-cartas .carta:first-child { transform: rotate(-4deg); }
 .centro-cartas .carta:last-child { transform: rotate(4deg); }
 .centro-cartas .carta:only-child { transform: none; }
@@ -342,7 +365,9 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 
 /* área da frente: cartas escolhidas lá em cima, visíveis */
-.escolhidas-wrap { position: relative; height: 92px; flex: none;
+.escolhidas-wrap { position: relative; z-index: 40;
+  height: min(92px, 12dvh);
+  flex: none;
   display: flex; align-items: center; justify-content: center;
   gap: 14px; }
 /* Jogar ao lado das cartas escolhidas; demorando, pisca aos
@@ -372,16 +397,16 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   }
 }
 .escolhidas { display: flex; justify-content: center;
-  align-items: center; min-height: 88px; }
+  align-items: center; }
 .escolhidas .carta.escolhida {
-  width: min(18vw, 70px); cursor: grab; touch-action: none;
+  width: min(18vw, 70px, 7.5dvh); cursor: grab; touch-action: none;
   box-shadow: 0 0 0 3px #ffd23e, 0 12px 24px rgba(0, 0, 0, .6);
   transition: transform .22s ease, opacity .22s ease;
 }
 .escolhidas .carta.escolhida + .carta.escolhida { margin-left: -12px; }
 .escolhidas .carta.escolhida.vai-voltar { opacity: .55; }
 .escolhidas-vazio {
-  width: min(18vw, 70px); aspect-ratio: 1488 / 2079;
+  width: min(18vw, 70px, 7.5dvh); aspect-ratio: 1488 / 2079;
   border: 2px dashed rgba(255, 233, 189, .28); border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
@@ -418,12 +443,11 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   margin: .7rem 0; }
 
 /* mão em leque contido: nenhuma ponta sai da tela */
-.mao-leque-wrap { position: relative; height: min(54vw, 238px);
-  margin-top: 2px; }
+.mao-leque-wrap { position: relative; margin-top: 2px; }
 .mao-leque { position: absolute; inset: 0; }
 .mao-leque .carta.na-mao {
   position: absolute; left: 50%; bottom: 6px;
-  width: min(33vw, 150px); cursor: pointer;
+  width: min(33vw, 150px, 18dvh); cursor: pointer;
   transform-origin: 50% 62%;
   transition: transform .22s ease, box-shadow .22s ease;
   touch-action: none;
@@ -445,7 +469,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 /* contorno vazio da posição de destino ao arrastar no leque */
 .mao-leque .contorno-destino {
   position: absolute; left: 50%; bottom: 6px;
-  width: min(33vw, 150px); aspect-ratio: 1488 / 2079;
+  width: min(33vw, 150px, 18dvh); aspect-ratio: 1488 / 2079;
   border-radius: 10px; border: 3px dashed rgba(255, 210, 62, .95);
   background: transparent; pointer-events: none;
   transform-origin: 50% 62%; transition: transform .22s ease;
@@ -453,6 +477,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 .mao-leque .carta.na-mao.arrastando {
   position: fixed; margin: 0; transition: none; cursor: grabbing;
+  z-index: 60 !important;
   box-shadow: 0 24px 44px rgba(0, 0, 0, .75);
 }
 .mao-leque .carta.na-mao.arrastando.vai-escolher {
@@ -466,11 +491,12 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 
 /* Panela no meio; cartas de fora em leque fechado atrás dela */
-.panela-zona { position: relative; height: 128px; flex: none; }
+.panela-zona { position: relative; height: min(128px, 16dvh);
+  flex: none; }
 .panela-carta {
   position: absolute; left: 50%; bottom: 4px;
   transform: translateX(-50%);
-  width: min(20vw, 82px); aspect-ratio: 1488 / 2079;
+  width: min(20vw, 82px, 11dvh); aspect-ratio: 1488 / 2079;
   border-radius: 9px; overflow: hidden; background: #fff;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .55);
   cursor: pointer; z-index: 10; border: none; padding: 0;
@@ -491,7 +517,8 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .fora-leque { position: absolute; inset: 0; pointer-events: none;
   z-index: 1; }
 .fora-leque .carta.fora-atras {
-  position: absolute; bottom: 14px; width: min(20vw, 82px);
+  position: absolute; bottom: 14px;
+  width: min(20vw, 82px, 11dvh);
   transform-origin: 50% 78%;
 }
 /* cartas de fora à frente: leque igual ao da mão, fundo apagado */
@@ -510,7 +537,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 .fora-frente-cartas .carta.fora-frente-carta {
   position: absolute; left: 50%; bottom: 6px;
-  width: min(33vw, 150px); cursor: pointer;
+  width: min(33vw, 150px, 18dvh); cursor: pointer;
   transform-origin: 50% 62%;
   transition: transform .48s cubic-bezier(.22, 1.15, .36, 1),
     opacity .3s ease;
@@ -535,6 +562,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 
 /* declarar: chips como na prévia, sem rótulo de nível */
 .declarar-linha {
+  position: relative; z-index: 40;
   display: flex; flex-direction: column; gap: 5px;
   align-items: center; margin-top: .4rem;
 }
@@ -555,19 +583,11 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 
 /* ---------- ações / fim de rodada ---------- */
-.acoes { margin: .55rem 0 .6rem; }
 .acoes-dica {
   min-height: 22px; text-align: center; font-size: 15px;
   font-weight: 700; color: #ffe9bd; margin: .2rem 0 .35rem;
 }
 .acoes-dica .fraco { color: #ff9d7a; }
-.acoes-botoes { display: flex; gap: 10px; justify-content: center; }
-.acoes-botoes .botao {
-  width: auto; flex: none; margin: 0; padding: 7px 26px;
-  border-radius: 11px; font-size: 17px; font-weight: 800;
-}
-.acoes-botoes .botao:disabled { opacity: 1; }
-.acoes-botoes .botao.passar:disabled { opacity: .35; }
 .fim-rodada {
   text-align: center; background: var(--superficie);
   border: 1px solid var(--borda); border-radius: 20px;
@@ -584,7 +604,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   transform: translate(-50%, -50%);
 }
 .carta.em-evidencia {
-  width: min(42vw, 190px); cursor: grab; border-radius: 14px;
+  width: min(42vw, 190px, 27dvh); cursor: grab; border-radius: 14px;
   touch-action: none;
   box-shadow: 0 22px 44px rgba(0, 0, 0, .7);
   will-change: transform;
@@ -638,12 +658,33 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   100% { transform: rotateY(0) scale(1); }
 }
 @media (max-height: 760px) {
-  .mao-leque-wrap { height: min(50vw, 214px); }
-  .centro-cartas { min-height: 108px; }
-  .centro-cartas .carta { width: min(23vw, 96px); }
-  .escolhidas-wrap { height: 80px; }
-  .escolhidas .carta.escolhida { width: min(16vw, 60px); }
-  .panela-zona { height: 112px; }
+  .cabecalho { padding-top: calc(5px + env(safe-area-inset-top));
+    padding-bottom: 5px; }
+  .cabecalho-titulo { font-size: 20px; }
+  .rodada-info { font-size: 16px; }
+  .vez-info .sua-vez { font-size: 22px; }
+  .botao.passar.topo { padding: 4px 14px; font-size: 14px; }
+  .ultima-acao { font-size: 13px; min-height: 16px; }
+  .centro { gap: 4px; }
+  .centro-rotulo { font-size: 15px; }
+  .centro-cartas .carta { width: min(23vw, 96px, 12.5dvh); }
+  .formacao-nome { font-size: 14px; padding: 2px 12px; }
+  .centro-vazio { padding: 18px 10px; }
+  .escolhidas-wrap { height: 64px; }
+  .escolhidas .carta.escolhida { width: min(16vw, 60px, 6.5dvh); }
+  .escolhidas-vazio { width: min(16vw, 60px, 6.5dvh); }
+  .acoes-dica { min-height: 18px; font-size: 14px;
+    margin: .1rem 0 .2rem; }
+  .panela-zona { height: 92px; }
+  .panela-carta { width: min(18vw, 72px, 9.5dvh); }
+  .fora-leque .carta.fora-atras { width: min(18vw, 72px, 9.5dvh); }
+}
+@media (max-height: 600px) {
+  .centro-cartas .carta { width: min(23vw, 96px, 11.5dvh); }
+  .escolhidas-wrap { height: 56px; }
+  .panela-zona { height: 76px; }
+  .panela-carta { width: min(18vw, 72px, 8dvh); }
+  .fora-leque .carta.fora-atras { width: min(18vw, 72px, 8dvh); }
 }
 @media (prefers-reduced-motion: reduce) {
   .carta.estourando.girando, .carta.estourando.virando,

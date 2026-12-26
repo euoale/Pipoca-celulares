@@ -34,8 +34,9 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
   qualquer 1–16) ou passe. Seleção manual; o botão **Jogar fica ao
-  lado das cartas escolhidas** na área da frente (Passar continua
-  embaixo) e **só habilita** se a formação superar a ativa (e
+  lado das cartas escolhidas** na área da frente (o botão
+  **Passar fica no topo**, na linha da rodada/vez) e **só
+  habilita** se a formação superar a ativa (e
   respeitar a Escalada); demorando com a formação jogável, ele
   pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
   o relógio; reduced-motion sem piscada).
@@ -61,7 +62,11 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   ganha uma rodada, *Placar*; abaixo, só *Rodada N*, a vez e a
   última ação. Na sua vez, a borda da tela pulsa levemente em
   laranja escuro e o *Sua vez* aparece maior, pulsando no mesmo
-  laranja. A carta da **Panela** fica no meio, com as cartas de
+  laranja. A mesa tem exatamente a altura visível real
+  (`visualViewport`, acompanhando a barra do Safari) e não rola:
+  a borda acompanha a tela visível e nada fica abaixo da dobra
+  (saiu na v9; antes a mesa era mais alta que a tela e a borda
+  cruzava o botão de baixo). A carta da **Panela** fica no meio, com as cartas de
   fora em leque fechado atrás dela; tocar nela abre as de fora em
   leque à frente, com o fundo apagado, para escolher a que volta ao
   passar (ela entra com borda laranja escuro por 30 segundos).
@@ -124,9 +129,9 @@ starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
 convite/código/criptografia.
 
-## Limites conhecidos (v8)
+## Limites conhecidos (v9)
 
-- Sem teste em aparelhos reais da v8: leque/gestos/Panela no celular,
+- Sem teste em aparelhos reais da v9: leque/gestos/Panela no celular,
   câmera do QR e brokers públicos precisam de conferência ao vivo.
 - Como no Sea Salt, o estado completo replica em todos os aparelhos
   (a tela esconde a mão alheia; um jogador determinado com acesso ao

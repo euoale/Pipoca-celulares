@@ -1083,7 +1083,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 8;
+  var VERSAO_ATUAL = 9;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1568,7 +1568,36 @@
       render();
     }
   });
+  /* Tela visível REAL: no Safari do iPhone a barra de endereço
+     come parte da altura e a viewport de layout (100vh/inset:0)
+     é maior que o que se vê — a borda da vez ficava cruzando o
+     botão de baixo e a mesa rolava. visualViewport diz o tamanho
+     e o deslocamento do que está de fato visível; a borda e a
+     altura da mesa acompanham isso a cada mudança da barra. */
+  function ajustarTelaVisivel() {
+    var vv = window.visualViewport;
+    var largura = vv ? vv.width : window.innerWidth;
+    var altura = vv ? vv.height : window.innerHeight;
+    document.documentElement.style.setProperty(
+      '--altura-visivel', altura + 'px');
+    var borda = document.getElementById('borda-vez');
+    if (borda) {
+      borda.style.left = (vv ? vv.offsetLeft : 0) + 'px';
+      borda.style.top = (vv ? vv.offsetTop : 0) + 'px';
+      borda.style.width = largura + 'px';
+      borda.style.height = altura + 'px';
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize',
+      ajustarTelaVisivel);
+    window.visualViewport.addEventListener('scroll',
+      ajustarTelaVisivel);
+  }
+  window.addEventListener('orientationchange', ajustarTelaVisivel);
+  ajustarTelaVisivel();
   window.addEventListener('resize', function () {
+    ajustarTelaVisivel();
     /* o leque depende da largura da tela: redesenha a mesa */
     if (ui.role && ui.view && ui.view.phase !== 'lobby') render();
   });
@@ -3076,7 +3105,8 @@
       'do leque. Para baixo, desiste. Declare os valores: o botão ' +
       'Jogar fica ao lado das cartas escolhidas e só habilita se ' +
       'a formação superar a da mesa (demorando, ele pisca aos 10, ' +
-      '20 e 30 segundos) — ou passe. Declare um ' +
+      '20 e 30 segundos) — ou passe pelo botão Passar no ' +
+      'topo. Declare um ' +
       'dos dois valores impressos; o curinga vale qualquer número ' +
       'de 1 a 16.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
@@ -3122,6 +3152,7 @@
       '">Preencha seu nome para entrar</p>';
   }
   function renderHome() {
+    document.body.classList.remove('na-mesa');
     atualizarBordaVez();
     atualizarBolinhaStatus();
     atualizarBotoesCabecalho();
@@ -3251,6 +3282,7 @@
 
   /* ---------- sala de espera (lobby) ---------- */
   function renderLobby() {
+    document.body.classList.remove('na-mesa');
     atualizarBordaVez();
     var view = ui.view;
     var n = view.players.length;
@@ -3317,8 +3349,16 @@
     } else {
       vez = '';
     }
+    /* Passar fica no topo, entre a rodada e a vez; fora da vez,
+       um espaço do mesmo tamanho mantém a linha sem pular */
+    var passar = minhaVez(view)
+      ? '<button type="button" class="botao passar topo" ' +
+        'data-action="passar">Passar</button>'
+      : '<span class="botao passar topo passar-espaco" ' +
+        'aria-hidden="true">Passar</span>';
     return '<div class="linha-vez">' +
       '<span class="rodada-info">Rodada ' + view.round + '</span>' +
+      passar +
       '<span class="vez-info">' + vez + '</span></div>' +
       '<div class="ultima-acao">' + ui.ultimaAcaoHtml + '</div>';
   }
@@ -3455,7 +3495,9 @@
   function geometriaLeque(n) {
     var meio = (n - 1) / 2;
     var largura = Math.min(window.innerWidth, 480) - 24;
-    var cartaW = Math.min(largura * 0.33, 150);
+    var alturaVis = window.visualViewport
+      ? window.visualViewport.height : window.innerHeight;
+    var cartaW = Math.min(largura * 0.33, 150, alturaVis * 0.18);
     var cartaH = cartaW * 2079 / 1488;
     var passoAng = n > 1 ? Math.min(5.5, 22 / (n - 1)) : 0;
     var angMax = Math.abs(meio) * passoAng;
@@ -3704,14 +3746,8 @@
     }
     return '<p class="acoes-dica">' + dica + '</p>';
   }
-  /* Passar continua embaixo; Jogar fica ao lado das escolhidas */
-  function botoesHtml(view) {
-    if (!minhaVez(view)) return '';
-    return '<section class="acoes"><div class="acoes-botoes">' +
-      '<button type="button" class="botao passar" ' +
-      'data-action="passar">Passar</button>' +
-      '</div></section>';
-  }
+  /* Jogar fica ao lado das escolhidas; Passar fica no topo,
+     na linha da rodada/vez (linhaVezHtml) */
   /* Borda da tela pulsando em laranja escuro na sua vez. O nó é
      persistente (fora do $app) e a classe só muda quando a vez
      muda: redesenho não reinicia o pulso. */
@@ -3724,6 +3760,8 @@
     if (borda) borda.classList.toggle('ativa', ativa);
   }
   function renderGame() {
+    document.body.classList.add('na-mesa');
+    ajustarTelaVisivel();
     atualizarBordaVez();
     var view = ui.view;
     $app.innerHTML =
@@ -3735,7 +3773,6 @@
       (minhaVez(view) ? declararHtml(view) : '') +
       statusHtml(view) +
       maoHtml(view) +
-      botoesHtml(view) +
       '</section>' +
       foraFrenteHtml(view) +
       evidenciaHtml(view);
