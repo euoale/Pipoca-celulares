@@ -48,8 +48,8 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   no **pop-up do curinga**: tocar num curinga escolhido abre uma
   janela com todos os curingas escolhidos (abas/miniaturas),
   barrinha horizontal numerada pra declarar cada valor e um OK
-  só que fecha e aplica (selo “vale N” na carta; Jogar acende se
-  superar). “Limpar este” desclica o curinga aberto; fechar sem
+  só que fecha e aplica (sem selo na carta — a legenda da
+  formação embaixo já diz; Jogar acende se superar). “Limpar este” desclica o curinga aberto; fechar sem
   OK não declara nada. Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão
   **Passar fica no topo**, na linha da rodada/vez) e **só

@@ -427,21 +427,14 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
 }
 
-/* curinga escolhido: selo "vale N" embaixo; sem declarar,
-   pulsa convidando o toque que abre o pop-up */
+/* curinga escolhido: sem selo na carta; sem declarar, pulsa
+   convidando o toque que abre o pop-up */
 .escolhidas .carta.curinga-escolhida { cursor: pointer; }
 .escolhidas .carta.curinga-escolhida.sem-declarar {
   animation: convida-curinga 1.6s ease-in-out infinite; }
 @keyframes convida-curinga {
   50% { box-shadow: 0 0 0 3px #e85d04,
     0 0 22px rgba(232, 93, 4, .85); } }
-.curinga-selo {
-  position: absolute; left: 50%; bottom: -10px; z-index: 3;
-  transform: translateX(-50%); white-space: nowrap;
-  background: #c2410c; color: #fff; font-weight: 900;
-  font-size: 14px; border-radius: 999px; padding: 2px 12px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, .55);
-}
 /* pop-up do curinga (preview-curinga-popup-multi): abas com
    todos os curingas escolhidos + barrinha numerada opção A */
 .modal-curinga .modal-caixa {

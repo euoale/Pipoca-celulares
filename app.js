@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 28;
+  var VERSAO_ATUAL = 29;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3323,8 +3323,8 @@
       'curinga escolhido e abre uma janela com todos os ' +
       'curingas escolhidos — troque de um para outro nas ' +
       'miniaturas, declare cada valor na barrinha numerada e ' +
-      'dê um OK só; o selo “vale N” fica na carta e o Jogar ' +
-      'acende se a formação superar. “Limpar este” desclica ' +
+      'dê um OK só e o Jogar acende se a formação superar. ' +
+      '“Limpar este” desclica ' +
       'o curinga aberto; fechar a janela sem OK não declara ' +
       'nada.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
@@ -3728,17 +3728,13 @@
   /* área da frente: cartas escolhidas lá em cima, visíveis;
      arrastar uma pra baixo desiste e ela volta pro leque */
 
-  /* Curinga escolhido: selo "vale N" embaixo (pulsando sem
-     declarar, convidando o toque). Tocar abre UM pop-up com
+  /* Curinga escolhido: sem selo na carta (a legenda da
+     formação embaixo já diz; sem declarar, pulsa convidando
+     o toque). Tocar abre UM pop-up com
      todos os curingas escolhidos (abas/miniaturas), barrinha
      horizontal numerada opção A pra declarar cada um, um OK
      só fecha e aplica; "Limpar este" desclica o aberto;
      ✕/fora fecha sem declarar (rascunho descartado). */
-  function seloCuringaHtml(s) {
-    return s.declared != null
-      ? '<span class="curinga-selo" aria-hidden="true">vale ' +
-        s.declared + '</span>' : '';
-  }
   function curingasEscolhidos(view) {
     var dentro = {};
     view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
@@ -3869,7 +3865,6 @@
               : ''),
             selecionada: true,
             declared: s.declared,
-            extraHtml: curinga ? seloCuringaHtml(s) : '',
             extraAttrs: ' style="transform:rotate(' + giro +
               'deg);z-index:' + (10 + j) + '"' +
               (curinga
@@ -5168,7 +5163,7 @@
           });
         }
         closeModal();
-        render(); /* selos vale N; Jogar acende se supera */
+        render(); /* Jogar acende se supera */
         break;
       }
       case 'jogar': {
