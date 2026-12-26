@@ -40,9 +40,11 @@ e mensagens cifradas (AES-GCM) por um relay MQTT público
   maior número, **não dá a volta** — 16 é o maior).
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
-  qualquer 1–16) ou passe. Declarar é liga/desliga: tocar de novo
-  no mesmo valor desclica e fica sem nenhum, pra pensar de novo
-  (tocar no outro troca). Seleção manual; o botão **Jogar fica ao
+  qualquer 1–16) ou passe. Nível 3 declara tocando num dos dois
+  valores (liga/desliga: tocar de novo desclica). O curinga declara
+  na **roleta**: quadrado na parte de baixo da carta escolhida, um
+  número só — arrastar pra cima/baixo gira 1–16, soltar fixa (o
+  Jogar acende se superar), tocar desclica e volta o “?”. Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão
   **Passar fica no topo**, na linha da rodada/vez) e **só
   habilita** se a formação superar a ativa (e

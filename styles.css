@@ -427,6 +427,58 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
 }
 
+/* roleta do curinga: quadrado sobre a metade de baixo da carta
+   escolhida (onde fica o nível anterior), um número só */
+.roleta-curinga {
+  position: absolute; left: 50%; bottom: 6%; z-index: 3;
+  transform: translateX(-50%);
+  width: 62%; aspect-ratio: 1; border-radius: 22%;
+  background: rgba(26, 13, 2, .92);
+  border: 2.5px solid #b45309;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .6),
+    inset 0 0 0 1px rgba(255, 233, 189, .15);
+  cursor: grab; touch-action: none; overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.roleta-curinga:active { cursor: grabbing; }
+.roleta-curinga.declarada {
+  border-color: #ffb37a;
+  box-shadow: 0 0 18px rgba(232, 93, 4, .75),
+    0 5px 14px rgba(0, 0, 0, .6);
+}
+.roleta-janela {
+  position: absolute; inset: 0; overflow: hidden; display: block;
+  -webkit-mask-image: linear-gradient(180deg, transparent,
+    #000 28%, #000 72%, transparent);
+  mask-image: linear-gradient(180deg, transparent,
+    #000 28%, #000 72%, transparent);
+}
+.roleta-fita {
+  position: absolute; left: 0; right: 0; top: 0; height: 100%;
+  display: block; will-change: transform;
+}
+.roleta-num {
+  height: 100%; display: flex; align-items: center;
+  justify-content: center; line-height: 1;
+  font-size: clamp(20px, 6.5vw, 30px); font-weight: 900;
+  color: #fff7e6;
+}
+.roleta-curinga.declarada .roleta-num { color: #ffb37a; }
+.roleta-interroga {
+  position: absolute; inset: 0; display: flex;
+  align-items: center; justify-content: center; line-height: 1;
+  font-size: clamp(20px, 6.5vw, 30px); font-weight: 900;
+  color: #a98f6d;
+}
+.roleta-seta {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  z-index: 2; color: #e85d04; font-size: 10px; line-height: 1;
+  pointer-events: none; text-shadow: 0 1px 3px #000;
+}
+.roleta-seta.cima { top: 2px; }
+.roleta-seta.baixo { bottom: 2px; }
+
 /* carta inteira, sem escurecer a parte de baixo, sem selo de nível */
 .carta {
   position: relative; flex: none; padding: 0; overflow: hidden;
@@ -592,7 +644,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   color: #ffe9bd; font-weight: 800; font-size: 15px;
   text-align: center;
 }
-.declarar-opcao.mini { min-width: 32px; padding: 5px 0; font-size: 14px; }
 .declarar-opcao.escolhida {
   background: #ffb703; border-color: #ffd23e; color: #1d1206;
 }
