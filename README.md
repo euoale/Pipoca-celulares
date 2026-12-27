@@ -114,12 +114,15 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   só nome/cor/estrela/vez e a formação ativa pública.
 - Topo com o logo Pipoca no lugar de "Pipoca celulares" (v40),
   *Convite* e, só depois que alguém ganha uma rodada, *Placar*;
-  abaixo, só *Rodada N*, *Passar* e a vez — sem as linhas
+  abaixo, *Rodada N* menor, em itálico e discreta à esquerda,
+  *Vez de NOME* no meio e o botão desenhado *PASSAR A VEZ*
+  menor no canto direito (v45, prévia aprovada; o *JOGAR*
+  desenhado ao lado das escolhidas é justo em volta da palavra,
+  com letras do mesmo tamanho) — sem as linhas
   "NOME jogou..."/"NOME jogando..." (removidas na v40). Na vez
-  de outra pessoa a linha mantém *Vez de NOME* com o botão
-  *Passar* visível desabilitado (v39: nada some da mesa);
-  na sua vez, o *Sua vez* aparece maior, pulsando em
-  laranja escuro; quando a vez chega, toca o sonzinho de dois
+  de outra pessoa o *PASSAR A VEZ* fica visível desabilitado
+  (v39: nada some da mesa); na sua vez, o seu nome pulsa no
+  meio; quando a vez chega, toca o sonzinho de dois
   toques do Sea Salt & Paper (com vibração curta onde há) e a
   borda da tela pisca duas vezes dentro da área segura, sem
   cobrir o conteúdo (v42 — não é a borda permanente que saiu
@@ -146,7 +149,8 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   `orientationchange` gravava medidas de transição e nada
   redesenhava depois).
   Disposição e tamanhos da preview-panela-maior aprovada
-  (centro/escolhidas/mão/Panela +5% inteira na tela, v40/v41),
+  (centro/escolhidas/mão/Panela +5% inteira na tela, v40/v41;
+v45 subiu a Panela pra sombra aparecer inteira no claro),
   sem rótulo "NOME jogou"/"Você jogou" sobre a formação ativa
   (v41). A carta da **Panela** fica no meio, com as cartas de
   fora em leque fechado atrás dela; tocar nela abre as de fora em
