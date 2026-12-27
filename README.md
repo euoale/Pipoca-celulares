@@ -40,9 +40,11 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   8 Pipocas no Nível 1 + Panela sem estrela por pessoa. A mão de
   dentro fica em **leque** contido na tela, com cartas grandes e
   inteiras (sem selo de nível e sem escurecer a metade de baixo):
-  tocar numa carta faz ela flutuar à frente; arrastar para cima
-  escolhe (vai para a área da frente, até 3) e para baixo desiste —
-  ou segure e já arraste para cima direto do leque. Arrastar de lado
+  tocar numa carta faz ela flutuar à frente (na sua vez, sem
+  texto explicativo do movimento embaixo dela — v64); arrastar
+  para cima escolhe (vai para a área da frente, até 3) e para
+  baixo desiste — ou segure e já arraste para cima direto do
+  leque. Arrastar de lado
   muda de posição, com o contorno vazio mostrando o destino.
 - Opção **Escalada** ao criar a sala (dentro do botão *Criar
   uma sala*, na pipoca da foto/logo, sem ícone; ligada, ela

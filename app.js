@@ -1208,7 +1208,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 63;
+  var VERSAO_ATUAL = 64;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4866,7 +4866,10 @@
   }
   /* carta flutuando à frente: sai do leque animada, um pouco maior,
      sem esconder o fundo; arrastar pra cima escolhe, pra baixo
-     desiste, tocar fora volta */
+     desiste, tocar fora volta. Na sua vez, sem texto explicativo
+     do movimento embaixo da carta (v64, pedido dele — o gesto
+     já se aprende no Como mexer na tela); o espaço em branco
+     mantém o nó de texto pra dica dinâmica do arrasto. */
   function evidenciaHtml(view) {
     if (!ui.evidenciaUid || !view.you) return '';
     var carta = view.you.dentro.filter(function (c) {
@@ -4877,8 +4880,7 @@
       ? 'Formação insuperável — não dá para jogar por cima' +
         '<small>toque fora para voltar</small>'
       : minhaVez(view)
-        ? 'Arraste para cima para escolher' +
-          '<small>para baixo para desistir · toque fora para voltar</small>'
+        ? ' '
         : 'Toque fora para voltar';
     return '<div class="evidencia" data-action="fechar-evidencia" ' +
       'role="dialog" aria-label="Carta em evidência">' +
@@ -5776,7 +5778,7 @@
     } else if (a.dy > 45) {
       dicaEvidencia('Solte para desistir dela');
     } else if (pode) {
-      dicaEvidencia('Arraste para cima para escolher');
+      dicaEvidencia(' ');
     }
   }
   function encerrarArrastoEvidencia() {
@@ -5801,7 +5803,7 @@
       a.el.style.transform = 'none';
       if (ui.renderPendente) { render(); return; }
       if (minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
-        dicaEvidencia('Arraste para cima para escolher');
+        dicaEvidencia(' ');
       }
     }
   }
