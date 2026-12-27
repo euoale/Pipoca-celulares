@@ -161,7 +161,12 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   na v20 por não acertar o tamanho da tela). No fim da rodada,
   quem ganhou ouve uma fanfarra subindo e quem perdeu três
   notas descendo, com vibração onde o aparelho permite (v60;
-  uma vez por rodada, reconexão não repete). A mesa tem a
+  uma vez por rodada, reconexão não repete). Declarando um
+  valor na sua vez, a área de declaração vira caixa sólida na
+  frente e a mão passa atrás dela apagada (como se a luz
+  tivesse desligado nas cartas) e levemente embaçada, sem
+  toque, só nesse momento; esperando o outro, a mão fica
+  normal (v61, prévia preview-declarar-foco aprovada). A mesa tem a
   altura medida do `visualViewport` (`--altura-visivel`, com
   `100dvh` de reserva) e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra

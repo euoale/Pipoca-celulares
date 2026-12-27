@@ -639,6 +639,40 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 .declarar-chip:disabled, .declarar-seta:disabled {
   opacity: .4; cursor: not-allowed; }
 .declarar-embaixo.esperando { opacity: .55; }
+/* declarar com foco (v61, prévia preview-declarar-foco
+   aprovada): na sua vez a declaração vira caixa sólida na
+   frente (z 40) e a mão sobe pra trás dela apagada — como
+   se a luz tivesse desligado nas cartas — e levemente
+   embaçada, sem toque, só enquanto declara; esperando o
+   outro (linhas desabilitadas), a mão fica normal */
+.declarar-embaixo:not(.esperando) {
+  background: rgba(58, 28, 5, .96);
+  border: 1.5px solid rgba(255, 210, 62, .4);
+  border-radius: 20px; padding: 10px 12px 12px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .55); }
+.declarar-embaixo:not(.esperando) h2 { color: var(--texto); }
+.declarar-embaixo:not(.esperando) .declarar-linha {
+  background: rgba(255, 210, 62, .08); }
+html[data-tema="claro"] .declarar-embaixo:not(.esperando) {
+  background: rgba(255, 248, 231, .96);
+  border-color: rgba(194, 65, 12, .45);
+  box-shadow: 0 10px 26px rgba(58, 28, 5, .28); }
+html[data-tema="claro"]
+  .declarar-embaixo:not(.esperando) .declarar-linha {
+  background: rgba(194, 65, 12, .08); }
+.mao-leque-wrap.declarar-foco {
+  margin-top: -64px; z-index: 1; opacity: .9;
+  filter: blur(1.7px) brightness(.5) saturate(.42)
+    contrast(.92);
+  pointer-events: none; }
+.mao-leque-wrap.declarar-foco .carta.na-mao { bottom: 26px; }
+html[data-tema="claro"] .mao-leque-wrap.declarar-foco {
+  filter: blur(1.7px) brightness(.58) saturate(.42)
+    contrast(.92); }
+@media (max-height: 760px) {
+  .mao-leque-wrap.declarar-foco { margin-top: -54px; }
+  .mao-leque-wrap.declarar-foco .carta.na-mao { bottom: 18px; }
+}
 @media (max-height: 760px) {
   .declarar-embaixo { gap: 5px; margin-top: 7px; }
   .declarar-chip, .declarar-seta { height: 34px; }
@@ -880,6 +914,7 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
    nem a mesa rola), com a quebra equilibrada: nada de uma
    palavra sozinha na segunda linha */
 .acoes-dica {
+  position: relative; z-index: 2;
   min-height: 22px; text-align: center; font-size: 15px;
   font-weight: 700; color: #ffe9bd; line-height: 1.3;
   max-width: min(92vw, 34ch);

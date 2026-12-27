@@ -1209,7 +1209,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 60;
+  var VERSAO_ATUAL = 61;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4056,7 +4056,9 @@
           'mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Declarar:</strong> carta de dois valores ' +
       'impressos (Nível 3) declara um deles; curinga (Nível 4) ' +
-      'declara qualquer valor de 1 a 16. O Jogar só habilita se ' +
+      'declara qualquer valor de 1 a 16. Enquanto você declara, ' +
+      'a sua mão fica atrás da área de declaração, apagada e ' +
+      'levemente embaçada. O Jogar só habilita se ' +
       'a formação superar a da mesa.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
@@ -4530,11 +4532,22 @@
       return c.carta && c.carta.nivel >= 3;
     });
   }
+  /* declarar com foco (v61, prévia preview-declarar-foco
+     aprovada): na sua vez, com carta escolhida precisando
+     declarar, a área de declaração fica na frente (caixa
+     sólida) e a mão passa atrás dela, apagada como se a luz
+     tivesse desligado e levemente embaçada, só nesse
+     momento; esperando o outro, a mão fica normal */
+  function declarandoAtivo(view) {
+    return !!view && view.phase === 'playing' &&
+      minhaVez(view) && !ativaInsuperavel(view) &&
+      cartasDeclararEscolhidas(view).length > 0;
+  }
   function declararEmbaixoHtml(view) {
     if (!view || view.phase !== 'playing') return '';
     var cartas = cartasDeclararEscolhidas(view);
     if (!cartas.length) return '';
-    var ativo = minhaVez(view) && !ativaInsuperavel(view);
+    var ativo = declarandoAtivo(view);
     var desabilitado = ativo ? '' : ' disabled';
     var linhas = cartas.map(function (c) {
       var numero = c.ordem + 1;
@@ -4711,7 +4724,9 @@
           (1 + Math.min(i, 7)) + '"'
       });
     }).join('');
-    return '<div class="mao-leque-wrap"><div class="mao-leque">' + cartas +
+    return '<div class="mao-leque-wrap' +
+      (declarandoAtivo(view) ? ' declarar-foco' : '') +
+      '"><div class="mao-leque">' + cartas +
       '</div></div>' +
       '<div class="panela-zona">' +
       '<div class="fora-leque" aria-hidden="true">' + foraLeque +
