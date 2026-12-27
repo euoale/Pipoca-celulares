@@ -84,7 +84,8 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
   o relógio; reduced-motion sem piscada).
 - Formação superada: o dono recolhe pra dentro da Panela e cada
-  carta sobe de nível, com animação girando/virando e a palavra
+  carta sobe de nível (N1→N2, N2→N3, N3→N4, N4 continua
+  curinga — v65), com animação girando/virando e a palavra
   **no topo de cada carta**: subiu sem virar curinga, escreve
   *Evoluiu*; quando vira curinga (Nível 4), ou já era curinga e
   é superada, escreve *Estourou* (duas juntas, cada uma com a

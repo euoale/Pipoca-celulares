@@ -62,6 +62,19 @@
     [9, 6, [11, 8]], [10, 8, [9, 7]], [11, 5, [12, 6]], [12, 7, [10, 5]],
     [13, 2, [15, 4]], [14, 4, [13, 3]], [15, 1, [16, 2]], [16, 3, [14, 1]]
   ];
+  /* Nível sempre inteiro 1–4 (v65): snapshot/partida salva com
+     nível fora do formato (ex.: texto) não pode fazer a carta
+     ser lida/mostrada como outro nível — N2 vencida volta N3,
+     nunca N1. Estouro: N1→N2, N2→N3, N3→N4, N4→N4. */
+  function nivelCarta(card) {
+    var n = Math.floor(Number(card && card.nivel));
+    return n >= 1 && n <= 4 ? n : 1;
+  }
+  function nivelAposEstouro(nivel) {
+    var n = Math.floor(Number(nivel));
+    if (!(n >= 1)) return 2;
+    return n >= 4 ? 4 : n + 1;
+  }
   function cardValues(idx) {
     var t = DECK_TABLE[idx];
     return t ? { n1: t[0], n2: t[1], n3: [t[2][0], t[2][1]] } : null;
@@ -71,9 +84,10 @@
   function declaredOptions(card) {
     var v = cardValues(card.idx);
     if (!v) return [];
-    if (card.nivel === 1) return [v.n1];
-    if (card.nivel === 2) return [v.n2];
-    if (card.nivel === 3) return [v.n3[0], v.n3[1]];
+    var nivel = nivelCarta(card);
+    if (nivel === 1) return [v.n1];
+    if (nivel === 2) return [v.n2];
+    if (nivel === 3) return [v.n3[0], v.n3[1]];
     var todos = [];
     for (var i = 1; i <= 16; i++) todos.push(i);
     return todos;
@@ -475,8 +489,8 @@
      (pipoca estourada reutilizável, não sai de vez — v63).
      Devolve o registro do estouro p/ animação. */
   function estourarCarta(dono, card) {
-    var de = card.nivel;
-    card.nivel = Math.min(4, de + 1);
+    var de = nivelCarta(card);
+    card.nivel = nivelAposEstouro(de);
     dono.dentro.push(card);
     return { uid: card.uid, deck: card.deck, idx: card.idx,
       de: de, para: card.nivel, saiu: false };
@@ -491,7 +505,7 @@
        nada) — passa sem voltar nada, sem travar. */
   function passOptions(player) {
     var elegiveis = player.fora.filter(function (c) {
-      return c.nivel < 4;
+      return nivelCarta(c) < 4;
     });
     if (elegiveis.length) {
       return { tipo: 'volta',
@@ -599,6 +613,7 @@
           if (!carta) {
             return err('Só dá para apresentar cartas de dentro da Panela.');
           }
+          carta.nivel = nivelCarta(carta);
           if (!validDeclared(carta, esc.declared)) {
             return err(carta.nivel === 3
               ? 'No Nível 3, declare um dos dois valores impressos.'
@@ -722,7 +737,7 @@
              vai com estourou: null (sem animação de Evoluiu) */
           passador.dentro.push({ uid: voltando.uid,
             deck: voltando.deck, idx: voltando.idx,
-            nivel: voltando.nivel });
+            nivel: nivelCarta(voltando) });
           voltouUid = voltando.uid;
         } else if (opcoes.tipo === 'estoura') {
           if (opcoes.uids.indexOf(action.estouraUid) === -1) {
@@ -882,7 +897,7 @@
         playerId: state.active.playerId,
         cards: state.active.cards.map(function (c, i) {
           return { uid: c.uid, deck: c.deck, idx: c.idx,
-            nivel: c.nivel, declared: state.active.declared[i] };
+            nivel: nivelCarta(c), declared: state.active.declared[i] };
         }),
         cat: state.active.cat, nome: state.active.nome,
         valor: state.active.valor, qtd: state.active.qtd,
@@ -1208,7 +1223,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 64;
+  var VERSAO_ATUAL = 65;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1257,6 +1272,9 @@
         }
       });
       p.saiu = [];
+      p.dentro.concat(p.fora).forEach(function (c) {
+        if (c) c.nivel = nivelCarta(c);
+      });
       p.star = !!p.star;
       if (typeof p.wins !== 'number') p.wins = p.star ? 1 : 0;
     });
@@ -1266,6 +1284,11 @@
     if (typeof copy.currentIdx !== 'number') copy.currentIdx = 0;
     if (copy.active !== null && typeof copy.active !== 'object') {
       copy.active = null;
+    }
+    if (copy.active && Array.isArray(copy.active.cards)) {
+      copy.active.cards.forEach(function (c) {
+        if (c) c.nivel = nivelCarta(c);
+      });
     }
     if (!Array.isArray(copy.rngExtra) || copy.rngExtra.length !== 3 ||
         copy.rngExtra.some(function (w) { return typeof w !== 'number'; })) {
@@ -1568,7 +1591,9 @@
   var api = {
     DECK_TABLE: DECK_TABLE, FORMACAO_NOMES: FORMACAO_NOMES,
     MAX_JOGADORES: MAX_JOGADORES,
-    cardValues: cardValues, declaredOptions: declaredOptions,
+    cardValues: cardValues, nivelCarta: nivelCarta,
+    nivelAposEstouro: nivelAposEstouro,
+    declaredOptions: declaredOptions,
     validDeclared: validDeclared, fixedValue: fixedValue,
     classifyFormation: classifyFormation,
     compareFormation: compareFormation, superaFormacao: superaFormacao,
@@ -2143,17 +2168,19 @@
   function cartaSrc(card) {
     var dados = cartasImg();
     if (!dados || !dados.deck || !dados.deck[card.idx]) return null;
-    return card.nivel <= 2 ? dados.deck[card.idx].frente
+    return nivelCarta(card) <= 2 ? dados.deck[card.idx].frente
       : dados.deck[card.idx].verso;
   }
   function cartaGirada(card) {
-    return card.nivel === 2 || card.nivel === 4;
+    var nivel = nivelCarta(card);
+    return nivel === 2 || nivel === 4;
   }
   function cartaRotulo(card, declared) {
     var v = cardValues(card.idx);
-    if (card.nivel === 1) return 'Pipoca ' + v.n1;
-    if (card.nivel === 2) return 'Pipoca ' + v.n2;
-    if (card.nivel === 3) {
+    var nivel = nivelCarta(card);
+    if (nivel === 1) return 'Pipoca ' + v.n1;
+    if (nivel === 2) return 'Pipoca ' + v.n2;
+    if (nivel === 3) {
       return 'Pipoca ' + v.n3[0] + ' ou ' + v.n3[1] +
         (declared != null ? ', declarada ' + declared : '');
     }
@@ -2172,9 +2199,9 @@
       ? '<img class="carta-img' + (cartaGirada(card) ? ' girada' : '') +
         '" src="' + src + '" alt="" draggable="false">'
       : '<span class="carta-sem-img">' +
-        (card.nivel === 1 ? v.n1
-          : card.nivel === 2 ? v.n2
-          : card.nivel === 3 ? v.n3[0] + ' · ' + v.n3[1] : '?') +
+        (nivelCarta(card) === 1 ? v.n1
+          : nivelCarta(card) === 2 ? v.n2
+          : nivelCarta(card) === 3 ? v.n3[0] + ' · ' + v.n3[1] : '?') +
         '</span>';
     var tag = opts.acao ? 'button' : 'div';
     return '<' + tag + (opts.acao
@@ -4089,6 +4116,8 @@
       'ainda pode receber uma trinca.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
       'cartas pra dentro da Panela e cada uma sobe de nível ' +
+      '(Nível 1 vira 2, 2 vira 3, 3 vira 4 e o 4 continua ' +
+      'curinga) ' +
       '(gira ou vira a face): a animação escreve <em>Evoluiu</em> ' +
       'no topo dela; quando ela vira curinga (Nível 4), ou já ' +
       'era curinga e é superada, escreve <em>Estourou</em>. Nos ' +
@@ -4550,7 +4579,7 @@
     return ui.selecionadas.map(function (sel, ordem) {
       return { sel: sel, carta: dentro[sel.uid], ordem: ordem };
     }).filter(function (c) {
-      return c.carta && c.carta.nivel >= 3;
+      return c.carta && nivelCarta(c.carta) >= 3;
     });
   }
   /* declarar com foco (v61, prévia preview-declarar-foco
@@ -4573,9 +4602,9 @@
     var linhas = cartas.map(function (c) {
       var numero = c.ordem + 1;
       var rotulo = numero + 'ª carta' +
-        (c.carta.nivel === 4 ? ' ?' : '');
+        (nivelCarta(c.carta) === 4 ? ' ?' : '');
       var controle;
-      if (c.carta.nivel === 4) {
+      if (nivelCarta(c.carta) === 4) {
         controle =
           '<button type="button" class="declarar-seta" ' +
           'data-action="declarar-curinga-passo" data-uid="' +
@@ -4621,7 +4650,7 @@
     var miolo = cartas.length
       ? cartas.map(function (s, j) {
           var giro = (j - (cartas.length - 1) / 2) * 4;
-          var precisaDeclarar = dentro[s.uid].nivel >= 3 &&
+          var precisaDeclarar = nivelCarta(dentro[s.uid]) >= 3 &&
             minhaVez(view) && !ativaInsuperavel(view);
           return cartaHtml(dentro[s.uid], {
             classe: 'escolhida' + (precisaDeclarar
@@ -5969,7 +5998,7 @@
         ativaInsuperavel(ui.view)) return 'invalido';
     var item = cartasDeclararEscolhidas(ui.view).filter(
       function (c) {
-        return c.sel.uid === uid && c.carta.nivel === 4;
+        return c.sel.uid === uid && nivelCarta(c.carta) === 4;
       })[0];
     if (!item) return 'invalido';
     var novo = item.sel.declared == null
@@ -6280,7 +6309,7 @@
         var itemV = cartasDeclararEscolhidas(ui.view).filter(
           function (c) {
             return c.sel.uid === el.getAttribute('data-uid') &&
-              c.carta.nivel === 3;
+              nivelCarta(c.carta) === 3;
           })[0];
         if (!itemV) break;
         var valorV = Number(el.getAttribute('data-valor'));
