@@ -148,7 +148,10 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   da palavra e um pouco maior, 88px; segurar esses
   botões-imagem não abre o menu do iOS de
   compartilhar/salvar/copiar, v48) — sem as linhas
-  "NOME jogou..."/"NOME jogando..." (removidas na v40). Na vez
+  "NOME jogou..."/"NOME jogando..." (removidas na v40). Quando o adversário
+  passa, a formação vencedora voa do centro pra trás/fora da
+  Panela do dono (v59, prévia aprovada; clones no `body`,
+  redesenho não apaga nem reinicia; movimento reduzido sem voo). Na vez
   de outra pessoa o *PASSAR A VEZ* fica visível desabilitado
   (v39: nada some da mesa); na sua vez, *Sua vez* vermelho
   pisca à esquerda; quando a vez chega, toca o sonzinho de dois

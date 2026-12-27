@@ -1209,7 +1209,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 58;
+  var VERSAO_ATUAL = 59;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1690,6 +1690,7 @@
     insuperavelAbriu: '', // chave cuja ação de passar já abriu sozinha
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
+    vooForaTimers: [],  // voo da formação pra fora da Panela (v59)
     vencedorEl: null,   // nó persistente da animação de vencedor
     vencedorTimers: [], // etapas da panela (redesenho não reinicia)
     vencedorPronta: false, // nome já apareceu: tocar fecha
@@ -2487,6 +2488,13 @@
           ' ficou sem Pipoca dentro e venceu a rodada!', 5000);
       }
     } else if (ev.kind === 'pass' && ev.actorId !== ui.myId) {
+      /* v59: adversário passou e a formação vencedora é minha —
+         ela voa do centro pra trás/fora da minha Panela (prévia
+         preview-fora-panela aprovada). Captura os clones AGORA,
+         com a mesa antiga ainda na tela (anunciar roda antes do
+         render); os clones moram no body, então o redesenho não
+         apaga nem reinicia o voo. */
+      if (ev.donoId === ui.myId) animarFormacaoPraFora();
       toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
         corDoJogador(view, ev.actorId)) + ' passou.', 3000);
     } else if (ev.kind === 'pass' && ev.voltouUid) {
@@ -2498,6 +2506,79 @@
     } else if (ev.kind === 'pass' && ev.estourou) {
       animarEstouro([ev.estourou]);
     }
+  }
+  /* Voo da formação vencedora pra fora da Panela (v59, prévia
+     preview-fora-panela aprovada): as cartas do centro voam
+     juntas pra baixo, encolhendo e girando, e pousam atrás da
+     Panela espiando dos lados como cartas de fora. Clones
+     fixos no body (z-index abaixo da Panela): redesenho da
+     mesa (presença, barra do Safari) não apaga nem reinicia.
+     Só na tela do dono da formação — na de quem passou, a
+     Panela mostrada é a dele, não a do dono. Movimento
+     reduzido: sem voo, as cartas já aparecem fora. */
+  function animarFormacaoPraFora() {
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    var cartas = document.querySelectorAll('.centro-cartas .carta');
+    if (!cartas.length) return;
+    ui.vooForaTimers.forEach(clearTimeout);
+    ui.vooForaTimers = [];
+    document.querySelectorAll('.carta-voadora-fora')
+      .forEach(function (e) { e.remove(); });
+    var n = cartas.length, meio = (n - 1) / 2;
+    var clones = Array.prototype.map.call(cartas, function (c, i) {
+      var r = c.getBoundingClientRect();
+      var cl = c.cloneNode(true);
+      cl.classList.remove('na-mesa');
+      cl.classList.add('carta-voadora-fora');
+      cl.removeAttribute('data-uid');
+      cl.setAttribute('aria-hidden', 'true');
+      cl.style.left = r.left + 'px';
+      cl.style.top = r.top + 'px';
+      cl.style.width = r.width + 'px';
+      document.body.appendChild(cl);
+      return { cl: cl, r: r, i: i,
+        giro: n === 1 ? 0 : (i === 0 ? -4 : (i === n - 1 ? 4 : 0)) };
+    });
+    /* espera o render da mesa nova (Panela no lugar) e voa */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var alvoEl = document.querySelector('.panela-carta');
+        if (!alvoEl) {
+          clones.forEach(function (o) { o.cl.remove(); });
+          return;
+        }
+        var alvo = alvoEl.getBoundingClientRect();
+        clones.forEach(function (o) {
+          var destinoX = alvo.left + alvo.width / 2 - o.r.width / 2 +
+            (o.i - meio) * alvo.width * 0.62;
+          var destinoY = alvo.top + 6;
+          var dx = destinoX - o.r.left, dy = destinoY - o.r.top;
+          var escala = alvo.width / o.r.width;
+          var giroFinal = (o.i - meio) * 9;
+          if (o.cl.animate) {
+            o.cl.animate([
+              { transform: 'translate(0,0) rotate(' + o.giro +
+                  'deg) scale(1)', opacity: 1 },
+              { transform: 'translate(' + (dx * 0.45) + 'px,' +
+                  (dy * 0.35 - 46) + 'px) rotate(' +
+                  (o.giro + (o.i - meio) * 12) +
+                  'deg) scale(1.04)', opacity: 1, offset: 0.45 },
+              { transform: 'translate(' + dx + 'px,' + dy +
+                  'px) rotate(' + giroFinal + 'deg) scale(' +
+                  escala + ')', opacity: 1 }
+            ], { duration: 1150, delay: o.i * 140,
+              easing: 'cubic-bezier(.3,.7,.25,1)',
+              fill: 'forwards' });
+          }
+          ui.vooForaTimers.push(setTimeout(function () {
+            o.cl.remove();
+          }, 1150 + o.i * 140 + 120));
+        });
+      });
+    });
   }
   function nomeDoJogador(view, id) {
     var p = view.players.filter(function (x) { return x.id === id; })[0];
@@ -3903,7 +3984,9 @@
          'cima</strong> (a setinha mostra) e toque em ' +
          '<strong>VOLTAR ESTA CARTA DA PANELA</strong>.',
        'Ela volta no mesmo nível, sem estourar; curinga nunca ' +
-         'volta.']) +
+         'volta.',
+       'Quando o adversário passa, suas cartas da formação ' +
+         'voam pra trás da Panela: foram pra fora.']) +
     passo(
       '<span class="tela-topo"><span class="tela-selo">Convite' +
         '</span><span class="tela-selo">Placar</span>' +
