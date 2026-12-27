@@ -25,10 +25,12 @@
  * SEMPRE com uma carta só, de qualquer valor — exceção: se a
  * apresentação esvazia a Panela (são as últimas cartas de dentro),
  * pode abrir com a formação inteira e vencer a rodada na hora
- * (manual pág. 09/18). A resposta é
- * qualquer formação MAIS FORTE na hierarquia, sem trava de
- * quantidade — par (2 cartas iguais) supera sequência de três
- * (3 diferentes). Sem Escalada, a abertura pode ter qualquer
+ * (manual pág. 09/18). A resposta precisa ser MAIS FORTE na
+ * hierarquia e respeitar a ordem da quantidade: mesma
+ * quantidade ou uma carta a mais (não pula de 1 para 3) —
+ * exceção de potência: categoria maior com MENOS cartas pode
+ * (par, 2 cartas iguais, supera sequência de três, 3
+ * diferentes). Sem Escalada, a abertura pode ter qualquer
  * tamanho e a resposta também é qualquer formação mais forte. A trinca de 16 é insuperável
  * (nem outra trinca de 16 empata: a resposta precisa superar) —
  * o dono ganha a disputa e o próximo só pode passar. Formação
@@ -127,16 +129,23 @@
      TODAS as cartas de dentro e vence a rodada na hora, manual
      pág. 09/18) abre com a formação inteira mesmo com Escalada —
      senão quem só tem curinga + 5 nunca conseguiria bater com o
-     par de 5. Com formação ativa, a resposta precisa ser
-     mais forte na hierarquia (única < seq2 < seq3 < par < trinca),
-     sem trava de quantidade: par supera sequência de três mesmo
-     com menos cartas. */
+     par de 5. Com formação ativa e Escalada, a resposta
+     precisa ser mais forte na hierarquia (única < seq2 < seq3 <
+     par < trinca) E respeitar a ordem da quantidade: mesma
+     quantidade ou uma carta a mais — de uma carta não se pula
+     direto pra três. Exceção de potência: categoria maior com
+     MENOS cartas pode (par supera sequência de três mesmo com
+     menos cartas). Sem Escalada, qualquer formação mais forte
+     responde, de qualquer quantidade. */
   function superaFormacao(nova, ativa, escalada, esvaziaPanela) {
     if (!nova) return false;
     if (!ativa) {
       return !escalada || nova.qtd === 1 || !!esvaziaPanela;
     }
-    return compareFormation(nova, ativa) > 0;
+    if (compareFormation(nova, ativa) <= 0) return false;
+    if (!escalada) return true;
+    return nova.qtd === ativa.qtd || nova.qtd === ativa.qtd + 1 ||
+      (nova.cat > ativa.cat && nova.qtd < ativa.qtd);
   }
   /* A formação ativa é insuperável? Manual (págs. 4–6): a resposta
      precisa ser MAIS FORTE (empate não supera), valores vão de 1 a
@@ -144,9 +153,10 @@
      não tem resposta, nem outra trinca de 16. Basta testar a
      resposta mais forte de cada quantidade (1 carta: única de 16;
      2: par de 16; 3: trinca de 16); se nenhuma supera, nenhuma
-     formação supera — a Escalada só restringe a abertura, não a
-     resposta. É a única insuperável: carta única de 16 recebe
-     sequência/par/trinca, sequência de três 14–15–16 recebe par
+     formação supera — mesmo com a ordem da quantidade da
+     Escalada (mesma/+1, ou categoria maior com menos cartas).
+     É a única insuperável: carta única de 16 recebe sequência
+     de duas/par, sequência de três 14–15–16 recebe par
      ou trinca, par de 16 recebe trinca, trinca de 15 recebe
      trinca de 16. */
   function formacaoInsuperavel(ativa, escalada) {
@@ -610,7 +620,13 @@
           return err(!state.active
             ? 'Com Escalada, quem abre a disputa começa com uma ' +
               'carta só.'
-            : 'A formação precisa superar a que está na mesa.');
+            : state.escalada &&
+                compareFormation(formacao, state.active) > 0
+              ? 'Com Escalada, a resposta mantém a quantidade ' +
+                'ou usa uma carta a mais — não pula de uma ' +
+                'pra três (categoria mais forte com menos ' +
+                'cartas pode).'
+              : 'A formação precisa superar a que está na mesa.');
         }
         /* formação anterior superada: o dono recolhe e estoura cada
            carta (sobe de nível; N4 sai definitivamente) */
@@ -1193,7 +1209,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 56;
+  var VERSAO_ATUAL = 57;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3940,11 +3956,12 @@
         ? '<p><strong>Escalada ligada:</strong> quem abre a ' +
           'disputa começa sempre com <strong>uma carta só</strong>, ' +
           'de qualquer valor — é uma escalada, não se entra direto ' +
-          'na potência máxima. A resposta é qualquer formação ' +
-          'mais forte na hierarquia, sem trava de quantidade: ' +
-          'carta única maior supera carta única, sequência de ' +
-          'duas supera carta única, par supera sequência de três ' +
-          'mesmo com menos cartas, e assim por diante. Única ' +
+          'na potência máxima. A resposta precisa ser mais forte ' +
+          'e respeitar a ordem da quantidade: mesma quantidade ' +
+          'ou uma carta a mais — de uma carta não se pula direto ' +
+          'pra três. Exceção de potência: categoria mais forte ' +
+          'com menos cartas pode, como o par superando a ' +
+          'sequência de três. Única ' +
           'exceção da abertura: se forem as suas últimas cartas ' +
           'de dentro, pode apresentar a formação inteira pra ' +
           'esvaziar a Panela e vencer a rodada.</p>'
@@ -4840,9 +4857,12 @@
     } else if (f && ativa &&
         !superaFormacao(f, ativa, view.escalada,
           selecaoEsvazia(view))) {
-      dica = '<span class="fraco">' + esc(formacaoTexto(f)) +
-        ' não supera o ' +
-        esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
+      dica = view.escalada && compareFormation(f, ativa) > 0
+        ? 'Com Escalada, não pula de uma pra três cartas: ' +
+          'mesma quantidade ou uma a mais.'
+        : '<span class="fraco">' + esc(formacaoTexto(f)) +
+          ' não supera o ' +
+          esc(formacaoTexto(ativa).toLowerCase()) + '</span>';
     }
     return '<p class="acoes-dica">' + dica + '</p>';
   }

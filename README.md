@@ -51,10 +51,12 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   **sempre com uma carta só**, de qualquer valor — exceção: se a
   apresentação esvazia a Panela (últimas cartas de dentro), pode
   abrir com a formação inteira e vencer a rodada na hora; a
-  resposta é
-  qualquer formação mais forte na hierarquia, sem trava de
-  quantidade (par supera sequência de três). Sem Escalada, a
-  abertura pode ter qualquer formação válida.
+  resposta precisa ser mais forte e respeitar a ordem da
+  quantidade — mesma quantidade ou uma carta a mais, sem
+  pular de 1 para 3 — com exceção de potência: categoria
+  maior com menos cartas pode (par supera sequência de
+  três). Sem Escalada, a abertura pode ter qualquer formação
+  válida e a resposta é qualquer formação mais forte.
 - Hierarquia: **carta única < sequência de duas < sequência de três
   < par < trinca**; na mesma categoria, maior valor (sequência pelo
   maior número, **não dá a volta** — 16 é o maior).
