@@ -13,11 +13,12 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
 
 ## Como joga
 
-- **Tela inicial** (v36, da prévia aprovada): logo recortado
-  flutuando, toldo de cinema listrado vermelho/creme, botões
-  orgânicos estilo adesivo na paleta do logo — *Continuar
-  partida salva* amarelo, *Criar uma sala* vermelho com a
-  faixinha *Escalada* grudada e *Entrar numa sala* creme com
+- **Tela inicial** (v36; v56 sem bandeirinhas/toldo acima do
+  logo): logo recortado flutuando, botões orgânicos estilo
+  adesivo na paleta do logo — *Continuar partida salva*
+  amarelo, *Criar uma sala* vermelho com a *Escalada* dentro
+  do botão (a pipoca da foto/logo, sem ícone; tocar nela
+  liga/desliga, tocar no resto cria) e *Entrar numa sala* creme com
   contorno vermelho. As pipocas decorativas ficam nos cantos de
   cima da área do logo, nunca sobre o campo “Seu nome” (retrato,
   paisagem e iPad). Mesa e sala de espera não mudaram.
@@ -43,8 +44,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   escolhe (vai para a área da frente, até 3) e para baixo desiste —
   ou segure e já arraste para cima direto do leque. Arrastar de lado
   muda de posição, com o contorno vazio mostrando o destino.
-- Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
-  botão *Criar uma sala*, chave vermelha quando ligada), regra da casa de
+- Opção **Escalada** ao criar a sala (dentro do botão *Criar
+  uma sala*, na pipoca da foto/logo, sem ícone; ligada, ela
+  doura e a chave fica vermelha), regra da casa de
   Alexandre (diferente do manual): quem abre a disputa começa
   **sempre com uma carta só**, de qualquer valor — exceção: se a
   apresentação esvazia a Panela (últimas cartas de dentro), pode
@@ -192,7 +194,10 @@ v45 subiu a Panela pra sombra aparecer inteira no claro),
   completa (tamanho real do layout, sem o corte do retângulo da
   carta girada no leque; saiu na v7).
 
-O *Como jogar* dentro do jogo é sucinto e acompanha estas regras.
+O *Como jogar* dentro do jogo tem duas abas desde a v56 —
+*Regras do jogo* e *Como mexer na tela* (passos com desenho
+grande da mesa de verdade, no espírito do Sea Salt) — e
+acompanha estas regras.
 
 ## Arquitetura
 
