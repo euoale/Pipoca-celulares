@@ -13,6 +13,14 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
 
 ## Como joga
 
+- **Tela inicial** (v36, da prévia aprovada): logo recortado
+  flutuando, toldo de cinema listrado vermelho/creme, botões
+  orgânicos estilo adesivo na paleta do logo — *Continuar
+  partida salva* amarelo, *Criar uma sala* vermelho com a
+  faixinha *Escalada* grudada e *Entrar numa sala* creme com
+  contorno vermelho. As pipocas decorativas ficam nos cantos de
+  cima da área do logo, nunca sobre o campo “Seu nome” (retrato,
+  paisagem e iPad). Mesa e sala de espera não mudaram.
 - **Modo claro** (creme pipoca) ou **escuro** (o de sempre) pelo
   botão ☀/☾ no topo; a escolha fica salva no aparelho e vale pra
   tela inteira, inclusive a faixa de cima/safe-area. Botões
@@ -33,7 +41,7 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   ou segure e já arraste para cima direto do leque. Arrastar de lado
   muda de posição, com o contorno vazio mostrando o destino.
 - Opção **Escalada** ao criar a sala (faixinha grudada embaixo do
-  botão *Criar uma sala*, acende dourado), regra da casa de
+  botão *Criar uma sala*, chave vermelha quando ligada), regra da casa de
   Alexandre (diferente do manual): quem abre a disputa começa
   **sempre com uma carta só**, de qualquer valor — exceção: se a
   apresentação esvazia a Panela (últimas cartas de dentro), pode
@@ -135,8 +143,9 @@ O *Como jogar* dentro do jogo é sucinto e acompanha estas regras.
 Mesma arquitetura provada no Sea Salt & Paper (projeto separado; o
 Sea Salt não foi tocado):
 
-- `index.html` + `styles.css` + `app.js` — página estática, modo
-  escuro só, tema pipoca amarelo/laranja. `app.js` tem (1) motor puro,
+- `index.html` + `styles.css` + `app.js` — página estática, modos
+  claro/escuro, tema pipoca amarelo/laranja/vermelho do logo.
+  `app.js` tem (1) motor puro,
   (2) convite/tópicos/criptografia + núcleo peer-to-peer e (3)
   interface; as partes 1–2 rodam em Node para os testes
   (`module.exports` com guarda, sem DOM no `require`).
