@@ -119,8 +119,11 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   de outra pessoa a linha mantém *Vez de NOME* com o botão
   *Passar* visível desabilitado (v39: nada some da mesa);
   na sua vez, o *Sua vez* aparece maior, pulsando em
-  laranja escuro (a borda laranja no entorno da tela saiu na v20:
-  não acertava o tamanho da tela no aparelho dele). A mesa tem
+  laranja escuro; quando a vez chega, toca o sonzinho de dois
+  toques do Sea Salt & Paper (com vibração curta onde há) e a
+  borda da tela pisca duas vezes dentro da área segura, sem
+  cobrir o conteúdo (v42 — não é a borda permanente que saiu
+  na v20 por não acertar o tamanho da tela). A mesa tem
   exatamente `100dvh` e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra
   baixo da área visível e cortava a Panela na foto da v40).

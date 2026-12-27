@@ -376,6 +376,35 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
     0 0 22px rgba(234, 88, 12, .45);
   animation: pisca-vez 1.8s ease-in-out infinite;
 }
+/* v42: borda da tela piscando DUAS vezes ao chegar a vez, como
+   no Sea Salt & Paper — nó persistente fora da mesa, dentro da
+   área segura (safe-area), sem capturar toque e sem cobrir o
+   conteúdo (só a moldura interna acende e apaga). Não é borda
+   permanente: termina apagada. */
+.brilho-vez {
+  position: fixed; z-index: 65; pointer-events: none; opacity: 0;
+  top: env(safe-area-inset-top); right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left);
+}
+.brilho-vez.brilhando { animation: brilho-vez 1.6s ease-in-out 1; }
+@keyframes brilho-vez {
+  0%   { opacity: 0; box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); }
+  22%  { opacity: 1; box-shadow: inset 0 0 0 7px rgba(234, 88, 12, .95),
+           inset 0 0 42px rgba(249, 115, 22, .55); }
+  48%  { opacity: 0; box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); }
+  72%  { opacity: 1; box-shadow: inset 0 0 0 7px rgba(234, 88, 12, .95),
+           inset 0 0 42px rgba(249, 115, 22, .55); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brilho-vez.brilhando { animation: brilho-vez-suave .9s ease-in-out 1; }
+  @keyframes brilho-vez-suave {
+    0% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); }
+    40% { opacity: .55;
+      box-shadow: inset 0 0 0 5px rgba(234, 88, 12, .8); }
+    100% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); }
+  }
+}
 @keyframes pisca-vez {
   0%, 100% { color: #c2410c; opacity: .82;
     text-shadow: 0 0 8px rgba(194, 65, 12, .65),

@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 41;
+  var VERSAO_ATUAL = 42;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3599,7 +3599,9 @@
           'qualquer tamanho e pode responder com qualquer formação ' +
           'mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Na sua vez</strong> aparece “Sua vez” maior ' +
-      'pulsando em laranja escuro no topo, com o botão ' +
+      'pulsando em laranja escuro no topo — quando a vez chega, ' +
+      'toca um sonzinho e a borda da tela pisca duas vezes — ' +
+      'com o botão ' +
       'Passar ao lado; na vez de outra pessoa aparece “Vez ' +
       'de NOME” e o Passar fica ' +
       'visível desabilitado até chegar a sua vez. Toque ' +
@@ -4560,14 +4562,68 @@
   }
   /* Jogar fica ao lado das escolhidas; Passar fica no topo,
      na linha da rodada/vez (linhaVezHtml) */
-  /* Sem borda na tela na vez (saiu na v20): só o "Sua vez"
-     maior pulsando no topo. Aqui fica só o relógio da fase do
-     pulso, pra redesenho não reiniciar a animação. */
+  /* Aviso de vez como no Sea Salt & Paper (v42, pedido dele):
+     ao CHEGAR a vez, sonzinho de dois toques subindo + vibração
+     curta e a borda da tela piscando DUAS vezes (1,6s) — não é
+     borda permanente (a permanente saiu na v20 por não acertar
+     a tela). O navegador só libera som depois de um toque na
+     página: o contexto destrava no primeiro toque; bloqueado, a
+     borda pisca mesmo assim. Redesenho dentro da mesma vez não
+     repete: só a transição fora-da-vez -> minha vez anuncia. */
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* sem som neste navegador */ }
+  }
+  document.addEventListener('pointerdown', unlockAudio);
+  function tocarSomDaVez() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([90, 70, 90]);
+    } catch (e) { /* sem vibração */ }
+    try {
+      unlockAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      var t0 = audioCtx.currentTime + 0.02;
+      [880, 1318.5].forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var start = t0 + i * 0.22;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(start); osc.stop(start + 0.4);
+      });
+    } catch (e) { /* som é bônus; a borda pisca mesmo assim */ }
+  }
+  function piscarBordaDaVez() {
+    var el = document.getElementById('brilho-vez');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'brilho-vez';
+      el.className = 'brilho-vez';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(el);
+    }
+    el.classList.remove('brilhando');
+    void el.offsetWidth; // reinicia a animação
+    el.classList.add('brilhando');
+  }
   function atualizarVez() {
     var ativa = !!(ui.role && ui.view && minhaVez(ui.view));
     if (ativa === ui.vezAtiva) return;
     ui.vezAtiva = ativa;
     ui.vezDesde = ativa ? Date.now() : 0;
+    if (ativa) {
+      piscarBordaDaVez();
+      tocarSomDaVez();
+    }
   }
   /* Aviso de declarar valor: pílula flutuante visível (não fica
      por baixo das cartas), aparece e some a cada 10 segundos
