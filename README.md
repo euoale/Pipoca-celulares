@@ -123,7 +123,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   cortar o botão — e o botão desenhado *PASSAR A VEZ* menor
   no canto direito, inteiro (v45/v47, prévia aprovada; o
   *JOGAR* desenhado ao lado das escolhidas é justo em volta
-  da palavra e um pouco maior, 88px) — sem as linhas
+  da palavra e um pouco maior, 88px; segurar esses
+  botões-imagem não abre o menu do iOS de
+  compartilhar/salvar/copiar, v48) — sem as linhas
   "NOME jogou..."/"NOME jogando..." (removidas na v40). Na vez
   de outra pessoa o *PASSAR A VEZ* fica visível desabilitado
   (v39: nada some da mesa); na sua vez, o seu nome pulsa à

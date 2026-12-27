@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 47;
+  var VERSAO_ATUAL = 48;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5526,6 +5526,19 @@
     if (escEl) { iniciarArrastoEscolhida(ev, escEl); return; }
     var maoEl = ev.target.closest('.mao-leque .carta.na-mao');
     if (maoEl) iniciarArrastoLeque(ev, maoEl);
+  });
+
+  /* v48: segurar os botões desenhados (imagens) não abre o
+     menu do iOS de compartilhar/salvar/copiar nem arrasta a
+     imagem — junto do CSS (-webkit-touch-callout/user-select
+     none, pointer-events none na imagem, draggable=false) */
+  ['contextmenu', 'dragstart'].forEach(function (tipo) {
+    document.addEventListener(tipo, function (ev) {
+      if (ev.target.closest &&
+          ev.target.closest('.botao.passar.topo, .botao.jogar.ao-lado')) {
+        ev.preventDefault();
+      }
+    });
   });
 
   /* ---------- eventos (delegação por data-action) ---------- */

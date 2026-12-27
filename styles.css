@@ -348,6 +348,18 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .linha-vez { position: relative; z-index: 45;
   display: flex; align-items: center; gap: 10px;
   margin-top: 12px; padding: 2px 2px 0; }
+/* v48: segurar PASSAR A VEZ/JOGAR (imagens) não abre o menu
+   do iOS (compartilhar/salvar/copiar) — não é ação do jogo */
+.botao.passar.topo, .botao.jogar.ao-lado {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none;
+}
+.botao.passar.topo .botao-img, .botao.jogar.ao-lado .botao-img {
+  pointer-events: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-user-drag: none;
+}
 /* v45: PASSAR A VEZ desenhado, menor, no canto direito */
 .botao.passar.topo {
   width: auto; flex: 0 0 auto; margin-left: auto; margin-top: 0;
