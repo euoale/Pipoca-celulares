@@ -37,7 +37,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   aguarda com o aviso “precisa ser número par pra começar”; o botão
   Começar só habilita no par.
 - **1 deck por par**, embaralhado separado (decks nunca se misturam):
-  8 Pipocas no Nível 1 + Panela sem estrela por pessoa. A mão de
+  8 Pipocas no Nível 1 (amarelo escuro; evolução clareando:
+  N2 amarelo claro, N3 amarelo pálido, N4 branco/curinga — v66)
+  + Panela sem estrela por pessoa. A mão de
   dentro fica em **leque** contido na tela, com cartas grandes e
   inteiras (sem selo de nível e sem escurecer a metade de baixo):
   tocar numa carta faz ela flutuar à frente (na sua vez, sem
@@ -235,8 +237,9 @@ Sea Salt não foi tocado):
 - `cards-data.js` — faces das cartas (WebP em data URL):
   `PIPOCA_CARTAS = { deck: [{n1, n2, n3: [a, b], frente, verso} × 16],
   panelaSem, panelaCom }`. Carta em pé e inteira, sem escurecer a
-  metade de baixo e sem selo de nível: frente em 0°/180° e verso em
-  0°/180°, conforme o nível. Sem esse arquivo o jogo continua
+  metade de baixo e sem selo de nível: N1 frente 180° (amarelo
+  escuro), N2 frente 0° (amarelo claro), N3 verso 0° (amarelo
+  pálido) e N4 verso 180° (branco). Sem esse arquivo o jogo continua
   jogável com blocos de valores.
 - `vendor/` — `mqtt.js`, `qrcode.js` (gerar QR) e `jsqr.js` (ler QR
   pela câmera), copiados do projeto do Sea Salt.

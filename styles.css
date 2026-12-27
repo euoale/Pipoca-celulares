@@ -1357,6 +1357,12 @@ html[data-tema="claro"] .tela-texto li::before { color: #e01e26; }
 .tela-leque .c3 { transform: rotate(1deg); }
 .tela-leque .c4 { transform: rotate(8deg) translateY(2px); }
 .tela-leque .c5 { transform: rotate(15deg) translateY(7px); }
+.tela-leque .c1.girada { transform: rotate(167deg) translateY(-5px); }
+.tela-leque .c2.girada { transform: rotate(174deg) translateY(-1px); }
+.tela-leque .c3.girada { transform: rotate(181deg); }
+.tela-leque .c4.girada { transform: rotate(188deg) translateY(-2px); }
+.tela-leque .c5.girada { transform: rotate(195deg) translateY(-7px); }
+.tela-flutuando .tela-carta.girada { transform: rotate(177deg); }
 .tela-contorno { width: 44px; aspect-ratio: 63 / 88;
   margin-left: -17px; border: 2.5px dashed #f5a623;
   border-radius: 6px; transform: rotate(8deg) translateY(2px);

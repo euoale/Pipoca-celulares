@@ -48,19 +48,22 @@
   'use strict';
 
   /* ---------------- Cartas: tabela de valores do deck ----------------
-   * Cada Pipoca tem 4 níveis, dois por face (carta em pé, metade
-   * ativa em cima): N1 frente 0° (valor único), N2 frente 180°
-   * (outro valor único), N3 verso 0° (dois valores, declara um),
-   * N4 verso 180° (curinga "?", declara qualquer 1–16).
-   * DECK_TABLE[idx] = [n1, n2, [n3a, n3b]] — conferida nas imagens do
-   * manual; N1, N2 e os dois valores do N3 são permutações de 1–16.
+   * Cada Pipoca tem 4 níveis, dois por face (metade ativa em cima),
+   * clareando na evolução: N1 amarelo escuro/laranja (frente
+   * girada 180° na imagem), N2 amarelo claro (frente 0°), N3
+   * amarelo pálido (verso 0°, declara um dos dois valores) e N4
+   * branco (verso 180°, curinga "?", declara qualquer 1–16).
+   * DECK_TABLE[idx] = [n1, n2, [n3a, n3b]] — conferida nas imagens
+   * e no exemplo do manual (Pipoca 10 no N1 vira 5 no N2, depois
+   * 7/12 no N3); N1, N2 e os dois valores do N3 são permutações
+   * de 1–16.
    * As imagens vêm de cards-data.js (global PIPOCA_CARTAS); o motor
    * não depende delas, só desta tabela. */
   var DECK_TABLE = [
-    [1, 14, [3, 16]], [2, 16, [1, 15]], [3, 13, [4, 14]], [4, 15, [2, 13]],
-    [5, 10, [7, 12]], [6, 12, [5, 11]], [7, 9, [8, 10]], [8, 11, [6, 9]],
-    [9, 6, [11, 8]], [10, 8, [9, 7]], [11, 5, [12, 6]], [12, 7, [10, 5]],
-    [13, 2, [15, 4]], [14, 4, [13, 3]], [15, 1, [16, 2]], [16, 3, [14, 1]]
+    [14, 1, [3, 16]], [16, 2, [1, 15]], [13, 3, [4, 14]], [15, 4, [2, 13]],
+    [10, 5, [7, 12]], [12, 6, [5, 11]], [9, 7, [8, 10]], [11, 8, [6, 9]],
+    [6, 9, [11, 8]], [8, 10, [9, 7]], [5, 11, [12, 6]], [7, 12, [10, 5]],
+    [2, 13, [15, 4]], [4, 14, [13, 3]], [1, 15, [16, 2]], [3, 16, [14, 1]]
   ];
   /* Nível sempre inteiro 1–4 (v65): snapshot/partida salva com
      nível fora do formato (ex.: texto) não pode fazer a carta
@@ -1223,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 65;
+  var VERSAO_ATUAL = 66;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2159,8 +2162,9 @@
   /* ---------- cartas na tela ----------
    * Imagens de cards-data.js (PIPOCA_CARTAS): carta em pé e inteira,
    * sem escurecer a metade de baixo e sem selo de nível — a cor de
-   * cada metade já diz o nível (como na prévia aprovada). Frente em
-   * 0°/180° e verso em 0°/180°, conforme o nível. Sem as imagens, a
+   * cada metade já diz o nível, clareando do amarelo escuro ao
+   * branco: N1 frente 180°, N2 frente 0°, N3 verso 0° e N4 verso
+   * 180°. Sem as imagens, a
    * carta vira um bloco com os valores — o jogo continua jogável. */
   function cartasImg() {
     return global.PIPOCA_CARTAS || null;
@@ -2173,7 +2177,7 @@
   }
   function cartaGirada(card) {
     var nivel = nivelCarta(card);
-    return nivel === 2 || nivel === 4;
+    return nivel === 1 || nivel === 4;
   }
   function cartaRotulo(card, declared) {
     var v = cardValues(card.idx);
@@ -3924,11 +3928,11 @@
        'Começa com número par de pessoas (2, 4, 6...).']) +
     passo(
       '<span class="tela-leque">' +
-        telaCartaHtml(4, 'frente', 'c1') +
-        telaCartaHtml(5, 'frente', 'c2') +
-        telaCartaHtml(11, 'frente', 'c3') +
-        telaCartaHtml(14, 'frente', 'c4') +
-        telaCartaHtml(15, 'frente', 'c5') + '</span>' +
+        telaCartaHtml(4, 'frente', 'c1 girada') +
+        telaCartaHtml(5, 'frente', 'c2 girada') +
+        telaCartaHtml(11, 'frente', 'c3 girada') +
+        telaCartaHtml(14, 'frente', 'c4 girada') +
+        telaCartaHtml(15, 'frente', 'c5 girada') + '</span>' +
         telaCartaHtml(0, 'panelaSem', ''),
       'Sua mão em leque',
       ['As cartas de <strong>dentro</strong> da Panela ficam em ' +
@@ -3938,7 +3942,7 @@
        'Ninguém vê quantas cartas você tem.']) +
     passo(
       '<span class="tela-flutuando">' +
-        telaCartaHtml(15, 'frente', '') + '</span>' +
+        telaCartaHtml(15, 'frente', 'girada') + '</span>' +
         '<span class="tela-toque" aria-hidden="true">' +
         '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" ' +
         'fill="none" stroke="currentColor" stroke-width="3"/>' +
@@ -3951,8 +3955,8 @@
          'sem escolher.']) +
     passo(
       '<span class="tela-escolhidas">' +
-        telaCartaHtml(14, 'frente', 'escolhida') +
-        telaCartaHtml(15, 'frente', 'escolhida') + '</span>' +
+        telaCartaHtml(14, 'frente', 'escolhida girada') +
+        telaCartaHtml(15, 'frente', 'escolhida girada') + '</span>' +
         telaSetaCimaHtml() +
         '<img class="tela-botao-img" src="' + BOTAO_JOGAR_IMG +
         '" alt="" draggable="false">',
@@ -3965,11 +3969,11 @@
          'a da mesa.']) +
     passo(
       '<span class="tela-leque">' +
-        telaCartaHtml(4, 'frente', 'c1') +
-        telaCartaHtml(5, 'frente', 'c2') +
-        telaCartaHtml(11, 'frente', 'c3') +
+        telaCartaHtml(4, 'frente', 'c1 girada') +
+        telaCartaHtml(5, 'frente', 'c2 girada') +
+        telaCartaHtml(11, 'frente', 'c3 girada') +
         '<span class="tela-contorno"></span>' +
-        telaCartaHtml(15, 'frente', 'c5') + '</span>' +
+        telaCartaHtml(15, 'frente', 'c5 girada') + '</span>' +
         '<span class="tela-seta" aria-hidden="true">' +
         '<svg viewBox="0 0 52 30"><path d="M4 22 Q 26 2 44 13 ' +
         'M36 6 L45 14 L35 18" fill="none" stroke="currentColor" ' +
@@ -4076,7 +4080,9 @@
       'na cor que ele escolheu — toque na tela depois do nome ' +
       'para fechar.</p>' +
       '<p><strong>Jogadores:</strong> número par (2, 4, 6... até 20). ' +
-      'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1. ' +
+      'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1 ' +
+      '(amarelo escuro). Ao evoluir, a cor clareia: Nível 2 ' +
+      'amarelo claro, Nível 3 amarelo pálido e Nível 4 branco. ' +
       'As de <em>dentro</em> da Panela jogam; as de <em>fora</em>, ' +
       'não. Ninguém vê quantas cartas o outro tem.</p>' +
       '<p><strong>Formações</strong> (da mais fraca à mais forte): ' +
