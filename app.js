@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 49;
+  var VERSAO_ATUAL = 50;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1618,6 +1618,7 @@
     foraAberta: false,   // cartas de fora abertas em leque à frente
     foraModo: 'ver',     // 'ver' (tocou na Panela) | 'passar'
     foraAnimou: false,   // abertura animada já rodou nesta abertura
+    foraVoltandoUid: null, // carta de fora levantada p/ voltar (v50)
     animando: false,     // carta voando entre leque e área da frente
     voltouUid: null,     // carta que acabou de voltar de fora
     voltouUids: {},      // cartas que voltaram da formação superada
@@ -3764,7 +3765,10 @@
       'uma carta de fora para dentro, no mesmo nível, sem ' +
       'estourar nem evoluir — ela só volta (curinga nunca ' +
       'volta; sem carta elegível fora, evolui/estoura uma de ' +
-      'dentro). O dono da formação põe aquelas cartas fora, sem ' +
+      'dentro). Pra escolher a que volta, arraste a carta de ' +
+      'fora pra cima, como pede a seta, e toque em VOLTAR ESTA ' +
+      'CARTA DA PANELA. O dono da formação põe aquelas cartas ' +
+      'fora, sem ' +
       'mudar de ' +
       'nível, e abre-se uma nova disputa.</p>' +
       '<p><strong>Começo:</strong> na 1ª rodada, sorteio. Nas ' +
@@ -4065,6 +4069,7 @@
        que estivessem cobrindo a mesa */
     ui.foraAberta = false;
     ui.foraModo = 'ver';
+    ui.foraVoltandoUid = null;
     ui.evidenciaUid = null;
     if (minhaVez(view)) ui.selecionadas = [];
     setTimeout(terminarApresentacaoInsuperavel, 3050);
@@ -4084,7 +4089,7 @@
     if (ui.insuperavelAbriu === chave) return;
     if (ui.animando || ui.evidenciaUid ||
         (typeof arrasto !== 'undefined' &&
-          (arrasto || arrastoEv || arrastoEsc)) ||
+          (arrasto || arrastoEv || arrastoEsc || arrastoFora)) ||
         $modal.classList.contains('aberto')) {
       setTimeout(terminarApresentacaoInsuperavel, 500);
       return;
@@ -4414,8 +4419,13 @@
       (comEstrela ? '<span class="panela-estrela">★</span>' : '');
   }
   /* cartas de fora à frente: abrem animadas em leque igual ao da
-     mão, com tudo atrás apagado. Escolher traz de volta (no passe);
-     tocar fora fecha. Curinga nunca volta: aparece apagado. */
+     mão, com tudo atrás apagado. Ao passar (v50, prévia
+     preview-voltar-carta aprovada): seta gordinha opaca pedindo
+     pra arrastar pra cima a carta que volta; arrastando, ela
+     fica levantada e aparece o botão VOLTAR ESTA CARTA DA
+     PANELA — tocar nele conclui o passe (toque simples na
+     carta só levanta, não conclui). Curinga nunca volta:
+     aparece apagado. Fora da vez, sem seta nem botão. */
   function foraFrenteHtml(view) {
     if (!ui.foraAberta || !view.you || !view.you.fora.length) {
       return '<div class="fora-frente" data-action="fechar-fora" ' +
@@ -4428,27 +4438,48 @@
       opcoes.uids.forEach(function (uid) { elegiveis[uid] = true; });
     }
     var podeVoltar = ui.foraModo === 'passar' && minhaVez(view);
+    var voltandoUid = podeVoltar && elegiveis[ui.foraVoltandoUid]
+      ? ui.foraVoltandoUid : null;
     var dica = podeVoltar
-      ? 'Toque na carta que volta para a Panela'
+      ? (voltandoUid ? '' : 'Escolha a carta que volta para a Panela')
       : 'Cartas fora da Panela';
     var cartas = fora.map(function (c, i) {
       var elegivel = !podeVoltar || elegiveis[c.uid];
+      var voltando = c.uid === voltandoUid;
       var d = i - (fora.length - 1) / 2;
       var inicial = ui.foraAnimou
-        ? 'transform:' + posicaoLeque(i, fora.length, false)
+        ? 'transform:' + posicaoLeque(i, fora.length, false) +
+          (voltando ? ' translateY(-46px)' : '')
         : 'transition:none;opacity:0;transform:translateX(calc(-50% + ' +
           (d * 10).toFixed(1) + 'px)) translateY(86px) rotate(' +
           (d * 3).toFixed(1) + 'deg) scale(.52)';
       return cartaHtml(c, {
-        classe: 'fora-frente-carta' + (elegivel ? '' : ' inelegivel'),
+        classe: 'fora-frente-carta' + (elegivel ? '' : ' inelegivel') +
+          (podeVoltar && elegivel ? ' pode-voltar' : '') +
+          (voltando ? ' voltando' : ''),
         acao: 'carta-fora',
-        extraAttrs: ' style="' + inicial + ';z-index:' + (10 + i) +
+        extraAttrs: ' style="' + inicial + ';z-index:' +
+          (voltando ? 40 : 10 + i) +
           '" data-indice="' + i + '"'
       });
     }).join('');
+    var setinha = podeVoltar && !voltandoUid
+      ? '<div class="fora-setinha" aria-hidden="true">' +
+        '<svg class="seta" viewBox="0 0 24 28" fill="none" ' +
+        'stroke="currentColor" stroke-width="5.4" ' +
+        'stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 25V4M4.5 11.5 12 4l7.5 7.5"/></svg>' +
+        'arraste pra cima</div>'
+      : '';
+    var botaoVoltar = voltandoUid
+      ? '<button type="button" class="botao-voltar-carta" ' +
+        'data-action="voltar-carta-fora" data-uid="' +
+        esc(voltandoUid) + '">VOLTAR ESTA CARTA DA PANELA</button>'
+      : '';
     return '<div class="fora-frente aberta" data-action="fechar-fora" ' +
       'role="dialog" aria-label="Cartas de fora da Panela">' +
       '<div class="fora-frente-dica">' + dica + '</div>' +
+      setinha + botaoVoltar +
       '<div class="fora-frente-cartas">' + cartas + '</div></div>';
   }
   function animarAberturaFora() {
@@ -4698,7 +4729,7 @@
     /* não redesenha no meio de um arrasto (ação remota/presença):
        o gesto termina e o próximo render mostra o estado novo */
     if (typeof arrasto !== 'undefined' &&
-        (arrasto || arrastoEv || arrastoEsc)) {
+        (arrasto || arrastoEv || arrastoEsc || arrastoFora)) {
       ui.renderPendente = true;
       return;
     }
@@ -4785,13 +4816,18 @@
     ui.foraAberta = true;
     ui.foraModo = modo;
     ui.foraAnimou = false;
+    ui.foraVoltandoUid = null;
     render();
   }
   function fecharFora() {
     ui.foraAberta = false;
     ui.foraModo = 'ver';
+    ui.foraVoltandoUid = null;
     render();
   }
+  /* toque simples na carta de fora ao passar só levanta ela
+     (mostra o botão de voltar); tocar de novo abaixa. Quem
+     conclui o passe é o botão VOLTAR ESTA CARTA DA PANELA. */
   function tocarFora(uid) {
     var view = ui.view;
     if (!view || !ui.foraAberta) return;
@@ -4803,8 +4839,20 @@
     if (opcoes.tipo !== 'volta' || opcoes.uids.indexOf(uid) === -1) {
       return; // curinga nunca volta
     }
+    ui.foraVoltandoUid = ui.foraVoltandoUid === uid ? null : uid;
+    render();
+  }
+  function confirmarVoltarFora(uid) {
+    var view = ui.view;
+    if (!view || !ui.foraAberta || ui.foraModo !== 'passar' ||
+        !minhaVez(view)) return;
+    var opcoes = view.passOptions || { tipo: 'nada', uids: [] };
+    if (opcoes.tipo !== 'volta' || opcoes.uids.indexOf(uid) === -1) {
+      return; // curinga nunca volta
+    }
     ui.foraAberta = false;
     ui.foraModo = 'ver';
+    ui.foraVoltandoUid = null;
     ui.selecionadas = [];
     limparVoltou();
     doAction({ type: 'pass', voltaUid: uid });
@@ -4865,7 +4913,8 @@
     ui.pendingInvite = null;
     ui.inicioAberto = null; ui.codigoDigitado = '';
     ui.selecionadas = []; ui.evidenciaUid = null;
-    ui.foraAberta = false; ui.foraModo = 'ver'; ui.animando = false;
+    ui.foraAberta = false; ui.foraModo = 'ver';
+    ui.foraVoltandoUid = null; ui.animando = false;
     limparVoltou();
     ui.placarVisivel = false;
     ui.insuperavelChave = ''; ui.insuperavelAte = 0;
@@ -5323,8 +5372,72 @@
     render();
   }
 
+  /* carta de fora ao passar (v50): arrastar pra cima levanta
+     ela e mostra o botão VOLTAR ESTA CARTA DA PANELA; soltar
+     antes do limiar volta pro leque. Toque simples (sem
+     arrasto) cai no clique e só levanta, sem concluir. */
+  var arrastoFora = null;
+  function iniciarArrastoFora(ev, el) {
+    if (!ui.view || !ui.foraAberta || ui.foraModo !== 'passar' ||
+        !minhaVez(ui.view) || ui.animando || arrastoFora) return;
+    if (ev.button != null && ev.button !== 0) return;
+    var uid = el.getAttribute('data-uid');
+    var opcoes = ui.view.passOptions || { tipo: 'nada', uids: [] };
+    if (opcoes.tipo !== 'volta' || opcoes.uids.indexOf(uid) === -1) {
+      return; // curinga nunca volta
+    }
+    ev.stopPropagation();
+    var indice = Number(el.getAttribute('data-indice')) || 0;
+    arrastoFora = { uid: uid, el: el, id: ev.pointerId,
+      y0: ev.clientY, dy: 0, ativo: false,
+      base: el.style.transform ||
+        posicaoLeque(indice, ui.view.you.fora.length, false) };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+    el.addEventListener('pointermove', moverArrastoFora);
+    el.addEventListener('pointerup', soltarArrastoFora);
+    el.addEventListener('pointercancel', cancelarArrastoFora);
+  }
+  function moverArrastoFora(ev) {
+    if (!arrastoFora || ev.pointerId !== arrastoFora.id) return;
+    var a = arrastoFora;
+    a.dy = ev.clientY - a.y0;
+    if (!a.ativo && Math.abs(a.dy) < 10) return;
+    a.ativo = true;
+    ev.preventDefault();
+    a.el.style.transition = 'none';
+    a.el.style.zIndex = 40;
+    a.el.style.transform = a.base + ' translateY(' +
+      Math.max(-70, Math.min(0, a.dy)) + 'px)';
+  }
+  function encerrarArrastoFora() {
+    var a = arrastoFora;
+    arrastoFora = null;
+    a.el.removeEventListener('pointermove', moverArrastoFora);
+    a.el.removeEventListener('pointerup', soltarArrastoFora);
+    a.el.removeEventListener('pointercancel', cancelarArrastoFora);
+    return a;
+  }
+  function soltarArrastoFora(ev) {
+    if (!arrastoFora || ev.pointerId !== arrastoFora.id) return;
+    var a = encerrarArrastoFora();
+    if (!a.ativo) return; // toque simples: o clique levanta
+    ui.suppressClickUntil = Date.now() + 400;
+    ui.foraVoltandoUid = a.dy < -34 ? a.uid : null;
+    render();
+  }
+  function cancelarArrastoFora(ev) {
+    if (!arrastoFora || ev.pointerId !== arrastoFora.id) return;
+    var a = encerrarArrastoFora();
+    if (!a.ativo) return;
+    ui.suppressClickUntil = Date.now() + 400;
+    render();
+  }
+
   document.addEventListener('pointerdown', function (ev) {
     if (!ev.target.closest) return;
+    var foraEl = ev.target.closest(
+      '.fora-frente-cartas .carta.fora-frente-carta.pode-voltar');
+    if (foraEl) { iniciarArrastoFora(ev, foraEl); return; }
     var evEl = ev.target.closest('.carta.em-evidencia');
     if (evEl) { iniciarArrastoEvidencia(ev, evEl); return; }
     var escEl = ev.target.closest('.escolhidas .carta.escolhida');
@@ -5340,7 +5453,8 @@
   ['contextmenu', 'dragstart'].forEach(function (tipo) {
     document.addEventListener(tipo, function (ev) {
       if (ev.target.closest &&
-          ev.target.closest('.botao.passar.topo, .botao.jogar.ao-lado')) {
+          ev.target.closest('.botao.passar.topo, .botao.jogar.ao-lado, ' +
+            '.botao-voltar-carta')) {
         ev.preventDefault();
       }
     });
@@ -5487,6 +5601,10 @@
         tocarFora(el.getAttribute('data-uid'));
         break;
       case 'fechar-fora': fecharFora(); break;
+      case 'voltar-carta-fora':
+        ev.stopPropagation();
+        confirmarVoltarFora(el.getAttribute('data-uid'));
+        break;
       case 'fechar-evidencia':
         if (!ui.animando) fecharEvidencia(false);
         break;

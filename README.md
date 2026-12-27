@@ -94,7 +94,15 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
 - **Um passe encerra a disputa**: quem passa escolhe uma carta de
   fora para voltar para dentro **no mesmo nível, sem estourar nem
   evoluir** (manual pág. 08/18; curinga nunca volta;
-  sem carta elegível fora, estoura uma de dentro à escolha dele). O
+  sem carta elegível fora, estoura uma de dentro à escolha dele).
+  A escolha (v50, prévia preview-voltar-carta aprovada): as de
+  fora abrem em leque com uma seta gordinha opaca pedindo
+  *arraste pra cima*; arrastando a carta elegível pra cima ela
+  fica levantada e aparece o botão *VOLTAR ESTA CARTA DA
+  PANELA* (estilo JOGAR/PASSAR) — tocar nele conclui o passe;
+  toque simples na carta só levanta, não conclui. Fora da vez,
+  sem seta nem botão. O botão *Nova rodada* ficou legível no
+  modo claro (âmbar com letras marrons; escuro como estava). O
   dono da formação põe aquelas cartas fora, sem mudar de nível. Nova
   abertura: com 4+, o próximo depois de quem passou (pulando o dono,
   se for ele); a 2, o dono abre. Quem deve abrir/responder sem carta
