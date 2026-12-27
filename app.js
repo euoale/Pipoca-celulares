@@ -372,6 +372,7 @@
       sorteio: null, // {round, starterId} da 1ª rodada, p/ avisar todos
       roundWinnerId: null,
       matchWinnerId: null,
+      roundHistory: [], // [{round, winnerId}] p/ o Placar (v54)
       lastEvent: null, // última coisa que aconteceu (animação/avisos)
       rngState: palavras[0], rngExtra: [palavras[1], palavras[2], palavras[3]]
     };
@@ -621,6 +622,11 @@
           atual.wins += 1;
           atual.star = atual.wins >= 1;
           state.roundWinnerId = atual.id;
+          if (!Array.isArray(state.roundHistory)) {
+            state.roundHistory = [];
+          }
+          state.roundHistory.push({ round: state.round,
+            winnerId: atual.id });
           evento.vitoria = true;
           /* vitória imediata dispensa o passe: não é o caso da
              formação insuperável esperando quem perde passar */
@@ -780,6 +786,7 @@
           p.star = false; p.wins = 0;
         });
         state.matchWinnerId = null;
+        state.roundHistory = [];
         dealRound(state, true); // partida nova: sorteio de novo
         state.lastEvent = { kind: 'sorteio',
           starterId: state.players[state.starterIdx].id,
@@ -846,6 +853,8 @@
           atual.id === playerId) ? passOptions(eu) : null,
       roundWinnerId: state.roundWinnerId,
       matchWinnerId: state.matchWinnerId,
+      roundHistory: Array.isArray(state.roundHistory)
+        ? cloneJson(state.roundHistory) : [],
       lastEvent: evento,
       seq: state.seq
     };
@@ -1159,7 +1168,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 53;
+  var VERSAO_ATUAL = 54;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4775,24 +4784,103 @@
     }
     ui.placarVisivel = !!temEstrela;
   }
+  /* v54: Placar redesenhado (prévia preview-placar aprovada):
+     estrelas grandes ☆☆/★☆, "x de 2", quantas rodadas cada um
+     venceu, quanto falta pra vencer a partida e o histórico
+     rodada a rodada — tudo com os dados reais da partida. */
   function abrirPlacar() {
     var view = ui.view;
     if (!view) return;
+    var maior = view.players.reduce(function (m, p) {
+      return Math.max(m, p.wins || 0);
+    }, 0);
     var linhas = view.players.map(function (p) {
-      return '<p class="placar-linha">' + colorDotHtml(p, view) +
-        nomeDeHtml(p) +
-        (p.star ? ' <span class="estrela">★</span>' : '') +
-        (p.id === view.youId ? ' (você)' : '') +
+      var wins = Math.min(p.wins || 0, 2);
+      var slots = '';
+      for (var i = 0; i < 2; i++) {
+        slots += i < wins
+          ? '<span class="estrela-cheia">★</span>'
+          : '<span class="estrela-vazia">☆</span>';
+      }
+      var vitorias = wins === 0 ? 'Nenhuma rodada vencida ainda'
+        : wins === 1 ? '1 rodada vencida' : '2 rodadas vencidas';
+      var falta = wins >= 2 ? 'Venceu a partida'
+        : wins === 1 ? 'Falta só 1 pra vencer a partida'
+        : 'Faltam 2 pra vencer a partida';
+      return '<div class="placar-jogador' +
+        (maior > 0 && wins === maior ? ' lider' : '') + '">' +
+        colorDotHtml(p, view) +
+        '<div class="placar-quem">' +
+        '<div class="placar-nome">' + nomeDeHtml(p) +
+        (p.id === view.youId
+          ? ' <span class="placar-voce">(você)</span>' : '') +
         (p.isCurrent ? ' <span class="vez-marca">vez</span>' : '') +
         (p.connected ? ''
           : ' <span class="desconectado">desconectado</span>') +
-        '</p>';
+        '</div>' +
+        '<div class="placar-vitorias">' + vitorias + '</div>' +
+        '<span class="placar-falta">' + falta + '</span></div>' +
+        '<div class="placar-estrelas" aria-label="' + wins +
+        ' de 2 estrelas"><div class="placar-slots">' + slots +
+        '</div><div class="placar-de2">' + wins + ' de 2</div></div>' +
+        '</div>';
     }).join('');
-    openModal('<h2>Placar</h2>' + linhas +
-      '<p class="legenda">Quem ganhar a segunda rodada vence a ' +
-      'partida.</p>' +
-      '<button class="botao fantasma" data-action="fechar-modal">' +
-      'Fechar</button>');
+    /* histórico: entradas reais; partida começada antes da v54
+       não tem roundHistory — reconstrói o que dá pra saber
+       (rodadas anteriores de quem tem todas as vitórias) e o
+       resto vira uma linha resumida, sem inventar ordem. */
+    var historico = (view.roundHistory || []).slice()
+      .sort(function (a, b) { return a.round - b.round; });
+    var concluidas = view.phase === 'playing'
+      ? view.round - 1 : view.round;
+    var faltando = concluidas - historico.length;
+    var extras = [];
+    if (faltando > 0) {
+      var restantes = view.players.map(function (p) {
+        var registradas = historico.filter(function (h) {
+          return h.winnerId === p.id;
+        }).length;
+        return { p: p, n: (p.wins || 0) - registradas };
+      }).filter(function (r) { return r.n > 0; });
+      var totalRestante = restantes.reduce(function (s, r) {
+        return s + r.n;
+      }, 0);
+      if (restantes.length === 1 && totalRestante === faltando) {
+        var conhecidas = {};
+        historico.forEach(function (h) { conhecidas[h.round] = true; });
+        for (var r = 1; r <= concluidas; r++) {
+          if (!conhecidas[r]) {
+            historico.push({ round: r,
+              winnerId: restantes[0].p.id });
+          }
+        }
+        historico.sort(function (a, b) { return a.round - b.round; });
+      } else if (restantes.length) {
+        extras.push('Rodadas anteriores: ' + restantes.map(
+          function (x) {
+            return '<b>' + nomeDeHtml(x.p) + '</b> ★' +
+              (x.n > 1 ? ' ×' + x.n : '');
+          }).join(' · '));
+      }
+    }
+    var histLinhas = historico.map(function (h) {
+      return 'Rodada ' + h.round + ': <b>' +
+        nomeIdHtml(view, h.winnerId) + ' venceu</b> ' +
+        '<span class="estrela">★</span>';
+    }).concat(extras);
+    if (view.phase === 'playing') {
+      histLinhas.push('Rodada ' + view.round + ': em andamento…');
+    }
+    openModal('<div class="placar-novo"><h2>Placar</h2>' +
+      '<p class="placar-sub">Vence a partida quem ganhar ' +
+      '<b>2 rodadas</b> — cada vitória vira uma estrela ★ ' +
+      'na Panela.</p>' + linhas +
+      (histLinhas.length
+        ? '<div class="placar-historico">' +
+          histLinhas.join('<br>') + '</div>' : '') +
+      '<button class="botao fantasma placar-fechar" ' +
+      'data-action="fechar-modal">Fechar</button></div>',
+      'modal-placar');
   }
   function abrirMenuJogo() {
     if (!ui.role || !ui.view) { abrirRegras(); return; }

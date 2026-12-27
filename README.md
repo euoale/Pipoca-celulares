@@ -129,7 +129,10 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
 - Topo com o logo Pipoca no lugar de "Pipoca celulares" (v40),
   *Rodada N* num dentinho reduzido logo abaixo do
   cabeçalho (v51, prévia aprovada), *Convite* e, só depois que alguém ganha
-  uma rodada, *Placar*; abaixo, *Vez de NOME* alinhado à
+  uma rodada, *Placar* (v54, prévia aprovada: estrelas grandes
+  ☆☆/★☆, *x de 2*, quantas rodadas cada um venceu, quanto
+  falta pra vencer a partida, líder destacado e histórico
+  rodada a rodada com os dados reais); abaixo, *Vez de NOME* alinhado à
   esquerda — nome longo cede espaço com reticências pra não
   cortar o botão — e o botão desenhado *PASSAR A VEZ* menor
   no canto direito, inteiro (v45/v47, prévia aprovada; o

@@ -460,8 +460,80 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   font-size: .72rem; font-weight: 900; border-radius: 999px;
   padding: .1rem .45rem; text-transform: uppercase; }
 .desconectado { color: #ffb199; font-size: .8rem; }
-.placar-linha { display: flex; align-items: center; gap: .45rem;
-  margin: .45rem 0; font-weight: 600; }
+/* v54: Placar redesenhado (prévia preview-placar aprovada) */
+.modal-placar .modal-caixa { max-width: 440px; border-radius: 26px;
+  padding: 22px 20px 18px; color: #fff7e6;
+  background: linear-gradient(165deg, #4a2a0c, #2c1804 70%);
+  border: 1.5px solid rgba(255, 210, 62, .45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .65),
+    inset 0 1px 0 rgba(255, 240, 214, .18); }
+html[data-tema="claro"] .modal-placar .modal-caixa { color: #3a1c05;
+  background: linear-gradient(165deg, #fff8e7, #ffe9bd 75%);
+  border-color: rgba(194, 65, 12, .4);
+  box-shadow: 0 24px 60px rgba(90, 45, 5, .45), inset 0 1px 0 #fff; }
+.placar-novo h2 { margin: 0; font-size: 30px; letter-spacing: .2px; }
+.placar-sub { margin: 5px 0 16px; font-size: 15px; font-weight: 600;
+  color: #e8d3ae; }
+html[data-tema="claro"] .placar-sub { color: #7c4a1e; }
+.placar-jogador { display: flex; align-items: center; gap: 12px;
+  border-radius: 18px; padding: 13px 14px; margin-top: 10px;
+  background: rgba(255, 247, 230, .07);
+  border: 1px solid rgba(255, 233, 189, .18); }
+html[data-tema="claro"] .placar-jogador {
+  background: rgba(255, 255, 255, .55);
+  border-color: rgba(194, 65, 12, .22); }
+.placar-jogador.lider {
+  background: linear-gradient(120deg, rgba(255, 210, 62, .20),
+    rgba(255, 210, 62, .05));
+  border-color: rgba(255, 210, 62, .65); }
+html[data-tema="claro"] .placar-jogador.lider {
+  background: linear-gradient(120deg, rgba(255, 210, 62, .45),
+    rgba(255, 210, 62, .12));
+  border-color: rgba(180, 83, 9, .55); }
+.placar-jogador .cor-bolinha { width: 26px; height: 26px;
+  border-width: 2.5px; border-color: rgba(255, 247, 230, .9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+html[data-tema="claro"] .placar-jogador .cor-bolinha {
+  border-color: #fff; }
+.placar-quem { flex: 1; min-width: 0; }
+.placar-nome { font-size: 19px; font-weight: 900; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.placar-voce { font-size: 14px; font-weight: 700; opacity: .75; }
+.placar-vitorias { margin-top: 2px; font-size: 14px; font-weight: 700;
+  color: #e8d3ae; }
+html[data-tema="claro"] .placar-vitorias { color: #7c4a1e; }
+.placar-falta { display: inline-block; margin-top: 7px;
+  font-size: 12.5px; font-weight: 900; border-radius: 999px;
+  padding: 3px 10px; background: rgba(255, 247, 230, .12);
+  color: #fff0d6; }
+html[data-tema="claro"] .placar-falta {
+  background: rgba(194, 65, 12, .12); color: #7c2d12; }
+.placar-jogador.lider .placar-falta { background: #ffd23e;
+  color: #3a1c05; }
+.placar-estrelas { flex: none; text-align: center; }
+.placar-slots { font-size: 34px; line-height: 1; letter-spacing: 3px; }
+.estrela-cheia { color: #ffd23e;
+  text-shadow: 0 0 14px rgba(255, 210, 62, .85),
+    0 2px 3px rgba(0, 0, 0, .45); }
+.estrela-vazia { color: rgba(255, 240, 214, .30); }
+html[data-tema="claro"] .estrela-vazia { color: rgba(124, 74, 30, .30); }
+.placar-de2 { margin-top: 3px; font-size: 13px; font-weight: 900;
+  color: #e8d3ae; }
+html[data-tema="claro"] .placar-de2 { color: #7c4a1e; }
+.placar-historico { margin-top: 16px;
+  border-top: 1px dashed rgba(255, 233, 189, .35); padding-top: 12px;
+  font-size: 14.5px; font-weight: 700; line-height: 1.65;
+  color: #e8d3ae; }
+html[data-tema="claro"] .placar-historico {
+  border-top-color: rgba(194, 65, 12, .35); color: #7c4a1e; }
+.placar-historico b { color: #fff7e6; }
+html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
+.placar-fechar { display: block; margin: 16px auto 0; }
+@media (max-width: 370px) {
+  .modal-placar .modal-caixa { padding: 18px 14px 14px; }
+  .placar-nome { font-size: 17px; }
+  .placar-slots { font-size: 29px; }
+}
 
 /* formação ativa no centro */
 .centro { position: relative; z-index: 40; display: flex;
