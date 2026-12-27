@@ -35,7 +35,8 @@
  * (nem outra trinca de 16 empata: a resposta precisa superar) —
  * o dono ganha a disputa e o próximo só pode passar. Formação
  * superada: o dono recolhe
- * e ESTOURA cada carta (sobe de nível; Nível 4 sai definitivamente).
+ * e ESTOURA cada carta (sobe de nível; quem já está no Nível 4
+ * continua curinga e volta pra dentro da Panela, reutilizável).
  * Um passe encerra a disputa: quem passa traz uma carta de fora para
  * dentro NO MESMO NÍVEL, sem estourar/evoluir (manual pág. 08/18:
  * "Ela volta para dentro, no mesmo nível"; curinga N4 nunca volta;
@@ -370,8 +371,10 @@
    * Carta na mão: {uid, deck, idx, nivel}. uid é único na partida
    * ('d<par>c<idx>'): com 4+ há decks repetidos e o mesmo idx existe
    * em decks diferentes, mas cartas nunca mudam de dono nem de deck.
-   * Cada jogador guarda dentro/fora/saiu (saiu = estourou no N4 e
-   * saiu definitivamente, nunca volta). A formação ativa guarda as
+   * Cada jogador guarda dentro/fora; `saiu` é só legado de
+   * partidas salvas até a v62 (curinga vencido que sumia) — o
+   * sanitizeState devolve essas cartas pra dentro e limpa a lista.
+   * A formação ativa guarda as
    * cartas apresentadas (fora da mão do dono enquanto estão na mesa)
    * com os valores declarados. */
   var MAX_JOGADORES = 20;
@@ -467,17 +470,13 @@
     state.currentIdx = state.starterIdx;
     state.phase = 'playing';
   }
-  /* Estoura uma carta: sobe um nível. No N4, sai definitivamente
-     (vai para `saiu` do dono e nunca volta). Devolve o registro do
-     estouro p/ animação, ou null se a carta não estava onde devia. */
+  /* Estoura uma carta e ela volta pra dentro da Panela do dono:
+     sobe um nível; quem já está no Nível 4 continua curinga
+     (pipoca estourada reutilizável, não sai de vez — v63).
+     Devolve o registro do estouro p/ animação. */
   function estourarCarta(dono, card) {
     var de = card.nivel;
-    if (de >= 4) {
-      dono.saiu.push(card);
-      return { uid: card.uid, deck: card.deck, idx: card.idx,
-        de: 4, para: null, saiu: true };
-    }
-    card.nivel = de + 1;
+    card.nivel = Math.min(4, de + 1);
     dono.dentro.push(card);
     return { uid: card.uid, deck: card.deck, idx: card.idx,
       de: de, para: card.nivel, saiu: false };
@@ -629,7 +628,7 @@
               : 'A formação precisa superar a que está na mesa.');
         }
         /* formação anterior superada: o dono recolhe e estoura cada
-           carta (sobe de nível; N4 sai definitivamente) */
+           carta pra dentro da Panela (N4 continua curinga) */
         var superouId = null, estouradas = [];
         if (state.active) {
           var donoAnterior = findPlayer(state, state.active.playerId);
@@ -1209,7 +1208,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 62;
+  var VERSAO_ATUAL = 63;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1245,6 +1244,19 @@
       if (!Array.isArray(p.dentro)) p.dentro = [];
       if (!Array.isArray(p.fora)) p.fora = [];
       if (!Array.isArray(p.saiu)) p.saiu = [];
+      /* v63: curinga vencido não sai de vez. Recupera carta de
+         partida salva/snapshot até a v62 que ficou em `saiu`:
+         volta pra dentro da Panela no Nível 4, sem duplicar. */
+      p.saiu.forEach(function (c) {
+        var jaTem = p.dentro.concat(p.fora).some(function (x) {
+          return x && c && x.uid === c.uid;
+        });
+        if (c && !jaTem) {
+          c.nivel = 4;
+          p.dentro.push(c);
+        }
+      });
+      p.saiu = [];
       p.star = !!p.star;
       if (typeof p.wins !== 'number') p.wins = p.star ? 1 : 0;
     });
@@ -2381,8 +2393,8 @@
     if (ev && ev.kind === 'play' && ev.superouId === ui.myId &&
         ev.estouradas && state.seq !== ui.voltouSeq) {
       /* formação superada: as cartas recolhidas voltam pra dentro
-         (N3 vira curinga N4 e VOLTA pra mão; só sai de vez quem
-         já estava no N4). Borda laranja escuro por 30s em cada
+         (N3 vira curinga N4 e quem já era curinga continua N4,
+         reutilizável). Borda laranja escuro por 30s em cada
          uma que voltou, pra ele achar a que virou curinga no
          leque — ela volta pro fim e pode ficar coberta pelas
          outras que voltaram depois. */
@@ -2592,13 +2604,13 @@
     return p ? p.color : 'azul';
   }
   /* Rótulo da animação, na frente de cada carta: subiu de nível sem
-     virar curinga é "Evoluiu"; só virou curinga (chegou ao Nível 4)
-     — ou já era curinga e saiu de vez — é "Estourou". */
+     virar curinga é "Evoluiu"; virou curinga (chegou ao Nível 4)
+     ou já era curinga e estourou de novo é "Estourou". */
   function rotuloEstouro(e) {
     return e && (e.para === 4 || e.saiu) ? 'Estourou' : 'Evoluiu';
   }
-  /* Animação de estouro: a carta gira 180° (N1→N2, N3→N4) ou vira a
-     face (N2→N3); estourou no N4, ela sai de vez. Mostra a carta no
+  /* Animação de estouro: a carta gira (N1→N2, N3→N4, N4→N4) ou
+     vira a face (N2→N3); curinga volta pra dentro. Mostra a carta no
      nível de antes, anima, e troca para o nível novo no meio. Cada
      carta leva o seu rótulo (Evoluiu/Estourou) na frente dela. */
   function esconderEstouro() {
@@ -2629,13 +2641,13 @@
             rotulo + '</div></div>';
       }).join('') + '</div>' +
       (estouradas.some(function (e) {
-          return e.para === 4 && !e.saiu;
+          return e.de < 4 && e.para === 4;
         })
         ? '<div class="estouro-sub">Virou curinga: voltou ' +
           'para dentro da sua Panela.</div>' : '') +
-      (estouradas.some(function (e) { return e.saiu; })
-        ? '<div class="estouro-sub">Já era curinga: ' +
-          'saiu de vez.</div>' : '');
+      (estouradas.some(function (e) { return e.de === 4; })
+        ? '<div class="estouro-sub">Já era curinga: voltou ' +
+          'para dentro da sua Panela, pra usar de novo.</div>' : '');
     caixa.classList.remove('show');
     void caixa.offsetWidth;
     caixa.classList.add('show');
@@ -4076,17 +4088,19 @@
       'É a única formação insuperável: par de 16, por exemplo, ' +
       'ainda pode receber uma trinca.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
-      'cartas e cada uma sobe de nível (gira ou vira a face): a ' +
-      'animação escreve <em>Evoluiu</em> no topo dela, e só ' +
-      'quando ela vira curinga (Nível 4) escreve <em>Estourou</em> ' +
-      '— e ela volta pra dentro da sua Panela como curinga, pra ' +
-      'usar de novo. Só sai de vez, e nunca volta, a carta que ' +
-      'já estava no Nível 4 quando estourou.</p>' +
+      'cartas pra dentro da Panela e cada uma sobe de nível ' +
+      '(gira ou vira a face): a animação escreve <em>Evoluiu</em> ' +
+      'no topo dela; quando ela vira curinga (Nível 4), ou já ' +
+      'era curinga e é superada, escreve <em>Estourou</em>. Nos ' +
+      'dois casos ela volta pra dentro da sua Panela como ' +
+      'curinga, pra usar de novo — curinga vencido não sai ' +
+      'de vez.</p>' +
       '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
       'uma carta de fora para dentro, no mesmo nível, sem ' +
-      'estourar nem evoluir — ela só volta (curinga nunca ' +
-      'volta; sem carta elegível fora, evolui/estoura uma de ' +
-      'dentro). Pra escolher a que volta, arraste a carta de ' +
+      'estourar nem evoluir — ela só volta (curinga de fora ' +
+      'nunca volta; sem carta elegível fora, evolui/estoura ' +
+      'uma de dentro — se for curinga, continua dentro como ' +
+      'curinga). Pra escolher a que volta, arraste a carta de ' +
       'fora pra cima, como pede a seta, e toque em VOLTAR ESTA ' +
       'CARTA DA PANELA. O dono da formação põe aquelas cartas ' +
       'fora, sem mudar de nível, e abre-se uma nova disputa.</p>' +

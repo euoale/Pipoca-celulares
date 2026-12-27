@@ -81,12 +81,15 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   respeitar a Escalada); demorando com a formação jogável, ele
   pisca aos 10, 20 e 30 segundos e para (mudar a escolha reinicia
   o relógio; reduced-motion sem piscada).
-- Formação superada: o dono recolhe e cada carta sobe de nível, com
-  animação girando/virando e a palavra **no topo de cada carta**:
-  subiu sem virar curinga, escreve *Evoluiu*; só quando vira curinga
-  (Nível 4) escreve *Estourou* (duas juntas, cada uma com a sua).
-  Virar curinga (N3→N4) volta pra dentro da Panela pra usar de
-  novo; estourar já no Nível 4 sai definitivamente e nunca volta.
+- Formação superada: o dono recolhe pra dentro da Panela e cada
+  carta sobe de nível, com animação girando/virando e a palavra
+  **no topo de cada carta**: subiu sem virar curinga, escreve
+  *Evoluiu*; quando vira curinga (Nível 4), ou já era curinga e
+  é superada, escreve *Estourou* (duas juntas, cada uma com a
+  sua). Nos dois casos volta pra dentro como curinga, pra usar
+  de novo — curinga vencido não sai de vez (v63; carta presa no
+  legado `saiu` de partida salva até a v62 é recuperada pra
+  dentro pelo `sanitizeState`, sem duplicar).
   As cartas recolhidas da formação superada ficam com borda
   laranja escuro por 30s pra serem achadas no leque.
 - **Trinca de 16 é insuperável** (manual págs. 4–6: a resposta
@@ -102,8 +105,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   rodada na hora, sem passe.
 - **Um passe encerra a disputa**: quem passa escolhe uma carta de
   fora para voltar para dentro **no mesmo nível, sem estourar nem
-  evoluir** (manual pág. 08/18; curinga nunca volta;
-  sem carta elegível fora, estoura uma de dentro à escolha dele).
+  evoluir** (manual pág. 08/18; curinga de fora nunca volta;
+  sem carta elegível fora, estoura uma de dentro à escolha dele —
+  se for curinga, continua dentro como curinga).
   A escolha (v50, prévia preview-voltar-carta aprovada): as de
   fora abrem em leque com uma seta gordinha opaca pedindo
   *arraste pra cima* (frase com contorno leve em cada letra,
@@ -256,7 +260,7 @@ node tests/test.js
 ```
 
 `tests/test.js` cobre hierarquia, escalada, sequência sem volta,
-declarar N3/N4, estouro inclusive N4 saindo, passar
+declarar N3/N4, estouro inclusive N4 voltando pra dentro, passar
 voltando/escolhendo/sem elegível estourando, fim de disputa e
 abridor (2 e 4+), formação insuperável (trinca de 16,
 com/sem escalada e passe de quem perdeu), vitória/estrela/2ª vitória, par/ímpar pra começar
