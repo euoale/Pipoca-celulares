@@ -350,7 +350,8 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   margin-top: 12px; padding: 2px 2px 0; }
 /* v45: PASSAR A VEZ desenhado, menor, no canto direito */
 .botao.passar.topo {
-  width: auto; flex: none; margin: 0; padding: 0;
+  width: auto; flex: 0 0 auto; margin-left: auto; margin-top: 0;
+  margin-bottom: 0; padding: 0;
   background: none; border: none; line-height: 0;
   visibility: visible; cursor: pointer;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45));
@@ -381,11 +382,19 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
       drop-shadow(0 0 10px rgba(255, 210, 62, .95))
       drop-shadow(0 6px 16px rgba(234, 88, 12, .8)); }
 }
-/* v45: Rodada menor, itálica e discreta; Vez de NOME no meio */
-.rodada-info { font-size: 15px; font-weight: 600;
-  font-style: italic; white-space: nowrap; color: #d8c3a5; }
-.vez-info { flex: 1; text-align: center; font-size: 19px;
-  font-weight: 800; color: #ffe9bd; white-space: nowrap; }
+/* v47: Rodada menor, itálica e discreta no MEIO do cabeçalho;
+   Vez de NOME à esquerda, cedendo espaço (min-width:0 +
+   reticências) pra nome longo não cortar o PASSAR A VEZ */
+.rodada-info { position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%); font-size: 15px;
+  font-weight: 600; font-style: italic; white-space: nowrap;
+  color: rgba(255, 240, 214, .82);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  pointer-events: none; }
+.vez-info { flex: 1; min-width: 0; text-align: left;
+  font-size: min(19px, 4.6vw); font-weight: 800;
+  color: #ffe9bd; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
 .vez-info .sua-vez {
   display: inline-block; visibility: visible;
   text-shadow: 0 0 12px rgba(232, 93, 4, .75);
@@ -470,8 +479,8 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 /* Jogar ao lado das cartas escolhidas; demorando, pisca aos
    10/20/30s e para (delay negativo no HTML retoma a fase no
    redesenho, sem reiniciar) */
-/* v45: JOGAR desenhado justo em volta da palavra (letras do
-   mesmo tamanho do PASSAR A VEZ, menos espaço sobrando) */
+/* v45/v47: JOGAR desenhado justo em volta da palavra, um
+   pouco maior (88px, prévia aprovada) */
 .botao.jogar.ao-lado {
   width: auto; flex: none; margin: 0; padding: 0;
   background: none; border: none; line-height: 0;
@@ -481,7 +490,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 .botao.jogar.ao-lado:active { transform: scale(.96); }
 .botao.jogar.ao-lado .botao-img {
-  width: min(17.5vw, 73px); height: auto; display: block;
+  width: min(21vw, 88px); height: auto; display: block;
 }
 .botao.jogar.ao-lado:disabled {
   cursor: not-allowed; opacity: .42; box-shadow: none;
@@ -914,17 +923,14 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .panela-carta { width: min(18.9vw, 76px, 8.4dvh); bottom: 18px; }
   .fora-leque .carta.fora-atras { width: min(18.9vw, 76px, 8.4dvh);
     bottom: 20px; }
-  .vez-info { font-size: 17px; }
   .rodada-info { font-size: 14px; }
 }
 @media (max-width: 400px) {
   .rodada-info { font-size: 14px; }
-  .vez-info { font-size: 16px; }
   .linha-vez { gap: 7px; }
 }
 @media (max-width: 340px) {
   .rodada-info { font-size: 13px; }
-  .vez-info { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .carta.estourando.girando, .carta.estourando.virando,
@@ -1271,7 +1277,7 @@ html[data-tema="claro"] .cor-bolinha {
 html[data-tema="claro"] .cor-opcao.atual {
   border-color: var(--laranja-escuro);
   box-shadow: 0 0 0 2px rgba(200, 95, 6, .35); }
-html[data-tema="claro"] .rodada-info { color: #7c4a1e; }
+html[data-tema="claro"] .rodada-info { color: rgba(255, 240, 214, .9); }
 html[data-tema="claro"] .vez-info { color: #5c2e04; }
 html[data-tema="claro"] .estrela { color: #c9930a;
   text-shadow: 0 0 8px rgba(255, 198, 26, .7); }
@@ -1379,6 +1385,7 @@ body.na-inicio .cabecalho {
 }
 body.na-inicio .cabecalho::before { display: none; }
 body.na-inicio .cabecalho-titulo,
+body.na-inicio .rodada-info,
 body.na-inicio .status-bolinha,
 body.na-inicio #convite-botao,
 body.na-inicio #placar-botao { display: none; }
