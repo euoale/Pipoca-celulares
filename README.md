@@ -174,9 +174,14 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   uma vez por rodada, reconexão não repete). Declarando um
   valor na sua vez, a área de declaração vira caixa sólida na
   frente e a mão passa atrás dela apagada (como se a luz
-  tivesse desligado nas cartas) e levemente embaçada, sem
-  toque, só nesse momento; esperando o outro, a mão fica
-  normal (v61, prévia preview-declarar-foco aprovada). A mesa tem a
+  tivesse desligado nas cartas) e levemente embaçada, só
+  nesse momento — mas a mão continua tocável pra seguir
+  escolhendo as outras cartas em qualquer ordem (v67:
+  começar pela carta de declarar, ex. Nível 3 declarando 15
+  contra par de 16, não trava os outros dois 15 da trinca;
+  o aviso de que não supera só sai com a seleção completa);
+  esperando o outro, a mão fica normal (v61, prévia
+  preview-declarar-foco aprovada). A mesa tem a
   altura medida do `visualViewport` (`--altura-visivel`, com
   `100dvh` de reserva) e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra

@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 66;
+  var VERSAO_ATUAL = 67;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4110,7 +4110,8 @@
       'impressos (Nível 3) declara um deles; curinga (Nível 4) ' +
       'declara qualquer valor de 1 a 16. Enquanto você declara, ' +
       'a sua mão fica atrás da área de declaração, apagada e ' +
-      'levemente embaçada. O Jogar só habilita se ' +
+      'levemente embaçada, mas dá pra continuar escolhendo as ' +
+      'outras cartas em qualquer ordem. O Jogar só habilita se ' +
       'a formação superar a da mesa.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
@@ -4593,7 +4594,9 @@
      declarar, a área de declaração fica na frente (caixa
      sólida) e a mão passa atrás dela, apagada como se a luz
      tivesse desligado e levemente embaçada, só nesse
-     momento; esperando o outro, a mão fica normal */
+     momento, mas continua tocável (v67: montar a formação
+     em qualquer ordem — começar pela carta de declarar não
+     trava as outras); esperando o outro, a mão fica normal */
   function declarandoAtivo(view) {
     return !!view && view.phase === 'playing' &&
       minhaVez(view) && !ativaInsuperavel(view) &&
@@ -4987,6 +4990,15 @@
     if (!minhaVez(view)) return '<p class="acoes-dica"></p>';
     var f = selecaoFormacao(view);
     var ativa = formacaoAtiva(view);
+    /* montando a formação (v67): com 1–2 cartas escolhidas e
+       ainda podendo subir outra, nada de aviso de que não
+       supera / não é formação — ele pode estar a caminho de
+       uma trinca (ex.: declarar 15 na carta de Nível 3 contra
+       par de 16 e depois subir os outros dois 15). O aviso
+       só sai com a seleção completa: 3 cartas ou todas as
+       de dentro. */
+    var selecaoCompleta = ui.selecionadas.length >= 3 ||
+      ui.selecionadas.length >= view.you.dentro.length;
     var dica = '';
     if (ativaInsuperavel(view)) {
       var opcoesPassar = view.passOptions || { tipo: 'nada' };
@@ -5003,18 +5015,18 @@
             : 'Você passa sem trazer carta.';
     } else if (!view.you.dentro.length) {
       dica = 'Sem Pipoca dentro: você só pode passar.';
-    } else if (ui.selecionadas.length && !f &&
+    } else if (selecaoCompleta && ui.selecionadas.length && !f &&
         !ui.selecionadas.some(function (s) {
           return s.declared == null;
         })) {
       /* falta declarar valor não é frase daqui: as linhas de
          declarar embaixo das escolhidas já mostram isso */
       dica = '<span class="fraco">Isso não é uma formação</span>';
-    } else if (f && !ativa && view.escalada && f.qtd > 1 &&
-        !selecaoEsvazia(view)) {
+    } else if (selecaoCompleta && f && !ativa && view.escalada &&
+        f.qtd > 1 && !selecaoEsvazia(view)) {
       dica = 'Com Escalada, quem abre a disputa começa com ' +
         'uma carta só.';
-    } else if (f && ativa &&
+    } else if (selecaoCompleta && f && ativa &&
         !superaFormacao(f, ativa, view.escalada,
           selecaoEsvazia(view))) {
       dica = view.escalada && compareFormation(f, ativa) > 0

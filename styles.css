@@ -643,8 +643,11 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
    aprovada): na sua vez a declaração vira caixa sólida na
    frente (z 40) e a mão sobe pra trás dela apagada — como
    se a luz tivesse desligado nas cartas — e levemente
-   embaçada, sem toque, só enquanto declara; esperando o
-   outro (linhas desabilitadas), a mão fica normal */
+   embaçada, só enquanto declara — mas a mão continua
+   tocável (v67): dá pra seguir escolhendo as outras cartas
+   da formação em qualquer ordem, mesmo começando por uma
+   de declarar; esperando o outro (linhas desabilitadas),
+   a mão fica normal */
 .declarar-embaixo:not(.esperando) {
   background: rgba(58, 28, 5, .96);
   border: 1.5px solid rgba(255, 210, 62, .4);
@@ -663,8 +666,7 @@ html[data-tema="claro"]
 .mao-leque-wrap.declarar-foco {
   margin-top: -64px; z-index: 1; opacity: .9;
   filter: blur(1.7px) brightness(.5) saturate(.42)
-    contrast(.92);
-  pointer-events: none; }
+    contrast(.92); }
 .mao-leque-wrap.declarar-foco .carta.na-mao { bottom: 26px; }
 html[data-tema="claro"] .mao-leque-wrap.declarar-foco {
   filter: blur(1.7px) brightness(.58) saturate(.42)
