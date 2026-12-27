@@ -55,14 +55,17 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   maior número, **não dá a volta** — 16 é o maior).
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
-  qualquer 1–16) ou passe. Nível 3 declara tocando num dos dois
-  valores (liga/desliga: tocar de novo desclica). O curinga declara
-  no **pop-up do curinga**: tocar num curinga escolhido abre uma
-  janela com todos os curingas escolhidos (abas/miniaturas),
-  barrinha horizontal numerada pra declarar cada valor e um OK
-  só que fecha e aplica (sem selo na carta — a legenda da
-  formação embaixo já diz; Jogar acende se superar). “Limpar este” desclica o curinga aberto; fechar sem
-  OK não declara nada. Seleção manual; o botão **Jogar fica ao
+  qualquer 1–16) ou passe. Declarar é de **um jeito só** (v46):
+  tocar em qualquer carta escolhida que precisa declarar abre
+  **uma tela suspensa** com todas as que precisam declarar, da
+  esquerda pra direita (abas/miniaturas) — Nível 3 escolhe um
+  dos dois valores impressos (liga/desliga: tocar de novo
+  desclica), curinga declara na barrinha horizontal numerada —
+  sem sair da tela, e um OK só fecha e aplica o valor de cada
+  uma (sem selo na carta — a legenda da formação embaixo já
+  diz; Jogar acende se superar). “Limpar este” desclica a carta
+  aberta; fechar sem OK não declara nada. Os chips “Declarar:”
+  embaixo das escolhidas saíram. Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão
   **Passar fica no topo**, na linha da rodada/vez) e **só
   habilita** se a formação superar a ativa (e

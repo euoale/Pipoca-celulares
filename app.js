@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 45;
+  var VERSAO_ATUAL = 46;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45):
      PASSAR A VEZ menor à direita e JOGAR justo em volta da
@@ -1636,7 +1636,7 @@
     insuperavelAbriu: '', // chave cuja ação de passar já abriu sozinha
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
-    curingaPopup: null, // {atualUid, rascunho:{uid:valor|null}}
+    declararPopup: null, // {atualUid, rascunho:{uid:valor|null}}
     vencedorEl: null,   // nó persistente da animação de vencedor
     vencedorTimers: [], // etapas da panela (redesenho não reinicia)
     vencedorPronta: false, // nome já apareceu: tocar fecha
@@ -1703,7 +1703,7 @@
   function closeModal() {
     stopScanner();
     ui.conviteAberto = false;
-    ui.curingaPopup = null; /* fechar sem OK: rascunho descartado */
+    ui.declararPopup = null; /* fechar sem OK: rascunho descartado */
     $modal.className = 'modal';
     $modal.innerHTML = '';
   }
@@ -3742,17 +3742,17 @@
       'Jogar fica ao lado das cartas escolhidas e só habilita se ' +
       'a formação superar a da mesa (demorando, ele pisca aos 10, ' +
       '20 e 30 segundos) — ou passe pelo botão PASSAR A VEZ no ' +
-      'canto direito do topo. Declare um ' +
-      'dos dois valores impressos tocando nele; tocando de novo, ' +
-      'ele desclica e fica sem nenhum, pra pensar de novo. O ' +
-      'curinga vale qualquer número de 1 a 16: toque num ' +
-      'curinga escolhido e abre uma janela com todos os ' +
-      'curingas escolhidos — troque de um para outro nas ' +
-      'miniaturas, declare cada valor na barrinha numerada e ' +
-      'dê um OK só e o Jogar acende se a formação superar. ' +
-      '“Limpar este” desclica ' +
-      'o curinga aberto; fechar a janela sem OK não declara ' +
-      'nada.</p>' +
+      'canto direito do topo. Declarar é de um jeito só: toque ' +
+      'em qualquer carta escolhida que precisa declarar e abre ' +
+      'uma tela suspensa com todas as que precisam declarar, ' +
+      'da esquerda pra direita — troque de uma pra outra nas ' +
+      'miniaturas sem sair da tela: carta de dois valores ' +
+      'impressos escolhe um deles (tocando de novo, desclica), ' +
+      'o curinga vale qualquer número de 1 a 16 na barrinha ' +
+      'numerada. Declare o valor de cada uma e dê um OK só: o ' +
+      'Jogar acende se a formação superar. “Limpar este” ' +
+      'desclica a carta aberta; fechar a tela sem OK não ' +
+      'declara nada.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
       'jogo mostra a jogada, declara que o dono ganhou a disputa e ' +
@@ -4198,41 +4198,45 @@
   /* área da frente: cartas escolhidas lá em cima, visíveis;
      arrastar uma pra baixo desiste e ela volta pro leque */
 
-  /* Curinga escolhido: sem selo na carta (a legenda da
-     formação embaixo já diz; sem declarar, pulsa convidando
-     o toque). Tocar abre UM pop-up com
-     todos os curingas escolhidos (abas/miniaturas), barrinha
-     horizontal numerada opção A pra declarar cada um, um OK
-     só fecha e aplica; "Limpar este" desclica o aberto;
-     ✕/fora fecha sem declarar (rascunho descartado). */
-  function curingasEscolhidos(view) {
+  /* Declarar é UMA forma só (v46): tocar em qualquer carta
+     escolhida que precisa declarar (Nível 3 ou curinga) abre
+     UMA tela suspensa com todas as que precisam declarar, na
+     ordem da esquerda pra direita (abas/miniaturas) — Nível 3
+     escolhe um dos dois valores impressos, curinga declara
+     1–16 na barrinha numerada — sem sair da tela, um OK só
+     fecha e aplica cada valor. Sem selo na carta (a legenda
+     da formação embaixo já diz; sem declarar, pulsa
+     convidando o toque). "Limpar este" desclica a aberta;
+     ✕/fora fecha sem declarar (rascunho descartado). Os
+     chips "Declarar:" embaixo das escolhidas saíram. */
+  function cartasDeclararEscolhidas(view) {
     var dentro = {};
     view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
     return ui.selecionadas.filter(function (sel) {
-      return dentro[sel.uid] && dentro[sel.uid].nivel === 4;
+      return dentro[sel.uid] && dentro[sel.uid].nivel >= 3;
     }).map(function (sel) {
       return { sel: sel, carta: dentro[sel.uid] };
     });
   }
-  function abrirCuringaPopup(uid) {
+  function abrirDeclararPopup(uid) {
     if (!ui.view || !minhaVez(ui.view) || ui.animando ||
         ui.foraAberta || ativaInsuperavel(ui.view)) return;
-    var curingas = curingasEscolhidos(ui.view);
-    if (!curingas.length) return;
+    var cartas = cartasDeclararEscolhidas(ui.view);
+    if (!cartas.length) return;
     var rascunho = {};
-    curingas.forEach(function (c) {
+    cartas.forEach(function (c) {
       rascunho[c.sel.uid] = c.sel.declared;
     });
-    ui.curingaPopup = {
-      atualUid: curingas.some(function (c) {
+    ui.declararPopup = {
+      atualUid: cartas.some(function (c) {
         return c.sel.uid === uid;
-      }) ? uid : curingas[0].sel.uid,
+      }) ? uid : cartas[0].sel.uid,
       rascunho: rascunho
     };
-    openModal(curingaPopupHtml(), 'modal-curinga');
+    openModal(declararPopupHtml(), 'modal-declarar');
   }
-  function curingaPopupForma() {
-    var pop = ui.curingaPopup;
+  function declararPopupForma() {
+    var pop = ui.declararPopup;
     if (!pop || !ui.view) return { texto: '', supera: false };
     var declarados = ui.selecionadas.map(function (sel) {
       return sel.uid in pop.rascunho
@@ -4256,16 +4260,17 @@
         'carta só.'
       : formacaoTexto(f) + ' não supera', supera: false };
   }
-  function curingaPopupHtml() {
-    var pop = ui.curingaPopup;
-    var curingas = curingasEscolhidos(ui.view);
-    var abas = curingas.map(function (c) {
+  function declararPopupHtml() {
+    var pop = ui.declararPopup;
+    var cartas = cartasDeclararEscolhidas(ui.view);
+    var abas = cartas.map(function (c) {
       var v = pop.rascunho[c.sel.uid];
       return '<button type="button" class="curinga-aba' +
         (c.sel.uid === pop.atualUid ? ' ativa' : '') +
         (v != null ? ' declarada' : '') +
-        '" data-action="curinga-aba" data-uid="' +
-        esc(c.sel.uid) + '" aria-label="Curinga' +
+        '" data-action="declarar-aba" data-uid="' +
+        esc(c.sel.uid) + '" aria-label="' +
+        (c.carta.nivel === 4 ? 'Curinga' : 'Carta') +
         (v != null ? ', vale ' + v : ', sem declarar') + '">' +
         cartaHtml(c.carta, { classe: 'curinga-aba-carta',
           declared: v }) +
@@ -4281,40 +4286,56 @@
     }
     var atual = pop.rascunho[pop.atualUid];
     var pctAtual = atual == null ? 0 : (atual - 1) / 15 * 100;
-    var forma = curingaPopupForma();
+    var cartaAtual = cartas.filter(function (c) {
+      return c.sel.uid === pop.atualUid;
+    })[0];
+    var ehCuringa = !cartaAtual || cartaAtual.carta.nivel === 4;
+    var controle = ehCuringa
+      ? '<div class="curinga-barra" role="slider" tabindex="0" ' +
+        'aria-label="Valor do curinga, de 1 a 16" ' +
+        'aria-valuemin="1" aria-valuemax="16"' +
+        (atual != null ? ' aria-valuenow="' + atual + '"' : '') +
+        '><span class="curinga-trilho"></span>' +
+        '<span class="curinga-preenchido" style="width:' +
+        pctAtual + '%"></span>' + marcas +
+        '<span class="curinga-bolinha" style="left:' + pctAtual +
+        '%">' + (atual == null ? '?' : atual) + '</span></div>' +
+        '<div class="curinga-extremos" aria-hidden="true">' +
+        '<span>1</span><span>16</span></div>'
+      : '<div class="declarar-valores" role="group" ' +
+        'aria-label="Um dos dois valores impressos">' +
+        cardValues(cartaAtual.carta.idx).n3.map(function (valor) {
+          return '<button type="button" class="declarar-valor' +
+            (atual === valor ? ' escolhida' : '') +
+            '" data-action="declarar-valor" data-valor="' + valor +
+            '" aria-pressed="' +
+            (atual === valor ? 'true' : 'false') + '">' + valor +
+            '</button>';
+        }).join('') + '</div>';
+    var forma = declararPopupForma();
     return '<button type="button" class="curinga-fechar" ' +
-      'data-action="curinga-fechar" aria-label="Fechar sem ' +
+      'data-action="declarar-fechar" aria-label="Fechar sem ' +
       'declarar">✕</button>' +
-      '<h2>Valor do curinga</h2>' +
+      '<h2>Declarar valor</h2>' +
       '<div class="curinga-abas">' + abas + '</div>' +
       '<div class="curinga-num-grande" aria-hidden="true">' +
       (atual == null ? '?' : atual) + '</div>' +
       '<p class="curinga-forma' + (forma.supera ? '' : ' nao') +
       '" role="status">' + esc(forma.texto) + '</p>' +
-      '<div class="curinga-barra" role="slider" tabindex="0" ' +
-      'aria-label="Valor do curinga, de 1 a 16" ' +
-      'aria-valuemin="1" aria-valuemax="16"' +
-      (atual != null ? ' aria-valuenow="' + atual + '"' : '') +
-      '><span class="curinga-trilho"></span>' +
-      '<span class="curinga-preenchido" style="width:' +
-      pctAtual + '%"></span>' + marcas +
-      '<span class="curinga-bolinha" style="left:' + pctAtual +
-      '%">' + (atual == null ? '?' : atual) + '</span></div>' +
-      '<div class="curinga-extremos" aria-hidden="true">' +
-      '<span>1</span><span>16</span></div>' +
+      controle +
       '<div class="curinga-acoes">' +
       '<button type="button" class="botao fantasma ' +
-      'curinga-limpar" data-action="curinga-limpar">' +
+      'curinga-limpar" data-action="declarar-limpar">' +
       'Limpar este</button>' +
       '<button type="button" class="botao curinga-ok" ' +
-      'data-action="curinga-ok">OK</button></div>';
+      'data-action="declarar-ok">OK</button></div>';
   }
   /* redesenha só o miolo do pop-up (arrasto na barrinha não
      recria o modal nem perde o gesto) */
-  function desenharCuringaPopup() {
-    if (!ui.curingaPopup) return;
+  function desenharDeclararPopup() {
+    if (!ui.declararPopup) return;
     var caixa = $modal.querySelector('.modal-caixa');
-    if (caixa) caixa.innerHTML = curingaPopupHtml();
+    if (caixa) caixa.innerHTML = declararPopupHtml();
   }
   function escolhidasHtml(view) {
     if (!minhaVez(view) && !ui.selecionadas.length) return '';
@@ -4326,20 +4347,21 @@
     var miolo = cartas.length
       ? cartas.map(function (s, j) {
           var giro = (j - (cartas.length - 1) / 2) * 4;
-          var curinga = dentro[s.uid].nivel === 4 &&
+          var declarar = dentro[s.uid].nivel >= 3 &&
             minhaVez(view) && !ativaInsuperavel(view);
           return cartaHtml(dentro[s.uid], {
-            classe: 'escolhida' + (curinga
-              ? ' curinga-escolhida' +
+            classe: 'escolhida' + (declarar
+              ? ' declarar-escolhida' +
                 (s.declared == null ? ' sem-declarar' : '')
               : ''),
             selecionada: true,
             declared: s.declared,
             extraAttrs: ' style="transform:rotate(' + giro +
               'deg);z-index:' + (10 + j) + '"' +
-              (curinga
+              (declarar
                 ? ' tabindex="0" role="button" aria-label="' +
-                  'Curinga' + (s.declared != null
+                  (dentro[s.uid].nivel === 4 ? 'Curinga' : 'Carta') +
+                  (s.declared != null
                     ? ' vale ' + s.declared : ' sem declarar') +
                   ' — toque para declarar o valor"'
                 : '')
@@ -4386,33 +4408,6 @@
       'aria-label="Cartas escolhidas">' +
       '<div class="escolhidas">' + miolo + '</div>' +
       botaoJogar + '</section>';
-  }
-  function declararHtml(view) {
-    /* declarar um dos dois valores impressos (Nível 3), em chips
-       liga/desliga sem rótulo de nível; o curinga declara na
-       pop-up do curinga (abrirCuringaPopup) */
-    var partes = [];
-    ui.selecionadas.forEach(function (s) {
-      var carta = view.you.dentro.filter(function (c) {
-        return c.uid === s.uid;
-      })[0];
-      if (!carta || carta.nivel !== 3) return;
-      var opcoes = cardValues(carta.idx).n3;
-      partes.push('<span class="declarar-grupo">' +
-        '<span class="declarar-rotulo">' +
-        'Declarar:' +
-        '</span>' +
-        opcoes.map(function (valor) {
-          return '<button type="button" class="declarar-opcao' +
-            (s.declared === valor ? ' escolhida' : '') +
-            '" data-action="declarar" data-uid="' + esc(s.uid) +
-            '" data-valor="' + valor + '" aria-pressed="' +
-            (s.declared === valor ? 'true' : 'false') + '">' + valor +
-            '</button>';
-        }).join('') + '</span>');
-    });
-    return partes.length
-      ? '<div class="declarar-linha">' + partes.join('') + '</div>' : '';
   }
   /* geometria do leque da prévia: arco contido na tela — a carta
      da esquerda e a da direita nunca saem nem somem */
@@ -4801,8 +4796,6 @@
       formacaoAtivaHtml(view) +
       fimHtml(view) +
       escolhidasHtml(view) +
-      (minhaVez(view) && !ativaInsuperavel(view)
-        ? declararHtml(view) : '') +
       statusHtml(view) +
       maoHtml(view) +
       '</section>' +
@@ -5431,9 +5424,9 @@
       render();
       voarClone(v.clone, elDoLeque(a.uid));
     } else if (Math.abs(a.dx) < 7 && Math.abs(a.dy) < 7 &&
-        a.el.classList.contains('curinga-escolhida')) {
+        a.el.classList.contains('declarar-escolhida')) {
       render();
-      abrirCuringaPopup(a.uid); /* toque no curinga: pop-up */
+      abrirDeclararPopup(a.uid); /* toque: tela de declarar */
     } else {
       render();
     }
@@ -5465,11 +5458,11 @@
   }
   function moverBarraCuringa(ev) {
     if (!arrastoBarra || ev.pointerId !== arrastoBarra.id ||
-        !ui.curingaPopup) return;
+        !ui.declararPopup) return;
     ev.preventDefault();
-    ui.curingaPopup.rascunho[ui.curingaPopup.atualUid] =
+    ui.declararPopup.rascunho[ui.declararPopup.atualUid] =
       valorBarraCuringa(ev, arrastoBarra.el);
-    desenharCuringaPopup();
+    desenharDeclararPopup();
     reatarBarraCuringa(ev);
   }
   function soltarBarraCuringa(ev) {
@@ -5478,22 +5471,22 @@
     ui.suppressClickUntil = Date.now() + 400;
   }
   function iniciarBarraCuringa(ev, barra) {
-    if (!ui.curingaPopup || arrastoBarra) return;
+    if (!ui.declararPopup || arrastoBarra) return;
     if (ev.button != null && ev.button !== 0) return;
     ev.preventDefault();
     arrastoBarra = { id: ev.pointerId, el: barra };
-    ui.curingaPopup.rascunho[ui.curingaPopup.atualUid] =
+    ui.declararPopup.rascunho[ui.declararPopup.atualUid] =
       valorBarraCuringa(ev, barra);
-    desenharCuringaPopup();
+    desenharDeclararPopup();
     reatarBarraCuringa(ev);
   }
-  /* teclado: barrinha com ←/→ (e ↑/↓); curinga escolhido com
-     Enter/Espaço abre o pop-up */
+  /* teclado: barrinha com ←/→ (e ↑/↓); carta escolhida que
+     precisa declarar, com Enter/Espaço, abre a tela suspensa */
   document.addEventListener('keydown', function (ev) {
     if (!ev.target.closest) return;
     var barra = ev.target.closest('.curinga-barra');
-    if (barra && ui.curingaPopup) {
-      var pop = ui.curingaPopup;
+    if (barra && ui.declararPopup) {
+      var pop = ui.declararPopup;
       var atual = pop.rascunho[pop.atualUid];
       if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ||
           ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
@@ -5503,17 +5496,17 @@
         pop.rascunho[pop.atualUid] = atual == null
           ? (d > 0 ? 1 : 16)
           : Math.max(1, Math.min(16, atual + d));
-        desenharCuringaPopup();
+        desenharDeclararPopup();
         var nova = $modal.querySelector('.curinga-barra');
         if (nova) nova.focus();
       }
       return;
     }
     var escEl = ev.target.closest(
-      '.escolhidas .carta.curinga-escolhida');
+      '.escolhidas .carta.declarar-escolhida');
     if (escEl && (ev.key === 'Enter' || ev.key === ' ')) {
       ev.preventDefault();
-      abrirCuringaPopup(escEl.getAttribute('data-uid'));
+      abrirDeclararPopup(escEl.getAttribute('data-uid'));
     }
   });
   document.addEventListener('pointerdown', function (ev) {
@@ -5655,39 +5648,38 @@
       case 'fechar-evidencia':
         if (!ui.animando) fecharEvidencia(false);
         break;
-      case 'declarar': {
-        if (ativaInsuperavel(ui.view)) break;
-        /* liga/desliga: tocar no mesmo valor desclica e fica sem
-           nenhum, pra pensar de novo; tocar no outro troca */
-        var uidD = el.getAttribute('data-uid');
-        var valorD = Number(el.getAttribute('data-valor'));
-        ui.selecionadas.forEach(function (s) {
-          if (s.uid === uidD) {
-            s.declared = s.declared === valorD ? null : valorD;
-          }
-        });
-        render();
+      case 'declarar-valor': {
+        if (ui.declararPopup) {
+          /* Nível 3 na tela suspensa: tocar no mesmo valor
+             desclica e fica sem nenhum, pra pensar de novo;
+             tocar no outro troca — sem sair da tela */
+          var valorV = Number(el.getAttribute('data-valor'));
+          var popV = ui.declararPopup;
+          popV.rascunho[popV.atualUid] =
+            popV.rascunho[popV.atualUid] === valorV ? null : valorV;
+          desenharDeclararPopup();
+        }
         break;
       }
-      case 'curinga-aba':
-        if (ui.curingaPopup) {
-          ui.curingaPopup.atualUid = el.getAttribute('data-uid');
-          desenharCuringaPopup();
+      case 'declarar-aba':
+        if (ui.declararPopup) {
+          ui.declararPopup.atualUid = el.getAttribute('data-uid');
+          desenharDeclararPopup();
         }
         break;
-      case 'curinga-limpar':
-        if (ui.curingaPopup) {
-          /* desclica só o curinga aberto */
-          ui.curingaPopup.rascunho[ui.curingaPopup.atualUid] = null;
-          desenharCuringaPopup();
+      case 'declarar-limpar':
+        if (ui.declararPopup) {
+          /* desclica só a carta aberta */
+          ui.declararPopup.rascunho[ui.declararPopup.atualUid] = null;
+          desenharDeclararPopup();
         }
         break;
-      case 'curinga-fechar':
+      case 'declarar-fechar':
         closeModal(); /* sem declarar: rascunho descartado */
         break;
-      case 'curinga-ok': {
-        if (ui.curingaPopup) {
-          var rascunhoOk = ui.curingaPopup.rascunho;
+      case 'declarar-ok': {
+        if (ui.declararPopup) {
+          var rascunhoOk = ui.declararPopup.rascunho;
           ui.selecionadas.forEach(function (sel) {
             if (sel.uid in rascunhoOk) {
               sel.declared = rascunhoOk[sel.uid];

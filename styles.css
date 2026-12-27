@@ -519,21 +519,23 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
 }
 
-/* curinga escolhido: sem selo na carta; sem declarar, pulsa
-   convidando o toque que abre o pop-up */
-.escolhidas .carta.curinga-escolhida { cursor: pointer; }
-.escolhidas .carta.curinga-escolhida.sem-declarar {
-  animation: convida-curinga 1.6s ease-in-out infinite; }
-@keyframes convida-curinga {
+/* carta escolhida que precisa declarar (N3/curinga): sem selo;
+   sem declarar, pulsa convidando o toque que abre a tela
+   suspensa de declarar (forma única, v46) */
+.escolhidas .carta.declarar-escolhida { cursor: pointer; }
+.escolhidas .carta.declarar-escolhida.sem-declarar {
+  animation: convida-declarar 1.6s ease-in-out infinite; }
+@keyframes convida-declarar {
   50% { box-shadow: 0 0 0 3px #e85d04,
     0 0 22px rgba(232, 93, 4, .85); } }
-/* pop-up do curinga (preview-curinga-popup-multi): abas com
-   todos os curingas escolhidos + barrinha numerada opção A */
-.modal-curinga .modal-caixa {
+/* tela suspensa de declarar: abas com todas as cartas que
+   precisam declarar, esquerda pra direita; curinga na
+   barrinha numerada, Nível 3 nos dois valores impressos */
+.modal-declarar .modal-caixa {
   position: relative; max-width: 400px;
   background: linear-gradient(180deg, #4a2408, #2a1503);
   border: 2px solid #b45309; }
-.modal-curinga h2 { text-align: center; color: #ffe9bd; }
+.modal-declarar h2 { text-align: center; color: #ffe9bd; }
 .curinga-fechar {
   position: absolute; top: 10px; right: 12px; width: 34px;
   height: 34px; border-radius: 50%;
@@ -596,12 +598,21 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .curinga-acoes { display: flex; gap: 10px; margin-top: 14px; }
 .curinga-acoes .curinga-ok { flex: 1.4; }
 .curinga-acoes .curinga-limpar { flex: 1; }
+.declarar-valores { display: flex; justify-content: center;
+  gap: 16px; margin: 10px 6px 2px; }
+.declarar-valor {
+  min-width: 76px; padding: 14px 0; border-radius: 14px;
+  border: 2px solid #8a5a1e; background: #2e1c08;
+  color: #ffe9bd; font-weight: 900; font-size: 26px;
+  text-align: center; cursor: pointer; }
+.declarar-valor.escolhida {
+  background: #ffb703; border-color: #ffd23e; color: #1d1206; }
 @media (max-height: 700px) {
   .curinga-num-grande { font-size: 58px; }
   .curinga-aba .carta.curinga-aba-carta { width: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .escolhidas .carta.curinga-escolhida.sem-declarar {
+  .escolhidas .carta.declarar-escolhida.sem-declarar {
     animation: none; }
   .curinga-aba { transition: none; }
 }
@@ -753,27 +764,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   font-size: 16px; font-weight: 800; color: #ffe9bd;
   text-align: center; pointer-events: none;
   text-shadow: 0 2px 8px rgba(0, 0, 0, .9), 0 0 3px rgba(0, 0, 0, .9);
-}
-
-/* declarar: chips como na prévia, sem rótulo de nível */
-.declarar-linha {
-  position: relative; z-index: 40;
-  display: flex; flex-direction: column; gap: 5px;
-  align-items: center; margin-top: .4rem;
-}
-.declarar-grupo {
-  display: flex; gap: 6px; align-items: center;
-  flex-wrap: wrap; justify-content: center;
-}
-.declarar-rotulo { font-size: 13px; font-weight: 700; color: #e8d9bd; }
-.declarar-opcao {
-  min-width: 38px; padding: 7px 0; border-radius: 10px;
-  border: 2px solid #8a5a1e; background: #2e1c08;
-  color: #ffe9bd; font-weight: 800; font-size: 15px;
-  text-align: center;
-}
-.declarar-opcao.escolhida {
-  background: #ffb703; border-color: #ffd23e; color: #1d1206;
 }
 
 /* ---------- ações / fim de rodada ---------- */
@@ -1289,11 +1279,6 @@ html[data-tema="claro"] .desconectado { color: #a11c12; }
 html[data-tema="claro"] .centro-vazio { color: #7a5a2e; }
 html[data-tema="claro"] .escolhidas-vazio {
   border-color: rgba(180, 83, 9, .45); color: rgba(180, 83, 9, .6); }
-html[data-tema="claro"] .declarar-rotulo { color: #5c2e04; }
-html[data-tema="claro"] .declarar-opcao {
-  border-color: #c9930a; background: #fff8e7; color: #5c2e04; }
-html[data-tema="claro"] .declarar-opcao.escolhida {
-  background: #ffb703; border-color: #e07b12; color: #1d1206; }
 html[data-tema="claro"] .acoes-dica { color: #5c2e04; }
 html[data-tema="claro"] .acoes-dica .fraco { color: #c2410c; }
 html[data-tema="claro"] .declarar-aviso {
@@ -1334,11 +1319,11 @@ html[data-tema="claro"] .toast {
 html[data-tema="claro"] .botao.passar.topo.piscando {
   animation-name: pisca-passar-claro; }
 
-/* pop-up do curinga no claro: creme pipoca, texto marrom */
-html[data-tema="claro"] .modal-curinga .modal-caixa {
+/* tela de declarar no claro: creme pipoca, texto marrom */
+html[data-tema="claro"] .modal-declarar .modal-caixa {
   background: linear-gradient(180deg, #fff8e7, #ffedc4);
   border-color: #d97706; }
-html[data-tema="claro"] .modal-curinga h2 { color: #7c2d12; }
+html[data-tema="claro"] .modal-declarar h2 { color: #7c2d12; }
 html[data-tema="claro"] .curinga-fechar {
   border-color: rgba(124, 45, 18, .4); color: #7c2d12; }
 html[data-tema="claro"] .curinga-num-grande { color: #c2410c;
@@ -1355,6 +1340,10 @@ html[data-tema="claro"] .curinga-aba-rotulo {
   background: #fff8e7; border-color: #d97706; color: #7c2d12; }
 html[data-tema="claro"] .curinga-aba.declarada
   .curinga-aba-rotulo { background: #c2410c; color: #fff; }
+html[data-tema="claro"] .declarar-valor {
+  border-color: #c9930a; background: #fff8e7; color: #5c2e04; }
+html[data-tema="claro"] .declarar-valor.escolhida {
+  background: #ffb703; border-color: #e07b12; color: #1d1206; }
 
 /* ---------- v36: tela inicial da prévia aprovada ----------
    Logo recortado flutuando, toldo de cinema listrado, botões
