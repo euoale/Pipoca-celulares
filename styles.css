@@ -21,8 +21,14 @@
   --sombra: 0 8px 28px rgba(0, 0, 0, .45);
 }
 * { box-sizing: border-box; }
+/* v70: a página ocupa exatamente a área visível do aparelho
+   (celular, iPad ou tablet) e nunca rola nem quica ao arrastar.
+   Só rolam por dentro os painéis/listas intencionais (Como
+   jogar, janelas e quem já entrou), com overscroll contido. */
 html, body { margin: 0; padding: 0; background: #241305;
-  color-scheme: dark; }
+  color-scheme: dark; width: 100%; height: var(--altura-visivel, 100dvh);
+  max-height: var(--altura-visivel, 100dvh); overflow: hidden;
+  overscroll-behavior: none; }
 /* modo escuro explícito: fundo e topo escuros por inteiro,
    sem faixa clara herdada do modo claro */
 html[data-tema="escuro"], html[data-tema="escuro"] body {
@@ -33,8 +39,8 @@ body {
   color: #fff7e6;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  min-height: 100dvh;
-  min-height: 100lvh;
+  min-height: 0; position: relative; display: flex;
+  flex-direction: column; touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
 button { font: inherit; color: inherit; background: none; border: 0;
@@ -44,7 +50,7 @@ button:disabled { cursor: default; opacity: .45; }
 
 /* ---------- cabeçalho (estilo Sea Salt) ---------- */
 .cabecalho {
-  position: sticky; top: 0; z-index: 30; isolation: isolate;
+  position: relative; flex: none; z-index: 30; isolation: isolate;
   display: flex; align-items: center; gap: 8px;
   padding: calc(4px + env(safe-area-inset-top)) 12px 4px;
   background: linear-gradient(90deg, #3a1c05, #7c3f0e 45%,
@@ -57,7 +63,7 @@ button:disabled { cursor: default; opacity: .45; }
    Safari) com o mesmo fundo do cabeçalho do tema atual */
 .cabecalho::before {
   content: ''; position: absolute; left: 0; right: 0;
-  bottom: 100%; height: 100lvh; z-index: -1;
+  bottom: 100%; height: 100dvh; z-index: -1;
   background: linear-gradient(90deg, #3a1c05, #7c3f0e 45%,
     #b45309 75%, #7c3f0e);
   background-size: 200% 100%;
@@ -100,20 +106,16 @@ html[data-tema="claro"] .cabecalho::before {
 .status-bolinha.ruim { background: var(--vermelho); }
 @keyframes pulsa { 50% { opacity: .35; } }
 
-.app { max-width: 480px; margin: 0 auto;
+.app { flex: 1 1 auto; min-height: 0; width: 100%;
+  max-width: 480px; margin: 0 auto; align-self: center;
+  display: flex; flex-direction: column; overflow: hidden;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
 /* na mesa, a página tem exatamente a altura visível real
    (--altura-visivel vem do visualViewport; 100dvh é o reserva)
    e não rola: nada fica abaixo da dobra cruzando a borda */
 body.na-mesa {
-  /* v41: mesma altura do contêiner da prévia aprovada (100dvh).
-     O min-height:100lvh do body NÃO pode valer na mesa: no
-     Safari ele é maior que a área visível e empurrava a
-     Panela pra baixo da dobra (foto da v40, carta cortada).
-     v43: a altura vem da medida do visualViewport
-     (--altura-visivel, regravada após a rotação assentar),
-     com 100dvh de reserva — dvh sozinho podia ficar com o
-     valor da paisagem ao voltar pro retrato. */
+  /* v41/v43/v70: altura da área visível real (visualViewport,
+     com 100dvh de reserva), igual às outras telas desde a v70. */
   height: var(--altura-visivel, 100dvh); min-height: 0;
   max-height: var(--altura-visivel, 100dvh);
   overflow: hidden; display: flex; flex-direction: column;
@@ -179,7 +181,9 @@ body.na-mesa .app {
   margin-top: 1.4rem; }
 
 /* ---------- tela inicial ---------- */
-.inicio { text-align: center; padding-top: 1.2rem; }
+.inicio { text-align: center; padding-top: 1.2rem; height: 100%;
+  min-height: 0; display: flex; flex-direction: column; }
+.inicio > * { flex: none; }
 .titulo-jogo {
   font-size: 3.4rem; margin: .2rem 0 0; font-weight: 900;
   color: var(--amarelo); letter-spacing: .01em;
@@ -246,7 +250,18 @@ body.na-mesa .app {
 }
 
 /* ---------- sala de espera / convite ---------- */
-.sala { padding-top: .6rem; }
+.sala { padding-top: .6rem; height: 100%; min-height: 0;
+  display: flex; flex-direction: column; }
+.sala > * { flex: none; }
+.sala .quem-entrou { flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column; }
+.sala .chips-entrou { flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  align-content: flex-start; padding-right: 2px; }
+.modal-caixa .chips-entrou { max-height: 28dvh; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; }
 .titulo-sala { text-align: center; margin: .4rem 0 1rem;
   color: var(--amarelo); }
 .codigo-sala-destaque { text-align: center; margin: .6rem 0; }
@@ -282,10 +297,12 @@ body.na-mesa .app {
 .botao.mostrar-qr { width: auto; display: inline-block;
   padding: .45rem 1rem; border-radius: 999px; }
 canvas.qr {
-  display: block; margin: .8rem auto; width: min(78vw, 320px);
+  display: block; margin: .8rem auto;
+  width: min(78vw, 320px, 36dvh);
   height: auto; border-radius: 12px; background: #fff;
 }
-video.scanner { width: 100%; border-radius: 14px; background: #000; }
+video.scanner { width: 100%; max-height: 62dvh; object-fit: contain;
+  border-radius: 14px; background: #000; }
 
 /* ---------- cor do jogador ---------- */
 .cor-bolinha {
@@ -1222,13 +1239,19 @@ html[data-tema="claro"] .declarar-controle {
 /* ---------- modal e toast ---------- */
 .modal {
   position: fixed; inset: 0; z-index: 90; display: none;
-  align-items: flex-start; justify-content: center;
-  background: rgba(10, 4, 0, .68); padding: 1rem;
-  overflow-y: auto;
+  align-items: center; justify-content: center;
+  background: rgba(10, 4, 0, .68);
+  padding: calc(1rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-right))
+    calc(1rem + env(safe-area-inset-bottom))
+    calc(1rem + env(safe-area-inset-left));
+  overflow: hidden; overscroll-behavior: none; touch-action: none;
 }
 .modal.aberto { display: flex; }
 .modal-caixa {
-  width: 100%; max-width: 520px; margin: auto 0;
+  width: 100%; max-width: 520px; max-height: 100%; margin: auto 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
   background: linear-gradient(180deg, var(--superficie-2),
     var(--superficie));
   border: 1px solid var(--borda); border-radius: 22px;
@@ -1243,7 +1266,7 @@ html[data-tema="claro"] .declarar-controle {
   background: rgba(43, 18, 6, .55);
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .modal-regras .modal-caixa { width: min(100%, 480px);
-  max-height: 92dvh; margin: 0 auto; display: flex;
+  max-height: 100%; overflow: hidden; margin: 0 auto; display: flex;
   flex-direction: column; padding: 16px 16px 14px;
   border: 4px solid #fffaf0;
   border-radius: 38px 30px 42px 28px / 30px 42px 28px 38px;
@@ -1282,7 +1305,8 @@ html[data-tema="claro"] .regras-aba { background: #fff3d6;
   transform: rotate(0deg) translateY(2px);
   box-shadow: 0 3px 0 rgba(196, 123, 18, .55); }
 .regras-painel { display: none; overflow-y: auto;
-  overscroll-behavior: contain; margin-top: 10px;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; margin-top: 10px;
   padding: 4px 4px 2px; scrollbar-width: thin; min-height: 0; }
 .regras-painel.ativo { display: block; }
 .regras-painel p { line-height: 1.45; margin: .55rem 2px; }
@@ -1647,7 +1671,7 @@ html[data-tema="claro"] .botao.passar.topo.piscando {
    mesa e sala de espera não mudam. Na inicial o cabeçalho some
    (o logo faz o título) e sobra só o botão de tema flutuando,
    como na prévia; a lógica de entrada é a mesma de sempre. */
-body.na-inicio { overflow-x: clip; }
+body.na-inicio { overflow: hidden; }
 html[data-tema="claro"] body.na-inicio {
   color: #5b2a12;
   background:
@@ -1699,11 +1723,13 @@ body.na-inicio .inicio { padding-top: 0; position: relative; }
    retrato, paisagem ou iPad. */
 body.na-inicio .inicio .logo-inicial-wrap {
   position: relative; margin: 0; padding: 10px 2px 0;
-  text-align: center;
+  text-align: center; flex: 1 1 auto; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
 }
 body.na-inicio .inicio .logo-inicial {
   position: relative; z-index: 1;
-  width: min(94vw, 430px); height: auto; aspect-ratio: 760 / 473;
+  width: auto; max-width: min(94vw, 430px); height: 100%;
+  max-height: 268px; aspect-ratio: 760 / 473; object-fit: contain;
   display: block; margin: 0 auto;
   filter: drop-shadow(0 10px 16px rgba(91, 42, 18, .35));
   animation: logo-flutua 4.5s ease-in-out infinite;
@@ -1729,7 +1755,7 @@ body.na-inicio .inicio .subtitulo {
 
 /* nome + cor: campo acima de qualquer decoração, com respiro */
 body.na-inicio .inicio .campo-nome {
-  position: relative; z-index: 2; margin-top: 18px;
+  position: relative; z-index: 2; margin-top: clamp(6px, 2dvh, 18px);
   margin-bottom: .3rem; text-align: left;
 }
 body.na-inicio .inicio .campo-nome > span:first-child {
@@ -1767,9 +1793,9 @@ html[data-tema="claro"] body.na-inicio .inicio .aviso-nome {
 }
 
 /* botões orgânicos, estilo adesivo do logo */
-body.na-inicio .inicio .inicio-botoes { margin-top: 20px; }
+body.na-inicio .inicio .inicio-botoes { margin-top: clamp(8px, 2.4dvh, 20px); }
 body.na-inicio .inicio .botao.grande {
-  padding: 1.05rem 1.2rem; font-size: 1.22rem; font-weight: 900;
+  padding: clamp(.68rem, 2dvh, 1.05rem) 1.2rem; font-size: 1.22rem; font-weight: 900;
   letter-spacing: .2px; border: 4px solid #fffaf0;
   transition: transform .12s ease, filter .12s ease;
 }
@@ -1869,7 +1895,7 @@ body.na-inicio .inicio .escalada-dentro.ligada .bolinha {
   left: 19px; background: #ffe27a;
 }
 body.na-inicio .inicio .botao.grande.entrar {
-  color: #c8101c; margin: 16px 0 0;
+  color: #c8101c; margin: clamp(8px, 2dvh, 16px) 0 0;
   background: linear-gradient(180deg, #fffaf0, #ffeecb);
   border-color: #e01e26;
   border-radius: 30px 46px 34px 42px / 46px 30px 42px 34px;
@@ -1948,12 +1974,13 @@ html[data-tema="claro"] body.na-inicio .inicio .como-jogar-inicio {
   color: #a34d16;
 }
 body.na-inicio .inicio .como-jogar-inicio svg {
-  width: 36px; height: 36px;
+  width: clamp(27px, 4.6dvh, 36px);
+  height: clamp(27px, 4.6dvh, 36px);
 }
 /* v68: Como jogar e Ver o vídeo lado a lado embaixo dos botões */
 body.na-inicio .inicio .regras-atalhos-inicio {
   display: flex; justify-content: center; gap: 2.1rem;
-  margin-top: 26px;
+  margin-top: clamp(8px, 2.6dvh, 26px);
 }
 body.na-inicio .inicio .regras-atalhos-inicio .como-jogar-inicio {
   margin: 0; min-width: 4.5rem; min-height: 4rem;
@@ -1980,7 +2007,7 @@ body.na-inicio .tema-botao:focus-visible {
 /* iPad e telas largas: logo maior, pipocas decorativas seguem
    nos cantos de cima da área do logo, longe do "Seu nome" */
 @media (min-width: 700px) {
-  body.na-inicio .inicio .logo-inicial { width: 520px; }
+  body.na-inicio .inicio .logo-inicial { max-width: 520px; max-height: 324px; }
   body.na-inicio .inicio .pipoca-solto { width: 54px; }
   body.na-inicio .inicio .pipoca-solto.p2 { width: 42px; }
 }
@@ -1989,7 +2016,7 @@ body.na-inicio .tema-botao:focus-visible {
 @media (max-height: 560px) and (orientation: landscape) {
   body.na-inicio .inicio .logo-inicial-wrap { padding-top: 2px; }
   body.na-inicio .inicio .logo-inicial {
-    width: min(52vw, 340px);
+    max-width: min(52vw, 340px); max-height: 150px;
   }
   body.na-inicio .inicio .pipoca-solto { width: 34px; }
   body.na-inicio .inicio .pipoca-solto.p2 { width: 27px; }
@@ -2005,6 +2032,46 @@ body.na-inicio .tema-botao:focus-visible {
   body.na-inicio .inicio .escalada-dentro { transition: none; }
 }
 
+
+/* v70: telas baixas e teclado aberto — tudo continua cabendo
+   na área visível; o logo cede altura primeiro. */
+@media (max-height: 720px) {
+  body.na-inicio .inicio .logo-inicial { max-height: 218px; }
+  body.na-inicio .inicio .escalada-dentro { min-height: 74px; }
+  body.na-inicio .inicio .regras-atalhos-inicio
+    .como-jogar-inicio { min-height: 3.2rem; }
+  .titulo-sala { margin: .15rem 0 .45rem; }
+  .codigo-sala-linha strong { font-size: 2.55rem; }
+  .quem-entrou { margin: .45rem 0; }
+  .sala .botao.grande.comecar { padding: .72rem 1rem; }
+  .sala-acoes { margin-top: .45rem; }
+}
+@media (max-height: 560px) {
+  body.na-inicio .inicio .logo-inicial { max-height: 132px; }
+  body.na-inicio .inicio .campo-nome > span:first-child {
+    margin-bottom: 3px; }
+  body.na-inicio .inicio .nome-linha .entrada {
+    padding-top: .55rem; padding-bottom: .55rem; }
+  body.na-inicio .inicio .nome-linha .cor-bolinha.tocavel {
+    width: 38px; height: 38px; }
+  body.na-inicio .inicio .escalada-dentro { min-height: 62px; }
+  body.na-inicio .inicio .entrar-expande {
+    margin-top: 8px; padding: 9px; }
+  body.na-inicio .inicio .entrar-expande .ler-qr {
+    margin-top: 8px; padding: .5rem; }
+  body.na-inicio .inicio .versao { margin-top: 3px; }
+  .codigo-sala-linha strong { font-size: 2.1rem; }
+  canvas.qr { width: min(78vw, 320px, 30dvh); margin: .45rem auto; }
+}
+body.teclado-aberto.na-inicio .inicio .logo-inicial {
+  max-height: 82px; }
+body.teclado-aberto.na-inicio .inicio .regras-atalhos-inicio,
+body.teclado-aberto.na-inicio .inicio .versao { display: none; }
+body.teclado-aberto.na-inicio .inicio .inicio-botoes {
+  margin-top: 7px; }
+body.teclado-aberto.na-inicio .inicio .escalada-dentro {
+  min-height: 58px; }
+
 /* v68: reprodutor do vídeo "como jogar", igual ao Sea Salt —
    tela cheia, sem lista de capítulos: setas simples de pontas
    abertas sempre visíveis nas laterais trocam de capítulo, dois
@@ -2013,7 +2080,7 @@ body.na-inicio .tema-botao:focus-visible {
   padding: 0; overflow: hidden; background: #000;
 }
 .modal-video .modal-caixa {
-  max-width: none; width: 100%; height: 100%;
+  max-width: none; width: 100%; height: 100%; overflow: hidden;
   height: 100dvh; margin: 0; padding: 0;
   border-radius: 0; background: #000; color: #fff;
   border: none; box-shadow: none;

@@ -186,11 +186,17 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   ex. Nível 3 declarando 15 contra par de 16, não trava os
   outros dois 15 da trinca; o aviso de que não supera só sai
   com a seleção completa); esperando o outro, popup
-  desabilitado. A mesa tem a
+  desabilitado. Todas as telas têm a
   altura medida do `visualViewport` (`--altura-visivel`, com
-  `100dvh` de reserva) e não rola: nada fica abaixo da dobra
-  (v41: o `min-height:100lvh` do body empurrava a mesa pra
-  baixo da área visível e cortava a Panela na foto da v40).
+  `100dvh` de reserva), cabem na área do aparelho (celular,
+  iPad ou tablet) e não rolam nem quicam ao arrastar pra
+  cima/baixo (v70; v41 já tinha tirado o `min-height:100lvh`
+  da mesa, que empurrava a Panela pra baixo da dobra). Na
+  inicial o logo cede altura e, com o teclado aberto, ela
+  compacta; na sala, a lista de quem já entrou rola por
+  dentro. Só rolam internamente o Como jogar, as janelas e
+  essa lista, com overscroll contido — o gesto fora deles é
+  bloqueado no `touchmove`/`wheel`.
   No celular o jogo é só em pé (retrato): onde o navegador
   deixa, a página trava a orientação em retrato
   (`screen.orientation.lock`, ex. Android instalado/tela

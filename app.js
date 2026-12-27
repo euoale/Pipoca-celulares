@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 69;
+  var VERSAO_ATUAL = 70;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1921,8 +1921,8 @@
   var ajusteTelaRaf = 0;
   function conferirTelaVisivel() {
     var medida = ajustarTelaVisivel();
-    if (!(ui.role && ui.view && ui.view.phase !== 'lobby')) return;
-    /* scroll retido da paisagem deslocava a mesa no retrato */
+    /* v70: nenhuma tela guarda scroll da página (inicial, sala
+       ou mesa); só painéis/listas rolam por dentro. */
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
     if (document.documentElement.scrollTop) {
       document.documentElement.scrollTop = 0;
@@ -1930,6 +1930,7 @@
     if (document.body && document.body.scrollTop) {
       document.body.scrollTop = 0;
     }
+    if (!(ui.role && ui.view && ui.view.phase !== 'lobby')) return;
     void document.body.offsetHeight; /* reflow: dvh/vw novos */
     if (chaveMedidaTela(medida) === ultimaMedidaMesa) return;
     render(); /* renderGame regrava ultimaMedidaMesa */
@@ -1978,6 +1979,72 @@
     tentarTravarRetratoCelular, { passive: true });
   document.addEventListener('fullscreenchange',
     tentarTravarRetratoCelular);
+  /* v70: arrastar pra cima/baixo não move a tela em nenhum
+     aparelho (sem rolagem nem quique da página). O gesto só
+     passa onde a rolagem é intencional e ainda há conteúdo
+     naquela direção: painel do Como jogar, janela aberta e
+     lista de quem já entrou. Arrastar cartas usa pointer
+     events e não é afetado. */
+  var toqueRolagemY = null;
+  function rolagemInternaPermitida(ev, deltaY) {
+    var el = ev.target && ev.target.closest
+      ? ev.target.closest(
+          '.regras-painel, .modal-caixa, .chips-entrou')
+      : null;
+    while (el) {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        if (deltaY > 0) return el.scrollTop > 0;
+        if (deltaY < 0) {
+          return el.scrollTop + el.clientHeight <
+            el.scrollHeight - 1;
+        }
+        return false;
+      }
+      el = el.parentElement && el.parentElement.closest
+        ? el.parentElement.closest(
+            '.regras-painel, .modal-caixa, .chips-entrou')
+        : null;
+    }
+    return false;
+  }
+  document.addEventListener('touchstart', function (ev) {
+    toqueRolagemY = ev.touches && ev.touches[0]
+      ? ev.touches[0].clientY : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (ev) {
+    if (!ev.touches || !ev.touches[0] ||
+        toqueRolagemY == null) return;
+    var deltaY = ev.touches[0].clientY - toqueRolagemY;
+    if (!rolagemInternaPermitida(ev, deltaY)) ev.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchend', function () {
+    toqueRolagemY = null;
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () {
+    toqueRolagemY = null;
+  }, { passive: true });
+  document.addEventListener('wheel', function (ev) {
+    if (!rolagemInternaPermitida(ev, -ev.deltaY)) {
+      ev.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('gesturestart', function (ev) {
+    ev.preventDefault();
+  }, { passive: false });
+  /* teclado aberto encolhe a área visível: a inicial compacta
+     (logo menor, atalhos escondidos) pra continuar cabendo */
+  document.addEventListener('focusin', function (ev) {
+    if (ev.target && ev.target.matches &&
+        ev.target.matches('input, textarea')) {
+      document.body.classList.add('teclado-aberto');
+    }
+  });
+  document.addEventListener('focusout', function (ev) {
+    if (ev.target && ev.target.matches &&
+        ev.target.matches('input, textarea')) {
+      document.body.classList.remove('teclado-aberto');
+    }
+  });
 
   function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
@@ -4078,7 +4145,11 @@
          'da sala.',
        '☀/☾ alterna claro e escuro. No celular, jogue com a ' +
          '<strong>tela em pé</strong>; no iPad ou tablet, deitado ' +
-         'pode.']);
+         'pode.',
+       'A tela do jogo fica <strong>fixa no tamanho do ' +
+         'aparelho</strong>: arrastar pra cima ou pra baixo não ' +
+         'move a página. Só rolam por dentro o Como jogar, as ' +
+         'janelas e a lista de quem já entrou.']);
   }
   function regrasHtml() {
     var escalada = ui.view ? ui.view.escalada : ui.escaladaCriar;
@@ -4414,7 +4485,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=69')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=70')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
