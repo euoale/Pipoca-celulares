@@ -106,14 +106,20 @@ html[data-tema="claro"] .cabecalho::before {
    (--altura-visivel vem do visualViewport; 100dvh é o reserva)
    e não rola: nada fica abaixo da dobra cruzando a borda */
 body.na-mesa {
-  height: 100dvh; height: var(--altura-visivel, 100dvh);
+  /* v41: mesma altura do contêiner da prévia aprovada (100dvh).
+     O min-height:100lvh do body NÃO pode valer na mesa: no
+     Safari ele é maior que a área visível e empurrava a
+     Panela pra baixo da dobra (foto da v40, carta cortada). */
+  height: 100dvh; min-height: 0; max-height: 100dvh;
   overflow: hidden; display: flex; flex-direction: column;
 }
 body.na-mesa .cabecalho { flex: none; }
 body.na-mesa .app {
   flex: 1 1 auto; min-height: 0; width: 100%; overflow: hidden;
+  padding: 0 12px calc(6px + env(safe-area-inset-bottom));
 }
-.mesa { height: 100%; display: flex; flex-direction: column; }
+.mesa { height: 100%; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; }
 .mesa > * { flex: none; }
 .mesa > .mao-leque-wrap { flex: 1 1 auto; min-height: 0; }
 .mesa > .panela-zona { margin-top: auto; }
@@ -391,10 +397,9 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .centro { position: relative; z-index: 40; display: flex;
   flex-direction: column; align-items: center;
   justify-content: center; gap: 5px; padding-top: 2px; }
-.centro-rotulo { font-size: 16px; font-weight: 700; color: #e8d9bd; }
 .centro-cartas { display: flex; justify-content: center;
   align-items: flex-end; }
-.centro-cartas .carta { width: min(26vw, 112px, 14.5dvh); }
+.centro-cartas .carta { width: min(23vw, 100px, 12dvh); }
 .centro-cartas .carta:first-child { transform: rotate(-4deg); }
 .centro-cartas .carta:last-child { transform: rotate(4deg); }
 .centro-cartas .carta:only-child { transform: none; }
@@ -416,7 +421,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 
 /* área da frente: cartas escolhidas lá em cima, visíveis */
 .escolhidas-wrap { position: relative; z-index: 40;
-  height: min(92px, 12dvh);
+  height: min(118px, 15dvh);
   flex: none;
   display: flex; align-items: center; justify-content: center;
   gap: 14px; }
@@ -449,14 +454,14 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .escolhidas { display: flex; justify-content: center;
   align-items: center; }
 .escolhidas .carta.escolhida {
-  width: min(18vw, 70px, 7.5dvh); cursor: grab; touch-action: none;
+  width: min(19vw, 82px, 10.5dvh); cursor: grab; touch-action: none;
   box-shadow: 0 0 0 3px #ffd23e, 0 12px 24px rgba(0, 0, 0, .6);
   transition: transform .22s ease, opacity .22s ease;
 }
 .escolhidas .carta.escolhida + .carta.escolhida { margin-left: -12px; }
 .escolhidas .carta.escolhida.vai-voltar { opacity: .55; }
 .escolhidas-vazio {
-  width: min(18vw, 70px, 7.5dvh); aspect-ratio: 1488 / 2079;
+  width: min(19vw, 82px, 10.5dvh); aspect-ratio: 1488 / 2079;
   border: 2px dashed rgba(255, 233, 189, .28); border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
@@ -584,7 +589,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .mao-leque { position: absolute; inset: 0; }
 .mao-leque .carta.na-mao {
   position: absolute; left: 50%; bottom: 10px;
-  width: min(33vw, 150px, 18dvh); cursor: pointer;
+  width: min(26vw, 112px, 17dvh); cursor: pointer;
   transform-origin: 50% 62%;
   transition: transform .22s ease, box-shadow .22s ease;
   touch-action: none;
@@ -606,7 +611,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 /* contorno vazio da posição de destino ao arrastar no leque */
 .mao-leque .contorno-destino {
   position: absolute; left: 50%; bottom: 10px;
-  width: min(33vw, 150px, 18dvh); aspect-ratio: 1488 / 2079;
+  width: min(26vw, 112px, 17dvh); aspect-ratio: 1488 / 2079;
   border-radius: 10px; border: 3px dashed rgba(255, 210, 62, .95);
   background: transparent; pointer-events: none;
   transform-origin: 50% 62%; transition: transform .22s ease;
@@ -674,7 +679,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 .fora-frente-cartas .carta.fora-frente-carta {
   position: absolute; left: 50%; bottom: 6px;
-  width: min(33vw, 150px, 18dvh); cursor: pointer;
+  width: min(26vw, 112px, 17dvh); cursor: pointer;
   transform-origin: 50% 62%;
   transition: transform .48s cubic-bezier(.22, 1.15, .36, 1),
     opacity .3s ease;
@@ -847,7 +852,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .botao.passar.topo { padding: 4px 14px; font-size: 14px; }
   .linha-vez { margin-top: 8px; }
   .centro { gap: 4px; }
-  .centro-rotulo { font-size: 15px; }
   .centro-cartas .carta { width: min(23vw, 96px, 12.5dvh); }
   .formacao-nome { font-size: 14px; padding: 2px 12px; }
   .insuperavel-selo { font-size: 13px; padding: 3px 12px; }
@@ -1145,7 +1149,6 @@ html[data-tema="claro"] .vez-info { color: #5c2e04; }
 html[data-tema="claro"] .estrela { color: #c9930a;
   text-shadow: 0 0 8px rgba(255, 198, 26, .7); }
 html[data-tema="claro"] .desconectado { color: #a11c12; }
-html[data-tema="claro"] .centro-rotulo { color: #5c2e04; }
 html[data-tema="claro"] .centro-vazio { color: #7a5a2e; }
 html[data-tema="claro"] .escolhidas-vazio {
   border-color: rgba(180, 83, 9, .45); color: rgba(180, 83, 9, .6); }

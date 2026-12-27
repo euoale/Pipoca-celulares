@@ -121,12 +121,13 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   na sua vez, o *Sua vez* aparece maior, pulsando em
   laranja escuro (a borda laranja no entorno da tela saiu na v20:
   não acertava o tamanho da tela no aparelho dele). A mesa tem
-  exatamente a altura visível real
-  (`visualViewport`, acompanhando a barra do Safari) e não rola:
-  nada fica abaixo da dobra
-  (saiu na v9; antes a mesa era mais alta que a tela). Mão
-  subida e carta da **Panela** ~5% maior, inteira na tela
-  (v40, conjunto aprovado da preview-panela-maior). A carta da **Panela** fica no meio, com as cartas de
+  exatamente `100dvh` e não rola: nada fica abaixo da dobra
+  (v41: o `min-height:100lvh` do body empurrava a mesa pra
+  baixo da área visível e cortava a Panela na foto da v40).
+  Disposição e tamanhos da preview-panela-maior aprovada
+  (centro/escolhidas/mão/Panela +5% inteira na tela, v40/v41),
+  sem rótulo "NOME jogou"/"Você jogou" sobre a formação ativa
+  (v41). A carta da **Panela** fica no meio, com as cartas de
   fora em leque fechado atrás dela; tocar nela abre as de fora em
   leque à frente, com o fundo apagado, para escolher a que volta ao
   passar (ela entra com borda laranja escuro por 30 segundos).

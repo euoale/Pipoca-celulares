@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 40;
+  var VERSAO_ATUAL = 41;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -4011,11 +4011,9 @@
         '<div class="centro-vazio">' + abre + '</div></div></section>';
     }
     var a = view.active;
-    var dono = a.playerId === view.youId
-      ? nomeCorHtml('Você jogou', corDoJogador(view, view.youId))
-      : nomeIdHtml(view, a.playerId) + ' jogou';
+    /* v41: sem rótulo "NOME jogou"/"Você jogou" sobre a
+       formação ativa, nos dois lados (pedido dele) */
     return '<section class="centro">' +
-      '<div class="centro-rotulo">' + dono + '</div>' +
       '<div class="centro-cartas">' + a.cards.map(function (c) {
         return cartaHtml(c, { classe: 'na-mesa',
           declared: c.declared });
@@ -4285,7 +4283,8 @@
     var largura = Math.min(window.innerWidth, 480) - 24;
     var alturaVis = window.visualViewport
       ? window.visualViewport.height : window.innerHeight;
-    var cartaW = Math.min(largura * 0.33, 150, alturaVis * 0.18);
+    var cartaW = Math.min(window.innerWidth * 0.26, 112,
+      alturaVis * 0.17); /* tamanho da mão na prévia aprovada */
     var cartaH = cartaW * 2079 / 1488;
     var passoAng = n > 1 ? Math.min(5.5, 22 / (n - 1)) : 0;
     var angMax = Math.abs(meio) * passoAng;
