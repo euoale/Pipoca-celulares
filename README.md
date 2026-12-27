@@ -228,6 +228,19 @@ O *Como jogar* dentro do jogo tem duas abas desde a v56 —
 grande da mesa de verdade, no espírito do Sea Salt) — e
 acompanha estas regras.
 
+O **vídeo de como jogar** (v68, aprovado por Alexandre;
+720×1280, 2min43s, 11 capítulos) fica dentro do jogo igual ao
+Sea Salt: ícone *Ver o vídeo* embaixo na tela inicial (ao lado
+do *Como jogar*), na sala de espera e no menu da mesa. Tela
+cheia, sem lista de capítulos — setas nas laterais trocam de
+capítulo (nome aparece por um instante), dois toques numa
+metade voltam/avançam 10s com aviso −10s/+10s, toque no centro
+pausa/toca, progresso/tempo embaixo e ✕ discreto. O vídeo vai
+embutido em base64 em `video-parte-1.js` … `video-parte-14.js`
+(~1,2MB cada), baixado em sequência sob demanda só ao tocar em
+*Ver o vídeo* (“Preparando o vídeo… X%”), depois toca de blob;
+abrir/fechar não perde estado da partida.
+
 ## Arquitetura
 
 Mesma arquitetura provada no Sea Salt & Paper (projeto separado; o

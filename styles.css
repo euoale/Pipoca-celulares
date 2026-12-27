@@ -1973,6 +1973,22 @@ html[data-tema="claro"] body.na-inicio .inicio .como-jogar-inicio {
 body.na-inicio .inicio .como-jogar-inicio svg {
   width: 36px; height: 36px;
 }
+/* v68: Como jogar e Ver o vídeo lado a lado embaixo dos botões */
+body.na-inicio .inicio .regras-atalhos-inicio {
+  display: flex; justify-content: center; gap: 2.1rem;
+  margin-top: 26px;
+}
+body.na-inicio .inicio .regras-atalhos-inicio .como-jogar-inicio {
+  margin: 0; min-width: 4.5rem; min-height: 4rem;
+  padding: .35rem .5rem;
+  -webkit-tap-highlight-color: transparent;
+}
+body.na-inicio .inicio .regras-atalhos-inicio .como-jogar-inicio:active {
+  opacity: .65;
+}
+body.na-inicio .inicio .regras-atalhos-inicio .como-jogar-inicio:focus-visible {
+  outline: 3px solid #f5a623; outline-offset: 2px; border-radius: 10px;
+}
 body.na-inicio .inicio .versao {
   color: inherit; opacity: .65; margin-top: 8px;
 }
@@ -2010,4 +2026,130 @@ body.na-inicio .tema-botao:focus-visible {
   body.na-inicio .inicio .botao.grande,
   body.na-inicio .inicio .criar-composto,
   body.na-inicio .inicio .escalada-dentro { transition: none; }
+}
+
+/* v68: reprodutor do vídeo "como jogar", igual ao Sea Salt —
+   tela cheia, sem lista de capítulos: setas simples de pontas
+   abertas sempre visíveis nas laterais trocam de capítulo, dois
+   toques numa metade voltam/avançam 10s */
+.modal.modal-video {
+  padding: 0; overflow: hidden; background: #000;
+}
+.modal-video .modal-caixa {
+  max-width: none; width: 100%; height: 100%;
+  height: 100dvh; margin: 0; padding: 0;
+  border-radius: 0; background: #000; color: #fff;
+  border: none; box-shadow: none;
+}
+.video-jogador {
+  position: relative; width: 100%; height: 100%;
+  height: 100dvh; background: #000; overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+.video-jogador-video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; background: #000;
+}
+.video-veu {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,0.35),
+    transparent 18%, transparent 82%, rgba(0,0,0,0.45));
+}
+.video-toque {
+  position: absolute; inset: 0; z-index: 3; border: none;
+  padding: 0; background: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.video-seta {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  z-index: 5; width: 60px; height: 88px; border: none;
+  background: rgba(0,0,0,0.28); color: rgba(255,255,255,0.92);
+  cursor: pointer; display: flex; align-items: center;
+  justify-content: center; backdrop-filter: blur(2px);
+  -webkit-tap-highlight-color: transparent;
+}
+.video-seta svg { width: 44px; height: 44px; overflow: visible; }
+.video-seta polyline {
+  fill: none; stroke: currentColor; stroke-width: 4.5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.video-seta:active { background: rgba(0,0,0,0.5); }
+.video-seta-esq { left: 0; border-radius: 0 16px 16px 0; }
+.video-seta-dir { right: 0; border-radius: 16px 0 0 16px; }
+.video-fechar {
+  position: absolute; z-index: 6;
+  top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px;
+  width: 40px; height: 40px; border: none; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff; font-size: 20px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.video-capitulo-nome {
+  position: absolute; z-index: 5; left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  transform: translateX(-50%) translateY(-6px);
+  background: rgba(0,0,0,0.55); color: #fff;
+  padding: 8px 18px; border-radius: 999px;
+  font-size: 16px; font-weight: 700; white-space: nowrap;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s;
+}
+.video-capitulo-nome.visivel {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+.video-feedback {
+  position: absolute; top: 50%; z-index: 5;
+  transform: translate(-50%, -50%) scale(0.9);
+  background: rgba(0,0,0,0.55); color: #fff; font-weight: 800;
+  font-size: 20px; border-radius: 999px; padding: 10px 18px;
+  opacity: 0; pointer-events: none; white-space: nowrap;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.video-feedback.esq { left: 22%; }
+.video-feedback.dir { left: 78%; }
+.video-feedback.visivel {
+  opacity: 1; transform: translate(-50%, -50%) scale(1);
+}
+.video-play-icone {
+  position: absolute; left: 50%; top: 50%; z-index: 4;
+  transform: translate(-50%, -50%);
+  width: 76px; height: 76px; border-radius: 50%;
+  background: rgba(0,0,0,0.45); color: #fff; font-size: 32px;
+  display: none; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.video-play-icone.visivel { display: flex; }
+.video-baixo {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+.video-tempo {
+  display: block; color: rgba(255,255,255,0.9); font-size: 12px;
+  font-weight: 600; margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+}
+.video-progresso {
+  display: block; width: 100%; height: 4px; margin: 0;
+  accent-color: #f5a623; cursor: pointer;
+}
+.video-espera {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 0.8rem; padding: 1rem;
+  text-align: center;
+}
+.video-espera .legenda { color: rgba(255,255,255,0.85); }
+.video-preparando { text-align: center; font-weight: 700; margin: 0; }
+.video-preparando-trilho {
+  height: 0.65rem; border-radius: 999px; overflow: hidden;
+  background: rgba(255,255,255,0.25);
+  width: min(100%, 420px); margin: 0 auto;
+}
+.video-preparando-barra {
+  display: block; height: 100%; background: #e01e26;
+  border-radius: 999px; transition: width 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .video-capitulo-nome, .video-feedback,
+  .video-preparando-barra { transition: none; }
 }

@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 67;
+  var VERSAO_ATUAL = 68;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1738,7 +1738,15 @@
     vencedorPronta: false, // nome já apareceu: tocar fecha
     vencedorSeq: -1,    // ação da 2ª estrela já apresentada
     buscaCodigo: null,
-    codigoCandidatos: null
+    codigoCandidatos: null,
+    videoAberto: false, // reprodutor do vídeo "como jogar" (v68)
+    videoCarregando: null,
+    videoBlobUrl: null,
+    videoFeedbackTimer: null,
+    videoCapituloTimer: null,
+    videoToqueTimer: null,
+    videoToqueLado: null,
+    videoToqueQuando: 0
   };
   try {
     /* cor guardada da paleta antiga migra pra equivalente das 8 */
@@ -1798,6 +1806,9 @@
       (classeExtra ? ' ' + classeExtra : '');
   }
   function closeModal() {
+    var videoAberto = $modal.querySelector('video.video-jogador-video');
+    if (videoAberto) videoAberto.pause();
+    ui.videoAberto = false;
     stopScanner();
     ui.conviteAberto = false;
     $modal.className = 'modal';
@@ -3925,7 +3936,11 @@
          'do botão liga/desliga a opção.',
        '<strong>Entrar numa sala</strong>: digite o código de 3 ' +
          'letras ou leia o QR Code.',
-       'Começa com número par de pessoas (2, 4, 6...).']) +
+       'Começa com número par de pessoas (2, 4, 6...).',
+       'Embaixo, <strong>Ver o vídeo</strong> abre o vídeo de ' +
+         'como jogar: as setas das laterais trocam de capítulo ' +
+         'e dois toques numa metade voltam ou avançam 10 ' +
+         'segundos.']) +
     passo(
       '<span class="tela-leque">' +
         telaCartaHtml(4, 'frente', 'c1 girada') +
@@ -4155,6 +4170,363 @@
     openModal(regrasHtml(), 'modal-regras');
   }
 
+  /* ---------- v68: vídeo "como jogar" dentro do jogo ----------
+     Igual ao Sea Salt: o vídeo (720x1280, 2min43s, ~12,2MB) vai
+     embutido em base64 em 14 arquivos separados
+     (video-parte-1.js … video-parte-14.js, ~1,2MB cada — um
+     arquivo só estourava o limite de tamanho do push), baixados
+     em sequência SOB DEMANDA só quando a pessoa toca em
+     "Ver o vídeo" — a página do jogo continua leve. Mostra
+     "Preparando o vídeo… X%" enquanto baixa; depois toca de blob.
+     Tela cheia, sem lista de capítulos: setas simples de pontas
+     abertas nas laterais trocam de capítulo; dois toques rápidos
+     numa metade voltam ou avançam 10s; toque no centro
+     pausa/toca. Abrir/fechar não perde estado da partida; o som
+     só existe com o vídeo aberto. */
+  var VIDEO_CAPITULOS = [
+    { titulo: 'Abertura', tempo: 0 },
+    { titulo: 'O objetivo', tempo: 7.28 },
+    { titulo: 'Dentro e fora da Panela', tempo: 19.65 },
+    { titulo: 'As formações', tempo: 33.79 },
+    { titulo: 'Escalada', tempo: 50.24 },
+    { titulo: 'Sua vez', tempo: 66.18 },
+    { titulo: 'Declarar', tempo: 81.38 },
+    { titulo: 'Estourou!', tempo: 102.1 },
+    { titulo: 'Passar a vez', tempo: 122.12 },
+    { titulo: 'Mexendo na tela', tempo: 137.75 },
+    { titulo: 'Jogar junto', tempo: 152.71 }
+  ];
+  var VIDEO_DURACAO = 162.89;
+  function videoTempoTexto(segundos) {
+    var total = Math.max(0, Math.floor(segundos || 0));
+    var min = Math.floor(total / 60);
+    var seg = total % 60;
+    return min + ':' + (seg < 10 ? '0' : '') + seg;
+  }
+  function videoCapituloAtual(tempo) {
+    var atual = 0;
+    VIDEO_CAPITULOS.forEach(function (cap, i) {
+      if (tempo >= cap.tempo) atual = i;
+    });
+    return atual;
+  }
+  /* destino da seta: direita = próximo capítulo (-1 no último, não
+     faz nada); esquerda = início do capítulo atual se já passou de
+     3s dele, senão o anterior (no primeiro, o próprio início) */
+  function videoCapituloDestino(tempo, delta) {
+    var atual = videoCapituloAtual(tempo);
+    if (delta > 0) {
+      return atual < VIDEO_CAPITULOS.length - 1 ? atual + 1 : -1;
+    }
+    if (tempo - VIDEO_CAPITULOS[atual].tempo > 3) return atual;
+    return Math.max(0, atual - 1);
+  }
+  function videoSetaSvg(esquerda) {
+    return '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+      '<polyline points="' + (esquerda ? '32,5 18,24 32,43' :
+        '16,5 30,24 16,43') + '"/></svg>';
+  }
+  function videoFecharHtml() {
+    return '<button class="video-fechar" type="button" ' +
+      'data-action="fechar-modal" aria-label="Fechar o vídeo">✕</button>';
+  }
+  function videoJogadorHtml() {
+    return '<div class="video-jogador">' +
+      '<video class="video-jogador-video" playsinline preload="auto" ' +
+      'aria-label="Vídeo animado de como jogar Pipoca"></video>' +
+      '<div class="video-veu" aria-hidden="true"></div>' +
+      '<button class="video-toque" type="button" ' +
+      'aria-label="Tocar ou pausar o vídeo"></button>' +
+      '<span class="video-capitulo-nome" aria-hidden="true"></span>' +
+      '<button class="video-seta video-seta-esq" type="button" ' +
+      'data-video-capitulo="-1" aria-label="Capítulo anterior">' +
+      videoSetaSvg(true) + '</button>' +
+      '<button class="video-seta video-seta-dir" type="button" ' +
+      'data-video-capitulo="1" aria-label="Próximo capítulo">' +
+      videoSetaSvg(false) + '</button>' +
+      '<span class="video-feedback esq" aria-hidden="true">−10s</span>' +
+      '<span class="video-feedback dir" aria-hidden="true">+10s</span>' +
+      videoFecharHtml() +
+      '<span class="video-play-icone" aria-hidden="true">▶</span>' +
+      '<div class="video-baixo">' +
+      '<span class="video-tempo">0:00 / ' + videoTempoTexto(VIDEO_DURACAO) +
+      '</span>' +
+      '<input class="video-progresso" type="range" min="0" max="' +
+      VIDEO_DURACAO + '" step="0.1" value="0" ' +
+      'aria-label="Progresso do vídeo">' +
+      '</div></div>';
+  }
+  function videoPreparandoHtml(pct) {
+    return '<div class="video-jogador video-espera">' +
+      videoFecharHtml() +
+      '<p class="video-preparando" role="status">Preparando o vídeo… ' +
+      '<span class="video-preparando-pct">' + pct + '%</span></p>' +
+      '<div class="video-preparando-trilho"><span class="video-preparando-barra" ' +
+      'style="width:' + pct + '%"></span></div></div>';
+  }
+  function videoErroHtml() {
+    return '<div class="video-jogador video-espera">' +
+      videoFecharHtml() +
+      '<p class="legenda">Não consegui preparar o vídeo agora. ' +
+      'Confira a conexão e tente de novo.</p>' +
+      '<button class="botao" type="button" ' +
+      'data-action="video-tentar-de-novo">Tentar de novo</button></div>';
+  }
+  function mostrarFeedbackVideo(lado) {
+    var fb = $modal.querySelector('.video-feedback.' +
+      (lado < 0 ? 'esq' : 'dir'));
+    if (!fb) return;
+    fb.classList.add('visivel');
+    clearTimeout(ui.videoFeedbackTimer);
+    ui.videoFeedbackTimer = setTimeout(function () {
+      fb.classList.remove('visivel');
+    }, 700);
+  }
+  function mostrarNomeCapituloVideo(indice) {
+    var nome = $modal.querySelector('.video-capitulo-nome');
+    if (!nome || !VIDEO_CAPITULOS[indice]) return;
+    nome.textContent = VIDEO_CAPITULOS[indice].titulo;
+    nome.classList.add('visivel');
+    clearTimeout(ui.videoCapituloTimer);
+    ui.videoCapituloTimer = setTimeout(function () {
+      nome.classList.remove('visivel');
+    }, 1800);
+  }
+  function ligarVideoJogador() {
+    var video = $modal.querySelector('video.video-jogador-video');
+    if (!video || video.dataset.ligado) return;
+    video.dataset.ligado = '1';
+    var icone = $modal.querySelector('.video-play-icone');
+    var tempo = $modal.querySelector('.video-tempo');
+    var progresso = $modal.querySelector('.video-progresso');
+    function duracaoVideo() {
+      return isFinite(video.duration) && video.duration > 0
+        ? video.duration : VIDEO_DURACAO;
+    }
+    function atualizar() {
+      var duracao = duracaoVideo();
+      if (tempo) tempo.textContent = videoTempoTexto(video.currentTime) +
+        ' / ' + videoTempoTexto(duracao);
+      if (progresso && document.activeElement !== progresso) {
+        progresso.max = duracao;
+        progresso.value = video.currentTime;
+      }
+      if (icone) icone.classList.toggle('visivel', video.paused);
+    }
+    function alternarPlay() {
+      if (video.paused) {
+        var promessa = video.play();
+        if (promessa && promessa.catch) promessa.catch(function () {});
+      } else video.pause();
+    }
+    function saltar(delta) {
+      video.currentTime = Math.max(0,
+        Math.min(duracaoVideo(), video.currentTime + delta));
+      mostrarFeedbackVideo(delta);
+      atualizar();
+    }
+    /* setas: um toque troca de capítulo, sem conflito com o salto */
+    $modal.querySelectorAll('[data-video-capitulo]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var delta = Number(el.getAttribute('data-video-capitulo')) || 0;
+        var destino = videoCapituloDestino(video.currentTime, delta);
+        if (destino < 0) return; /* último capítulo: direita não passa */
+        video.currentTime = VIDEO_CAPITULOS[destino].tempo;
+        mostrarNomeCapituloVideo(destino);
+        var promessa = video.play();
+        if (promessa && promessa.catch) promessa.catch(function () {});
+        atualizar();
+      });
+    });
+    /* toque na tela: centro pausa/toca na hora; dois toques rápidos
+       na metade direita avançam 10s, na esquerda voltam 10s; um
+       toque só na lateral pausa/toca após a janela do duplo toque */
+    var toque = $modal.querySelector('.video-toque');
+    if (toque) {
+      toque.addEventListener('click', function (ev) {
+        var caixa = toque.getBoundingClientRect();
+        var x = caixa.width > 0
+          ? (ev.clientX - caixa.left) / caixa.width : 0.5;
+        var lado = x < 0.4 ? -1 : (x > 0.6 ? 1 : 0);
+        var agora = Date.now();
+        if (!lado) {
+          clearTimeout(ui.videoToqueTimer);
+          ui.videoToqueLado = null;
+          alternarPlay();
+          return;
+        }
+        if (ui.videoToqueLado === lado &&
+            agora - (ui.videoToqueQuando || 0) < 350) {
+          clearTimeout(ui.videoToqueTimer);
+          ui.videoToqueLado = null;
+          saltar(lado * 10);
+          return;
+        }
+        ui.videoToqueLado = lado;
+        ui.videoToqueQuando = agora;
+        clearTimeout(ui.videoToqueTimer);
+        ui.videoToqueTimer = setTimeout(function () {
+          ui.videoToqueLado = null;
+          if (ui.videoAberto && document.contains(video)) alternarPlay();
+        }, 350);
+      });
+    }
+    if (progresso) {
+      progresso.addEventListener('input', function () {
+        video.currentTime = Number(progresso.value) || 0;
+        atualizar();
+      });
+    }
+    video.addEventListener('timeupdate', atualizar);
+    video.addEventListener('loadedmetadata', atualizar);
+    video.addEventListener('play', atualizar);
+    video.addEventListener('pause', atualizar);
+    video.addEventListener('ended', atualizar);
+    atualizar();
+  }
+  function videoBlobUrlDeBase64(b64) {
+    var binario = atob(b64);
+    var bytes = new Uint8Array(binario.length);
+    for (var i = 0; i < binario.length; i++) {
+      bytes[i] = binario.charCodeAt(i);
+    }
+    return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+  }
+  var VIDEO_PARTES = 14;
+  /* tamanhos dos arquivos video-parte-N.js, para o progresso somado */
+  var VIDEO_PARTES_BYTES = [1166660, 1166660, 1166660, 1166660,
+    1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
+    1166662, 1166662, 1166662, 1166658];
+  function baixarVideoParte(indice, aoFracao) {
+    return fetch('video-parte-' + (indice + 1) + '.js?v=68')
+      .then(function (resp) {
+        if (!resp.ok) {
+          throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
+        }
+        if (!resp.body || !resp.body.getReader) {
+          return resp.text().then(function (texto) {
+            aoFracao(1);
+            return texto;
+          });
+        }
+        var leitor = resp.body.getReader();
+        var pedacos = [];
+        var recebido = 0;
+        var esperado = VIDEO_PARTES_BYTES[indice] || 0;
+        function ler() {
+          return leitor.read().then(function (resultado) {
+            if (resultado.done) {
+              aoFracao(1);
+              return new Blob(pedacos).text();
+            }
+            pedacos.push(resultado.value);
+            recebido += resultado.value.length;
+            if (esperado > 0) {
+              aoFracao(Math.min(1, recebido / esperado));
+            }
+            return ler();
+          });
+        }
+        return ler();
+      })
+      .then(function (texto) {
+        var script = document.createElement('script');
+        script.textContent = texto;
+        document.body.appendChild(script);
+        script.remove();
+        if (!window.PIPOCA_VIDEO_PARTES ||
+            typeof window.PIPOCA_VIDEO_PARTES[indice] !== 'string' ||
+            !window.PIPOCA_VIDEO_PARTES[indice]) {
+          throw new Error('video-parte-' + (indice + 1) + ' vazia');
+        }
+      });
+  }
+  function baixarVideoDados(aoProgresso) {
+    if (window.PIPOCA_VIDEO_B64) {
+      return Promise.resolve(window.PIPOCA_VIDEO_B64);
+    }
+    /* partes em sequência, progresso somado de todas */
+    var cadeia = Promise.resolve();
+    for (var i = 0; i < VIDEO_PARTES; i++) {
+      (function (indice) {
+        cadeia = cadeia.then(function () {
+          return baixarVideoParte(indice, function (fracao) {
+            aoProgresso(Math.min(99, Math.floor(
+              (indice + fracao) / VIDEO_PARTES * 100)));
+          });
+        });
+      })(i);
+    }
+    return cadeia.then(function () {
+      var partes = window.PIPOCA_VIDEO_PARTES || [];
+      for (var j = 0; j < VIDEO_PARTES; j++) {
+        if (typeof partes[j] !== 'string' || !partes[j]) {
+          throw new Error('video-parte-' + (j + 1) + ' faltando');
+        }
+      }
+      window.PIPOCA_VIDEO_B64 = partes.join('');
+      window.PIPOCA_VIDEO_PARTES = null; /* libera as partes, fica o todo */
+      aoProgresso(100);
+      return window.PIPOCA_VIDEO_B64;
+    }).catch(function (erro) {
+      /* erro em qualquer parte: limpa para o "Tentar de novo"
+         baixar tudo de novo, sem reaproveitar parte quebrada */
+      window.PIPOCA_VIDEO_PARTES = null;
+      window.PIPOCA_VIDEO_B64 = null;
+      throw erro;
+    });
+  }
+  function abrirVideo(forcar) {
+    ui.videoAberto = true;
+    if (ui.videoBlobUrl && !forcar) {
+      openModal(videoJogadorHtml(), 'modal-video');
+      ui.videoAberto = true;
+      var videoPronto = $modal.querySelector('video.video-jogador-video');
+      if (videoPronto) {
+        videoPronto.src = ui.videoBlobUrl;
+        ligarVideoJogador();
+        var promessaPronta = videoPronto.play();
+        if (promessaPronta && promessaPronta.catch) {
+          promessaPronta.catch(function () {});
+        }
+      }
+      return;
+    }
+    openModal(videoPreparandoHtml(0), 'modal-video');
+    ui.videoAberto = true;
+    if (!ui.videoCarregando || forcar) {
+      ui.videoCarregando = baixarVideoDados(function (pct) {
+        var pctEl = $modal.querySelector('.video-preparando-pct');
+        var barra = $modal.querySelector('.video-preparando-barra');
+        if (pctEl) pctEl.textContent = pct + '%';
+        if (barra) barra.style.width = pct + '%';
+      }).then(function (b64) {
+        ui.videoBlobUrl = videoBlobUrlDeBase64(b64);
+        ui.videoCarregando = null;
+        return ui.videoBlobUrl;
+      }).catch(function (erro) {
+        ui.videoCarregando = null;
+        throw erro;
+      });
+    }
+    ui.videoCarregando.then(function () {
+      if (!ui.videoAberto) return;
+      openModal(videoJogadorHtml(), 'modal-video');
+      ui.videoAberto = true;
+      var video = $modal.querySelector('video.video-jogador-video');
+      if (video) {
+        video.src = ui.videoBlobUrl;
+        ligarVideoJogador();
+        var promessa = video.play();
+        if (promessa && promessa.catch) promessa.catch(function () {});
+      }
+    }).catch(function () {
+      if (!ui.videoAberto) return;
+      openModal(videoErroHtml(), 'modal-video');
+      ui.videoAberto = true;
+    });
+  }
+
   /* ---------- tela inicial ---------- */
   /* Tela inicial da prévia aprovada (v36; v56 sem as
      bandeirinhas/toldo acima do logo): logo recortado
@@ -4176,7 +4548,8 @@
       '" alt="Pipoca" width="760" height="473"></h1>';
   }
   function comoJogarInicialHtml() {
-    return '<button type="button" ' +
+    return '<div class="regras-atalhos-inicio">' +
+      '<button type="button" ' +
       'class="como-jogar-link como-jogar-inicio" ' +
       'data-action="regras">' +
       '<svg viewBox="0 0 48 48" aria-hidden="true">' +
@@ -4189,7 +4562,15 @@
       'stroke="#fffaf0" stroke-width="3"/>' +
       '<text x="35" y="38" text-anchor="middle" font-size="13" ' +
       'font-weight="900" fill="#6b3410">?</text></svg>' +
-      'Como jogar</button>';
+      'Como jogar</button>' +
+      '<button type="button" ' +
+      'class="como-jogar-link como-jogar-inicio" ' +
+      'data-action="ver-video">' +
+      '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+      '<rect x="6" y="11" width="36" height="26" rx="6" ' +
+      'fill="#fffaf0" stroke="#c8101c" stroke-width="3"/>' +
+      '<path d="M21 18l11 6-11 6z" fill="#e01e26"/></svg>' +
+      'Ver o vídeo</button></div>';
   }
   function nomeCampoHtml() {
     var nome = ui.nomeDigitado != null ? ui.nomeDigitado
@@ -4366,6 +4747,8 @@
       '<div class="sala-acoes">' +
       '<button type="button" class="botao secundario" ' +
       'data-action="regras">Como jogar</button>' +
+      '<button type="button" class="botao secundario" ' +
+      'data-action="ver-video">Ver o vídeo</button>' +
       '<button type="button" class="botao fantasma" ' +
       'data-action="sair">Sair</button>' +
       '</div>' +
@@ -5341,6 +5724,7 @@
       (ui.view.escalada
         ? '<p class="escalada-selo">Escalada ligada</p>' : '') +
       '<button class="botao" data-action="regras">Como jogar</button>' +
+      '<button class="botao" data-action="ver-video">Ver o vídeo</button>' +
       '<button class="botao fantasma" data-action="sair">' +
       'Sair da sala</button>' +
       '<button class="botao fantasma" data-action="fechar-modal">' +
@@ -6244,6 +6628,8 @@
       }
       case 'voltar-inicio': voltarAoInicio(); break;
       case 'regras': abrirRegras(); break;
+      case 'ver-video': abrirVideo(); break;
+      case 'video-tentar-de-novo': abrirVideo(true); break;
       case 'regras-aba': {
         var mexer = el.getAttribute('data-aba') === 'mexer';
         ['regras', 'mexer'].forEach(function (nome) {
