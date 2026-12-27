@@ -97,8 +97,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   sem carta elegível fora, estoura uma de dentro à escolha dele).
   A escolha (v50, prévia preview-voltar-carta aprovada): as de
   fora abrem em leque com uma seta gordinha opaca pedindo
-  *arraste pra cima*; arrastando a carta elegível pra cima ela
-  fica levantada e aparece o botão *VOLTAR ESTA CARTA DA
+  *arraste pra cima* (frase com contorno leve em cada letra,
+  sem bloco atrás — v52, prévia aprovada); arrastando a
+  carta elegível pra cima ela fica levantada e aparece o botão *VOLTAR ESTA CARTA DA
   PANELA* (estilo JOGAR/PASSAR) — tocar nele conclui o passe;
   toque simples na carta só levanta, não conclui. Fora da vez,
   sem seta nem botão. O botão *Nova rodada* ficou legível no

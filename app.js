@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 51;
+  var VERSAO_ATUAL = 52;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4425,7 +4425,9 @@
      pra arrastar pra cima a carta que volta; arrastando, ela
      fica levantada e aparece o botão VOLTAR ESTA CARTA DA
      PANELA — tocar nele conclui o passe (toque simples na
-     carta só levanta, não conclui). Curinga nunca volta:
+     carta só levanta, não conclui). A frase junto da seta tem
+     contorno leve em cada letra (v52, prévia aprovada), sem
+     bloco atrás. Curinga nunca volta:
      aparece apagado. Fora da vez, sem seta nem botão. */
   function foraFrenteHtml(view) {
     if (!ui.foraAberta || !view.you || !view.you.fora.length) {
@@ -4470,7 +4472,7 @@
         'stroke="currentColor" stroke-width="5.4" ' +
         'stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M12 25V4M4.5 11.5 12 4l7.5 7.5"/></svg>' +
-        'arraste pra cima</div>'
+        '<span class="frase-setinha">arraste pra cima</span></div>'
       : '';
     var botaoVoltar = voltandoUid
       ? '<button type="button" class="botao-voltar-carta" ' +
