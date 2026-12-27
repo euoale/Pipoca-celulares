@@ -116,7 +116,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   ganha uma rodada, *Placar*; abaixo, só *Rodada N*, a vez e a
   faixa de cima. Na vez de outra pessoa a faixa diz
   *NOME jogando...* (nome na cor dela), com a última ação ao
-  lado como detalhe (v37); na sua vez, o *Sua vez* aparece maior, pulsando em
+  lado como detalhe (v37), e a linha mantém *Vez de NOME* com o
+  botão *Passar* visível desabilitado (v39: nada some da mesa);
+  na sua vez, o *Sua vez* aparece maior, pulsando em
   laranja escuro (a borda laranja no entorno da tela saiu na v20:
   não acertava o tamanho da tela no aparelho dele). A mesa tem
   exatamente a altura visível real

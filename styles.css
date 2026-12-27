@@ -335,13 +335,16 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 /* linha da rodada e da vez, como no Sea Salt */
 /* respiro abaixo da linha do cabeçalho: a faixa de quem está
    jogando não encosta nem sobrepõe o cabeçalho */
-.linha-vez { display: flex; align-items: center; gap: 10px;
+.linha-vez { position: relative; z-index: 45;
+  display: flex; align-items: center; gap: 10px;
   margin-top: 12px; padding: 2px 2px 0; }
 .botao.passar.topo {
-  width: auto; margin: 0; padding: 5px 16px; border-radius: 999px;
+  width: auto; flex: none; margin: 0; padding: 5px 16px;
+  border-radius: 999px; visibility: visible;
   font-size: 15px; font-weight: 800; line-height: 1.2;
 }
-.botao.passar.topo.passar-espaco { visibility: hidden; }
+/* fora da vez o Passar continua visível, só desabilitado */
+.botao.passar.topo.passar-espera { visibility: visible; }
 /* formação insuperável: quem perdeu inevitavelmente passa —
    o Passar pisca chamando a ação (inclusive fechando a escolha
    da carta de fora que volta, pra reabrir por ele) */
@@ -361,6 +364,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .vez-info { margin-left: auto; font-size: 17px; font-weight: 800;
   color: #ffe9bd; white-space: nowrap; }
 .vez-info .sua-vez {
+  display: inline-block; visibility: visible;
   font-size: 24px; line-height: 1.1;
   color: #c2410c;
   text-shadow: 0 0 10px rgba(194, 65, 12, .8),

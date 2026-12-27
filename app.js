@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 38;
+  var VERSAO_ATUAL = 39;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3630,9 +3630,11 @@
           'qualquer tamanho e pode responder com qualquer formação ' +
           'mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Na sua vez</strong> aparece “Sua vez” maior ' +
-      'pulsando em laranja escuro no topo; na vez de outra ' +
-      'pessoa, a faixa de cima diz “NOME jogando...” na cor ' +
-      'dela, com a última ação ao lado. Toque ' +
+      'pulsando em laranja escuro no topo, com o botão ' +
+      'Passar ao lado; na vez de outra pessoa aparece “Vez ' +
+      'de NOME”, a faixa de cima diz “NOME jogando...” na ' +
+      'cor dela, com a última ação ao lado, e o Passar fica ' +
+      'visível desabilitado até chegar a sua vez. Toque ' +
       'numa carta do leque ' +
       'para vê-la flutuando à frente e arraste para cima para ' +
       'escolher (até 3) — ou segure e já arraste para cima direto ' +
@@ -4025,23 +4027,27 @@
         ? -(((Date.now() - ui.vezDesde) % 1800) / 1000) : 0;
       vez = '<span class="sua-vez" style="animation-delay:' +
         atraso.toFixed(3) + 's">Sua vez</span>';
-    } else if (view.phase === 'playing') {
-      /* vez de outra pessoa: a faixa de cima já diz
-         "NOME jogando..." — sem repetir "Vez de NOME" aqui */
-      vez = '';
+    } else if (view.phase === 'playing' && view.currentId) {
+      /* vez de outra pessoa: "Vez de NOME" continua na linha
+         (saiu na v37 sem ele pedir e pareceu função removida);
+         a faixa abaixo segue dizendo "NOME jogando..." */
+      vez = 'Vez de ' + nomeIdHtml(view, view.currentId);
     } else {
       vez = '';
     }
-    /* Passar fica no topo, entre a rodada e a vez; fora da vez,
-       um espaço do mesmo tamanho mantém a linha sem pular */
+    /* Passar fica no topo, entre a rodada e a vez, SEMPRE
+       visível: na sua vez clicável (só desabilitado na
+       apresentação da trinca de 16); fora da vez visível e
+       desabilitado — nunca espaço invisível (v39) */
     var passar = minhaVez(view)
       ? '<button type="button" class="botao passar topo' +
         (ativaInsuperavel(view) ? ' piscando' : '') + '" ' +
         'data-action="passar"' +
         (apresentandoInsuperavel(view) ? ' disabled' : '') +
         '>Passar</button>'
-      : '<span class="botao passar topo passar-espaco" ' +
-        'aria-hidden="true">Passar</span>';
+      : '<button type="button" class="botao passar topo ' +
+        'passar-espera" data-action="passar" disabled ' +
+        'aria-disabled="true">Passar</button>';
     return '<div class="linha-vez">' +
       '<span class="rodada-info">Rodada ' + view.round + '</span>' +
       passar +
