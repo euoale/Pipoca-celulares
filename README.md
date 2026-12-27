@@ -7,6 +7,10 @@ partida é peer-to-peer, com o estado replicado em todos os aparelhos
 e mensagens cifradas (AES-GCM) por um relay MQTT público
 (EMQX/HiveMQ/Mosquitto), que só repassa texto cifrado.
 
+Ícone do web app: desenho de Alexandre (pipoca nas listras
+vermelhas) — favicon/manifest via `icon.svg` (PNG 512 embutido),
+apple-touch-icon 180 e PNG 192 do manifest embutidos.
+
 ## Como joga
 
 - **Modo claro** (creme pipoca) ou **escuro** (o de sempre) pelo
