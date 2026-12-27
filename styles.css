@@ -333,8 +333,10 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 
 /* ---------- mesa (prévia aprovada) ---------- */
 /* linha da rodada e da vez, como no Sea Salt */
+/* respiro abaixo da linha do cabeçalho: a faixa de quem está
+   jogando não encosta nem sobrepõe o cabeçalho */
 .linha-vez { display: flex; align-items: center; gap: 10px;
-  padding: 2px 2px 0; }
+  margin-top: 12px; padding: 2px 2px 0; }
 .botao.passar.topo {
   width: auto; margin: 0; padding: 5px 16px; border-radius: 999px;
   font-size: 15px; font-weight: 800; line-height: 1.2;
@@ -373,7 +375,8 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
     text-shadow: 0 0 14px rgba(234, 88, 12, .95),
       0 0 30px rgba(234, 88, 12, .6); }
 }
-.ultima-acao { font-size: 14px; color: #c9b18c; padding: 0 2px;
+.ultima-acao { font-size: 14px; color: #c9b18c; margin-top: 3px;
+  padding: 0 2px;
   min-height: 19px; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
 .jogando-agora { font-weight: 800; color: #ffe9bd; }
@@ -845,6 +848,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .rodada-info { font-size: 16px; }
   .vez-info .sua-vez { font-size: 22px; }
   .botao.passar.topo { padding: 4px 14px; font-size: 14px; }
+  .linha-vez { margin-top: 8px; }
   .ultima-acao { font-size: 13px; min-height: 16px; }
   .centro { gap: 4px; }
   .centro-rotulo { font-size: 15px; }
