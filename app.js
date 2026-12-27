@@ -1159,8 +1159,23 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 43;
+  var VERSAO_ATUAL = 44;
   var PROTO = 1;
+  /* Celular x tablet pela tela física (menor lado, em px CSS):
+     iPhone/Android de bolso fica abaixo de 600; iPad/tablet fica
+     em 600 ou mais (iPad mini: 744). Tablet pequeno identificado
+     pelo navegador também conta como tablet; dobrável aberto,
+     com menor lado de tablet, pode deitar. Sem toque e tela
+     grande (computador) nunca é celular. */
+  function aparelhoCelular(menorLadoTela, temToque, agente) {
+    var menor = Number(menorLadoTela) || 0;
+    if (menor >= 600) return false;
+    var ua = String(agente || '');
+    if (/iPad|Tablet/i.test(ua)) return false;
+    if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;
+    if (/iPhone|iPod/i.test(ua)) return true;
+    return !!temToque && menor > 0;
+  }
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1508,6 +1523,7 @@
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
     VERSAO_ATUAL: VERSAO_ATUAL, PROTO: PROTO,
+    aparelhoCelular: aparelhoCelular,
     makePeer: makePeer, planJoin: planJoin,
     entryDestination: entryDestination,
     inviteMatchesCode: inviteMatchesCode,
@@ -1725,6 +1741,51 @@
       altura: vv ? vv.height : window.innerHeight
     };
   }
+  /* v44: no CELULAR o jogo é só em pé (retrato); paisagem só no
+     iPad/tablet. Onde o navegador deixa, trava em retrato com
+     screen.orientation.lock (Android instalado/tela cheia). O
+     Safari do iPhone não oferece essa trava numa página: se a
+     pessoa deitar o celular, um aviso em tela cheia pede pra
+     virar de volta e bloqueia o jogo até voltar pro retrato —
+     atrás dele, o layout fica contido na coluna de retrato.
+     Tablet não entra em nada disso: deitado continua jogando. */
+  var $avisoRetrato = document.getElementById('aviso-retrato');
+  function ehCelularAtual() {
+    var tela = window.screen || {};
+    var larguraTela = tela.width || window.innerWidth;
+    var alturaTela = tela.height || window.innerHeight;
+    var temToque = (navigator.maxTouchPoints || 0) > 0 ||
+      (window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches);
+    return aparelhoCelular(Math.min(larguraTela, alturaTela),
+      temToque, navigator.userAgent);
+  }
+  function tentarTravarRetratoCelular() {
+    if (!ehCelularAtual()) return;
+    var orientacao = window.screen && window.screen.orientation;
+    if (!orientacao || typeof orientacao.lock !== 'function') return;
+    try {
+      var resultado = orientacao.lock('portrait');
+      if (resultado && resultado.catch) {
+        resultado.catch(function () { /* sem trava aqui: aviso cobre */ });
+      }
+    } catch (e) { /* idem */ }
+  }
+  var celularDeitadoAnterior = false;
+  function atualizarAvisoRetrato(medida) {
+    var deitado = ehCelularAtual() && medida.largura > medida.altura;
+    document.body.classList.toggle('celular-paisagem', deitado);
+    if ($avisoRetrato) {
+      $avisoRetrato.classList.toggle('oculta', !deitado);
+      $avisoRetrato.setAttribute('aria-hidden',
+        deitado ? 'false' : 'true');
+    }
+    if (deitado && !celularDeitadoAnterior) {
+      tentarTravarRetratoCelular();
+    }
+    celularDeitadoAnterior = deitado;
+    return deitado;
+  }
   function chaveMedidaTela(medida) {
     return Math.round(medida.largura) + 'x' +
       Math.round(medida.altura);
@@ -1735,6 +1796,7 @@
       '--altura-visivel', medida.altura + 'px');
     document.documentElement.style.setProperty(
       '--largura-visivel', medida.largura + 'px');
+    atualizarAvisoRetrato(medida);
     return medida;
   }
   var ultimaMedidaMesa = '';
@@ -1791,6 +1853,14 @@
     }
   }
   ajustarTelaVisivel();
+  tentarTravarRetratoCelular();
+  /* o toque pode liberar a trava onde o carregamento não libera
+     (tela cheia/instalado); no Safari ela nem existe e o aviso
+     de virar de volta é quem segura o celular em pé */
+  document.addEventListener('pointerdown',
+    tentarTravarRetratoCelular, { passive: true });
+  document.addEventListener('fullscreenchange',
+    tentarTravarRetratoCelular);
 
   function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
@@ -3704,6 +3774,9 @@
       'seguintes, quem abre gira para o próximo da ordem. Nova ' +
       'rodada redistribui as cartas no Nível 1, mantendo as ' +
       'estrelas.</p>' +
+      '<p>No celular, jogue com a tela <strong>em pé</strong>: ' +
+      'se deitar o aparelho, o jogo pede para virar de volta. ' +
+      'No iPad ou tablet, deitado pode.</p>' +
       '<p>O botão ☀/☾ no topo alterna entre o modo claro ' +
       '(creme) e o escuro; a escolha fica salva no aparelho.</p>' +
       '<p>Arraste uma carta de lado no leque para mudar de posição ' +

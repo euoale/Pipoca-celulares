@@ -128,12 +128,23 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   `100dvh` de reserva) e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra
   baixo da área visível e cortava a Panela na foto da v40).
-  Girar o celular e voltar pro retrato restaura a mesma
-  disposição: a rotação agenda reconferências depois que o
-  Safari assenta as medidas (quadro + 60/180/400/800ms),
-  zera o scroll retido e redesenha o leque só se a medida
-  mudou (v43 — antes o `orientationchange` gravava medidas
-  de transição e nada redesenhava depois).
+  No celular o jogo é só em pé (retrato): onde o navegador
+  deixa, a página trava a orientação em retrato
+  (`screen.orientation.lock`, ex. Android instalado/tela
+  cheia); no Safari do iPhone, que não oferece essa trava
+  numa página, deitar o celular mostra um aviso em tela
+  cheia pedindo pra virar de volta e bloqueando o jogo até
+  voltar pro retrato, com o layout contido na coluna de
+  retrato atrás dele (v44). No iPad/tablet, deitado pode —
+  a classificação é pelo menor lado físico da tela (celular
+  abaixo de 600px CSS; iPad mini tem 744) e o manifesto usa
+  `orientation: any` pra não travar o tablet. Voltar pro
+  retrato restaura a mesma disposição: a rotação agenda
+  reconferências depois que o Safari assenta as medidas
+  (quadro + 60/180/400/800ms), zera o scroll retido e
+  redesenha o leque só se a medida mudou (v43 — antes o
+  `orientationchange` gravava medidas de transição e nada
+  redesenhava depois).
   Disposição e tamanhos da preview-panela-maior aprovada
   (centro/escolhidas/mão/Panela +5% inteira na tela, v40/v41),
   sem rótulo "NOME jogou"/"Você jogou" sobre a formação ativa
