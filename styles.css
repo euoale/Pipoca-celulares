@@ -899,7 +899,6 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
       #381a04 48%, #1d0c01 100%);
 }
 .vencedor-animacao.mostrar-vencedor { cursor: pointer; }
-.vencedor-defs { position: absolute; width: 0; height: 0; }
 .vencedor-vinheta {
   position: absolute; inset: 0; pointer-events: none; z-index: 5;
   background: radial-gradient(90% 78% at 50% 45%, transparent 55%,
@@ -907,7 +906,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 .vencedor-estrelas {
   position: absolute; left: 0; right: 0;
-  top: calc(12dvh + env(safe-area-inset-top)); z-index: 36;
+  top: calc(43dvh - clamp(7.5rem, 24vw, 9.5rem)); z-index: 36;
   display: flex; justify-content: center; gap: .45rem;
   pointer-events: none;
 }
@@ -924,9 +923,9 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .vencedor-estrela.saiu { opacity: 1; visibility: visible; }
 .vencedor-nome {
   position: absolute; left: 0; right: 0;
-  top: calc(21dvh + env(safe-area-inset-top)); z-index: 35;
+  top: 43dvh; z-index: 35;
   text-align: center; padding: 0 1rem; pointer-events: none;
-  opacity: 0; transform: translateY(20px) scale(.86);
+  opacity: 0; transform: translateY(calc(-50% + 20px)) scale(.86);
 }
 .vencedor-nome h2 {
   margin: .25rem 0 0; font-size: clamp(2.25rem, 10.5vw, 3.8rem);
@@ -937,7 +936,7 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 .vencedor-nome h2 span { display: block; font-size: .62em; }
 .vencedor-animacao.mostrar-vencedor .vencedor-nome {
-  opacity: 1; transform: none;
+  opacity: 1; transform: translateY(-50%);
   transition: opacity .5s ease,
     transform .75s cubic-bezier(.2,1.55,.35,1);
 }
@@ -1016,16 +1015,14 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .vencedor-pipoca {
   z-index: 40; filter: drop-shadow(0 4px 5px rgba(0,0,0,.35));
 }
-.vencedor-pipoca svg { display: block; width: 100%; height: 100%; }
+.vencedor-pipoca img {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+}
 .vencedor-confete {
   z-index: 45; border-radius: 2px;
   box-shadow: 0 2px 4px rgba(0,0,0,.3);
 }
 @media (max-height: 600px) {
-  .vencedor-estrelas {
-    top: calc(5dvh + env(safe-area-inset-top));
-  }
-  .vencedor-nome { top: calc(16dvh + env(safe-area-inset-top)); }
   .vencedor-panela-area { bottom: 5dvh; width: min(72vw, 400px); }
 }
 @media (prefers-reduced-motion: reduce) {
