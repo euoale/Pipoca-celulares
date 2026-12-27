@@ -61,7 +61,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   um dos dois valores impressos (liga/desliga: tocar de novo
   desclica) e o curinga usa as setinhas **‹ valor ›**
   incrementando ali mesmo (sem valor, › começa em 1 e ‹ em
-  16; trava em 1–16, sem dar a volta). Sem menu suspenso e
+  16; trava em 1–16, sem dar a volta; **segurando a setinha
+  o número repete subindo/descendo, acelerando — soltou,
+  parou; no limite para também** — v53). Sem menu suspenso e
   sem OK: cada toque já declara (sem selo na carta — a
   legenda da formação embaixo já diz; Jogar acende se
   superar). Fora da vez, as linhas ficam visíveis

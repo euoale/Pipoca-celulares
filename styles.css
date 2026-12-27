@@ -582,7 +582,11 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 .declarar-chip[aria-pressed="true"] {
   background: #ffd23e; border-color: #ffd23e; color: #3a1c05; }
 .declarar-seta { min-width: 42px; padding: 0; font-size: 22px;
-  line-height: 1; }
+  line-height: 1;
+  /* segurar repete (v53): sem menu do iOS, sem selecionar e
+     sem o navegador roubar o toque pra rolar a tela */
+  touch-action: none; -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none; }
 .declarar-valor-curinga {
   min-width: 44px; text-align: center; font-size: 20px;
   font-weight: 900; color: var(--texto); }

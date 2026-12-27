@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 52;
+  var VERSAO_ATUAL = 53;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3744,7 +3744,9 @@
       'da esquerda pra direita: carta de dois valores ' +
       'impressos escolhe um deles (tocando de novo, desclica) ' +
       'e o curinga usa as setinhas ‹ › para ir incrementando ' +
-      'o valor ali mesmo, de 1 a 16. Declare o valor de cada ' +
+      'o valor ali mesmo, de 1 a 16 — segurando a setinha, o ' +
+      'número vai subindo ou descendo sozinho, cada vez mais ' +
+      'rápido; soltou, parou. Declare o valor de cada ' +
       'uma e o Jogar acende se a formação superar.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
@@ -4204,7 +4206,8 @@
      impressos (tocando de novo, desclica), curinga usa as
      setinhas ‹ › incrementando o valor ali mesmo (sem valor,
      › começa em 1 e ‹ em 16; trava em 1–16, sem dar a
-     volta). Sem menu suspenso e sem OK: cada toque já
+     volta; segurando a setinha repete acelerando — v53).
+     Sem menu suspenso e sem OK: cada toque já
      declara e o Jogar acende se a formação superar. Fora da
      vez, as linhas ficam visíveis desabilitadas. Sem selo na
      carta; sem declarar, ela pulsa chamando pras linhas. */
@@ -5457,10 +5460,156 @@
     document.addEventListener(tipo, function (ev) {
       if (ev.target.closest &&
           ev.target.closest('.botao.passar.topo, .botao.jogar.ao-lado, ' +
-            '.botao-voltar-carta')) {
+            '.botao-voltar-carta, .declarar-seta')) {
         ev.preventDefault();
       }
     });
+  });
+
+  /* Um passo da setinha do curinga: sem valor, › começa em 1
+     e ‹ em 16; trava em 1–16, sem dar a volta. Devolve 'ok'
+     (mudou), 'limite' (já estava no 1/16) ou 'invalido'
+     (fora da vez, carta não é curinga escolhido etc.). */
+  function passoDeclararCuringa(uid, passo) {
+    if (!ui.view || !minhaVez(ui.view) ||
+        ativaInsuperavel(ui.view)) return 'invalido';
+    var item = cartasDeclararEscolhidas(ui.view).filter(
+      function (c) {
+        return c.sel.uid === uid && c.carta.nivel === 4;
+      })[0];
+    if (!item) return 'invalido';
+    var novo = item.sel.declared == null
+      ? (passo > 0 ? 1 : 16)
+      : Math.max(1, Math.min(16, item.sel.declared + passo));
+    if (novo === item.sel.declared) return 'limite';
+    item.sel.declared = novo;
+    return 'ok';
+  }
+
+  /* Segurar a setinha repete (v53, pedido dele): dedo em cima
+     e o número vai aumentando/diminuindo sozinho, acelerando;
+     soltou, parou; no limite (1/16) para também. Durante o
+     segurar NÃO redesenha a mesa inteira — só atualiza o
+     número, o Jogar e o aviso no lugar — pra setinha não sair
+     debaixo do dedo e o soltar ser percebido com certeza; o
+     redesenho completo vem ao soltar. O clique que o navegador
+     manda depois do soltar é suprimido pra não dar passo a
+     mais. Toque rápido continua sendo um passo só, e teclado
+     (Enter repetido) segue pelo clique. */
+  var segurarSetaDeclarar = null;
+  function atualizarDeclararNoLugar(el, uid) {
+    var item = cartasDeclararEscolhidas(ui.view).filter(
+      function (c) { return c.sel.uid === uid; })[0];
+    if (!item) return;
+    var linha = el.closest ? el.closest('.declarar-linha') : null;
+    var valorEl = linha &&
+      linha.querySelector('.declarar-valor-curinga');
+    if (valorEl) {
+      valorEl.textContent = item.sel.declared == null
+        ? '?' : String(item.sel.declared);
+    }
+    if (item.sel.declared != null) {
+      var escolhidas = document.querySelectorAll(
+        '.escolhidas .carta.escolhida');
+      var cartaEl = escolhidas[item.ordem];
+      if (cartaEl) cartaEl.classList.remove('sem-declarar');
+    }
+    var jogarEl = document.querySelector('.botao.jogar.ao-lado');
+    if (jogarEl) {
+      var jogavel = podeJogar(ui.view);
+      jogarEl.disabled = !jogavel;
+      jogarEl.classList.toggle('piscando', jogavel);
+    }
+    var dicaEl = document.querySelector('.acoes-dica');
+    if (dicaEl) dicaEl.outerHTML = statusHtml(ui.view);
+  }
+  function encerrarSegurarSetaDeclarar() {
+    if (!segurarSetaDeclarar) return;
+    var s = segurarSetaDeclarar;
+    segurarSetaDeclarar = null;
+    if (s.timer) clearTimeout(s.timer);
+    ui.suppressClickUntil = Date.now() + 500;
+    var tinhaFoco = document.activeElement === s.el;
+    render(); /* Jogar acende se supera, aviso certo */
+    focarDeclarar(s.el, tinhaFoco);
+  }
+  function repetirSegurarSetaDeclarar() {
+    var s = segurarSetaDeclarar;
+    if (!s) return;
+    s.timer = null;
+    if (!s.el.isConnected) {
+      /* mesa redesenhou no meio do segurar (ação remota):
+         religa na setinha nova da mesma carta, se ainda der */
+      var nova = null;
+      document.querySelectorAll('.declarar-seta').forEach(
+        function (b) {
+          if (b.getAttribute('data-uid') === s.uid &&
+              Number(b.getAttribute('data-passo')) === s.passo &&
+              !b.disabled) nova = b;
+        });
+      if (!nova) { encerrarSegurarSetaDeclarar(); return; }
+      s.el = nova;
+    }
+    var resultado = passoDeclararCuringa(s.uid, s.passo);
+    if (resultado === 'invalido') {
+      encerrarSegurarSetaDeclarar();
+      return;
+    }
+    if (resultado === 'limite') return; /* para no 1/16 */
+    atualizarDeclararNoLugar(s.el, s.uid);
+    /* acelera: 200ms e vai apertando até 50ms por passo */
+    s.atraso = Math.max(50, Math.round(s.atraso * 0.85));
+    s.timer = setTimeout(repetirSegurarSetaDeclarar, s.atraso);
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    if (!ev.target.closest || segurarSetaDeclarar) return;
+    if (ev.isPrimary === false || ev.button > 0) return;
+    var el = ev.target.closest('.declarar-seta');
+    if (!el || el.disabled) return;
+    var uid = el.getAttribute('data-uid');
+    var passo = Number(el.getAttribute('data-passo')) < 0 ? -1 : 1;
+    var resultado = passoDeclararCuringa(uid, passo);
+    if (resultado === 'invalido') return;
+    segurarSetaDeclarar = { id: ev.pointerId, el: el, uid: uid,
+      passo: passo, timer: null, atraso: 200 };
+    if (resultado === 'ok') atualizarDeclararNoLugar(el, uid);
+    if (resultado !== 'limite') {
+      /* primeiro repete só depois de segurar um pouco, pra
+         toque rápido ser um passo só */
+      segurarSetaDeclarar.timer =
+        setTimeout(repetirSegurarSetaDeclarar, 400);
+    }
+  });
+  document.addEventListener('pointermove', function (ev) {
+    var s = segurarSetaDeclarar;
+    if (!s || ev.pointerId !== s.id || !s.timer) return;
+    var r = s.el.getBoundingClientRect();
+    /* arrastou o dedo pra longe da setinha: para de repetir
+       (o clique do soltar continua suprimido) */
+    if (ev.clientX < r.left - 24 || ev.clientX > r.right + 24 ||
+        ev.clientY < r.top - 24 || ev.clientY > r.bottom + 24) {
+      clearTimeout(s.timer);
+      s.timer = null;
+    }
+  });
+  ['pointerup', 'pointercancel'].forEach(function (tipo) {
+    document.addEventListener(tipo, function (ev) {
+      if (segurarSetaDeclarar &&
+          ev.pointerId === segurarSetaDeclarar.id) {
+        encerrarSegurarSetaDeclarar();
+      }
+    });
+  });
+  document.addEventListener('lostpointercapture', function (ev) {
+    if (segurarSetaDeclarar &&
+        ev.pointerId === segurarSetaDeclarar.id &&
+        !segurarSetaDeclarar.el.isConnected) {
+      encerrarSegurarSetaDeclarar();
+    }
+  });
+  window.addEventListener('blur', encerrarSegurarSetaDeclarar);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) encerrarSegurarSetaDeclarar();
   });
 
   /* declarar embaixo redesenha a mesa a cada toque: o foco
@@ -5635,22 +5784,13 @@
         break;
       }
       case 'declarar-curinga-passo': {
-        /* curinga nas setinhas: incrementa ali mesmo; sem
-           valor, › começa em 1 e ‹ em 16; trava em 1–16 */
-        if (!ui.view || !minhaVez(ui.view) ||
-            ativaInsuperavel(ui.view)) break;
-        var itemC = cartasDeclararEscolhidas(ui.view).filter(
-          function (c) {
-            return c.sel.uid === el.getAttribute('data-uid') &&
-              c.carta.nivel === 4;
-          })[0];
-        if (!itemC) break;
+        /* toque/teclado: um passo por clique. Com o dedo, o
+           passo já foi dado no pointerdown (segurar repete,
+           v53) e este clique chega suprimido. */
         var passoC = Number(el.getAttribute('data-passo')) < 0
           ? -1 : 1;
-        itemC.sel.declared = itemC.sel.declared == null
-          ? (passoC > 0 ? 1 : 16)
-          : Math.max(1, Math.min(16,
-              itemC.sel.declared + passoC));
+        if (passoDeclararCuringa(el.getAttribute('data-uid'),
+            passoC) === 'invalido') break;
         var focoC = document.activeElement === el;
         render(); /* Jogar acende se supera */
         focarDeclarar(el, focoC);
