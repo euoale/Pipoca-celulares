@@ -75,15 +75,19 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   impressos (liga/desliga: tocar de novo desclica) e o
   curinga usa as setinhas **‹ valor ›** (sem valor, › começa
   em 1 e ‹ em 16; trava em 1–16; **segurando a setinha o
-  número repete acelerando — soltou, parou** — v53). Mexeu
-  no valor, **tocar em qualquer outra parte da tela confirma**
-  aquela carta e avança pra próxima (tocar direto noutra
-  escolhida abre a declaração dela); sem tocar, confirma
-  sozinho depois de **3 segundos parado**, espera interna
-  sem barra nem contagem na tela. Terminando a última, o
-  popup some direto, cada carta fica com o selo **vale N** e
-  o Jogar habilita na hora se superar; tocar numa já
-  declarada reabre a declaração dela. O nome da formação
+  número repete acelerando — soltou, parou** — v53). Sem
+  espera (v71): determinou o valor, o selo **vale N** já
+  aparece embaixo da carta e ela **vem pra frente** das
+  vizinhas, mesmo com as outras ainda sem declarar.
+  **Tocar em qualquer outra parte da tela confirma** na
+  hora e avança pra próxima (tocar direto noutra escolhida
+  abre a declaração dela); sem tocar, só um **debounce
+  curto de 650ms** entre mexidas confirma, pra não cortar
+  os toques rápidos nas setinhas. Tocar numa já declarada
+  reabre o campo **sem tempo pra sumir enquanto o valor
+  não mudar**; mudou, volta o debounce. Terminando a
+  última, o popup some direto e o Jogar habilita na hora
+  se superar. O nome da formação
   fica logo acima das cartas do centro, em fonte menor.
   Fora da vez, o popup fica visível desabilitado. Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão

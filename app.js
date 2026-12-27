@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 70;
+  var VERSAO_ATUAL = 71;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1712,7 +1712,8 @@
     declararAtualUid: null, // carta declarando agora, uma por vez (v69)
     declararConfirmadas: {}, // uid -> valor já confirmado (selo vale N)
     declararMexeu: false, // mexeu no valor: qualquer toque confirma
-    declararTimer: null, // espera interna de 3s, sem barra na tela
+    declararTimer: null, // debounce curto (650ms), sem barra na tela
+    declararReabertaSemMudar: false, // reaberta: sem sumir até mudar
     declararRenderPendente: false,
     evidenciaUid: null,  // carta do leque flutuando à frente, se houver
     evidenciaOrigem: null, // retângulo dela no leque (animação de sair)
@@ -4092,11 +4093,15 @@
        'Curinga: <strong>setinhas ‹ ›</strong> — segurando o ' +
          'dedo, o número vai sozinho, cada vez mais rápido; ' +
          'soltou, parou.',
-       'Mexeu no valor, <strong>tocar em qualquer outra ' +
-         'parte da tela confirma</strong> e avança pra próxima; ' +
-         'sem tocar, confirma sozinho depois de 3 segundos. ' +
-         'No fim, cada carta fica com o selo <strong>vale ' +
-         'N</strong> e o JOGAR habilita se superar.']) +
+       'Determinou o valor, o selo <strong>vale N</strong> já ' +
+         'aparece embaixo da carta e ela vem pra frente. ' +
+         '<strong>Tocar em qualquer outra parte da tela ' +
+         'confirma</strong> na hora e avança pra próxima; sem ' +
+         'tocar, confirma logo que você para de mexer (sem ' +
+         'espera — só não corta os toques rápidos nas ' +
+         'setinhas). Tocar numa já declarada reabre o campo, ' +
+         'que fica aberto até você mudar o valor. No fim, o ' +
+         'JOGAR habilita se superar.']) +
     passo(
       '<span class="tela-topo">' +
         '<img class="tela-botao-img" src="' + BOTAO_PASSAR_VEZ_IMG +
@@ -4209,12 +4214,14 @@
       'declara qualquer valor de 1 a 16, uma carta por vez ' +
       'num popup sobre a metade de baixo das cartas do ' +
       'adversário, com a sua mão acesa e dá pra continuar ' +
-      'escolhendo as outras cartas em qualquer ordem. Mexeu ' +
-      'no valor, tocar em qualquer outra parte da tela ' +
-      'confirma aquela carta (ou ela confirma sozinha depois ' +
-      'de 3 segundos parado) e avança pra próxima; no fim, ' +
-      'cada uma fica com o selo vale N. O Jogar só habilita ' +
-      'se a formação superar a da mesa.</p>' +
+      'escolhendo as outras cartas em qualquer ordem. ' +
+      'Determinou o valor, o selo vale N já aparece embaixo ' +
+      'da carta e ela vem pra frente; tocar em qualquer ' +
+      'outra parte da tela confirma na hora (ou confirma ' +
+      'logo que você para de mexer, sem espera) e avança ' +
+      'pra próxima. Tocar numa já declarada reabre o campo, ' +
+      'que não some enquanto o valor não mudar. O Jogar só ' +
+      'habilita se a formação superar a da mesa.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
       'jogo mostra a jogada, declara que o dono ganhou a disputa e ' +
@@ -4485,7 +4492,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=70')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=71')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5051,16 +5058,20 @@
      Nível 3 escolhe um dos dois valores impressos (tocar de
      novo desclica); curinga nas setinhas ‹ valor › (sem
      valor, › começa em 1 e ‹ em 16; trava em 1–16;
-     segurando repete acelerando — v53). Mexeu no valor, a
-     confirmação é interna: parado 3s (sem barra nem
-     contagem na tela) ou qualquer toque em outra parte da
-     tela confirma aquela carta e avança pra próxima — tocar
-     direto noutra carta escolhida confirma a atual e abre a
-     declaração dela. Terminando a última, o popup some
-     direto (sem voltar pra carta do meio), cada carta fica
-     com o selo "vale N" e o JOGAR habilita na hora se
-     superar. Tocar numa já declarada reabre a declaração
-     dela. A mão fica acesa normalmente, pra ver as cartas e
+     segurando repete acelerando — v53). Sem espera de 3s
+     (v71): determinou o valor, o selo "vale N" já aparece
+     embaixo da carta e ela vem pra frente das vizinhas,
+     mesmo com as outras ainda sem declarar. Qualquer toque
+     em outra parte da tela confirma na hora e avança pra
+     próxima — tocar direto noutra carta escolhida confirma
+     a atual e abre a declaração dela. Sem tocar, só um
+     debounce curto de 650ms entre mexidas confirma, pra
+     não cortar os toques rápidos nas setinhas (cada toque
+     reinicia). Tocar numa já declarada reabre o campo sem
+     tempo pra sumir enquanto o valor não mudar; mudou,
+     volta o debounce. Terminando a última, o popup some
+     direto (sem voltar pra carta do meio) e o JOGAR
+     habilita na hora se superar. A mão fica acesa normalmente, pra ver as cartas e
      pensar a estratégia, e dá pra montar a formação em
      qualquer ordem (v67). Esperando o outro, popup
      desabilitado. */
@@ -5097,6 +5108,7 @@
       limparTimerDeclarar();
       ui.declararAtualUid = null;
       ui.declararMexeu = false;
+      ui.declararReabertaSemMudar = false;
       return [];
     }
     var cartas = cartasDeclararEscolhidas(view);
@@ -5117,6 +5129,7 @@
       })[0] || null;
       ui.declararAtualUid = atual ? atual.sel.uid : null;
       ui.declararMexeu = false;
+      ui.declararReabertaSemMudar = false;
       limparTimerDeclarar();
     }
     return cartas;
@@ -5132,6 +5145,7 @@
     ui.declararConfirmadas[atual.sel.uid] = true;
     limparTimerDeclarar();
     ui.declararMexeu = false;
+    ui.declararReabertaSemMudar = false;
     var proxima = proximaUid && cartas.filter(function (c) {
       return c.sel.uid === proximaUid &&
         !ui.declararConfirmadas[c.sel.uid];
@@ -5142,16 +5156,25 @@
       })[0] || null;
     }
     ui.declararAtualUid = proxima ? proxima.sel.uid : null;
+    /* próxima já com valor determinado: debounce curto
+       confirma, sem esperar (prévia aprovada v71) */
+    if (proxima && proxima.sel.declared != null) {
+      ui.declararMexeu = true;
+      agendarConfirmarDeclaracao();
+    }
     if (renderizar !== false) render();
     return true;
   }
+  /* sem espera: só debounce curto entre mexidas — toque
+     rápido repetido nas setinhas reinicia e não é cortado;
+     parou de mexer, confirma e o popup avança/some */
   function agendarConfirmarDeclaracao() {
     limparTimerDeclarar();
     if (!ui.declararMexeu || !ui.declararAtualUid) return;
     ui.declararTimer = setTimeout(function () {
       ui.declararTimer = null;
       confirmarDeclaracaoAtual();
-    }, 3000);
+    }, 650);
   }
   function marcarMexeuDeclarar(uid) {
     ui.declararAtualUid = uid;
@@ -5160,6 +5183,7 @@
       return s.uid === uid;
     })[0];
     ui.declararMexeu = !!(item && item.declared != null);
+    ui.declararReabertaSemMudar = false; /* mudou: debounce volta */
     agendarConfirmarDeclaracao();
   }
   function declararPopupHtml(view) {
@@ -5221,22 +5245,26 @@
           var giro = (j - (cartas.length - 1) / 2) * 4;
           var precisaDeclarar = nivelCarta(dentro[s.uid]) >= 3 &&
             minhaVez(view) && !ativaInsuperavel(view);
-          var confirmada = precisaDeclarar && s.declared != null &&
-            ui.declararConfirmadas[s.uid];
+          /* determinou o valor: selo já embaixo e carta pra
+             frente das vizinhas, antes de confirmar (v71);
+             a da vez fica na frente de todas */
+          var comValor = precisaDeclarar && s.declared != null;
+          var ehAtual = ui.declararAtualUid === s.uid;
           return cartaHtml(dentro[s.uid], {
             classe: 'escolhida' + (precisaDeclarar
               ? ' precisa-declarar' +
                 (s.declared == null ? ' sem-declarar' : '') +
-                (ui.declararAtualUid === s.uid
-                  ? ' declarando-atual' : '')
+                (ehAtual ? ' declarando-atual' : '') +
+                (comValor ? ' declarada-frente' : '')
               : ''),
             selecionada: true,
             declared: s.declared,
-            extraHtml: confirmada
+            extraHtml: comValor
               ? '<span class="selo-vale">vale ' + s.declared +
                 '</span>' : '',
             extraAttrs: ' style="transform:rotate(' + giro +
-              'deg);z-index:' + (10 + j) + '"'
+              'deg);z-index:' +
+              (comValor ? (ehAtual ? 40 : 30 + j) : 10 + j) + '"'
           });
         }).join('')
       : '<div class="escolhidas-vazio" aria-hidden="true">' +
@@ -6443,13 +6471,24 @@
       return c.sel.uid === uidTocada;
     });
     if (tocadaDecl && uidTocada !== ui.declararAtualUid) {
+      var tocadaItem = cartasDecl.filter(function (c) {
+        return c.sel.uid === uidTocada;
+      })[0];
+      /* já declarada reabre SEM tempo pra sumir enquanto o
+         valor não mudar (v71); com valor mas não confirmada,
+         debounce curto confirma */
+      var eraConfirmada = !!ui.declararConfirmadas[uidTocada] &&
+        tocadaItem.sel.declared != null;
       if (ui.declararMexeu) {
         confirmarDeclaracaoAtual(uidTocada, false);
       }
       delete ui.declararConfirmadas[uidTocada];
       ui.declararAtualUid = uidTocada;
-      ui.declararMexeu = false;
+      ui.declararReabertaSemMudar = eraConfirmada;
+      ui.declararMexeu = tocadaItem.sel.declared != null &&
+        !eraConfirmada;
       limparTimerDeclarar();
+      agendarConfirmarDeclaracao();
       ui.suppressClickUntil = Date.now() + 400;
       render();
       return;
@@ -6640,7 +6679,20 @@
       var escolhidas = document.querySelectorAll(
         '.escolhidas .carta.escolhida');
       var cartaEl = escolhidas[item.ordem];
-      if (cartaEl) cartaEl.classList.remove('sem-declarar');
+      if (cartaEl) {
+        cartaEl.classList.remove('sem-declarar');
+        /* selo imediato e carta pra frente, sem redesenhar
+           a mesa no meio do segurar (v71) */
+        cartaEl.classList.add('declarada-frente');
+        cartaEl.style.zIndex = '40';
+        var seloEl = cartaEl.querySelector('.selo-vale');
+        if (!seloEl) {
+          seloEl = document.createElement('span');
+          seloEl.className = 'selo-vale';
+          cartaEl.appendChild(seloEl);
+        }
+        seloEl.textContent = 'vale ' + item.sel.declared;
+      }
     }
     var jogarEl = document.querySelector('.botao.jogar.ao-lado');
     if (jogarEl) {
@@ -6757,15 +6809,18 @@
     }
   }
 
-  /* qualquer toque confirma (v69): mexeu no declarar e tocou
-     em qualquer outra parte da tela, aquela carta fica
-     declarada na hora, sem esperar os 3s. O estado confirma
+  /* qualquer toque confirma (v69/v71): mexeu no declarar e
+     tocou em qualquer outra parte da tela, aquela carta fica
+     declarada na hora, sem espera nenhuma. O estado confirma
      já no toque; o redesenho espera soltar o dedo pra não
      quebrar o gesto que esse toque começou (arrastar carta
      da mão, botão tocado). Popup e carta escolhida têm o
      toque deles. */
   document.addEventListener('pointerdown', function (ev) {
-    if (!ui.declararMexeu || !ev.target.closest) return;
+    /* reaberta sem mudar não some sozinha, mas tocar fora
+       confirma o valor que já estava (prévia v71) */
+    if ((!ui.declararMexeu && !ui.declararReabertaSemMudar) ||
+        !ev.target.closest) return;
     if (ev.target.closest('.declarar-popup') ||
         ev.target.closest('.escolhidas .carta.escolhida')) return;
     if (confirmarDeclaracaoAtual(null, false)) {
@@ -6935,7 +6990,9 @@
       case 'declarar-valor': {
         /* Nível 3 no popup uma por uma: tocar no mesmo valor
            desclica e fica sem nenhum, pra pensar de novo;
-           tocar no outro troca; confirma no toque fora/3s */
+           tocar no outro troca; confirma no toque fora ou no
+           debounce curto. Reaberta sem mudar, tocar no mesmo
+           valor mantém o campo aberto, sem timer (v71) */
         if (!ui.view || !minhaVez(ui.view) ||
             ativaInsuperavel(ui.view)) break;
         var itemV = cartasDeclararEscolhidas(ui.view).filter(
@@ -6948,6 +7005,9 @@
         if (cardValues(itemV.carta.idx).n3.indexOf(valorV) < 0) {
           break;
         }
+        if (ui.declararReabertaSemMudar &&
+            ui.declararAtualUid === itemV.sel.uid &&
+            itemV.sel.declared === valorV) break;
         itemV.sel.declared =
           itemV.sel.declared === valorV ? null : valorV;
         marcarMexeuDeclarar(itemV.sel.uid);

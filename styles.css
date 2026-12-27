@@ -613,7 +613,9 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 
 /* carta escolhida que precisa declarar (N3/curinga): sem
    valor pulsa; a da vez (v69) fica com borda vermelha
-   grossa e brilho; confirmada ganha o selo vale N */
+   grossa e brilho; determinou o valor (v71), selo vale N
+   já embaixo e carta pra frente das vizinhas (z-index no
+   HTML; a da vez na frente de todas) */
 .escolhidas .carta.precisa-declarar.sem-declarar {
   animation: convida-declarar 1.6s ease-in-out infinite; }
 @keyframes convida-declarar {
@@ -622,6 +624,7 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 .escolhidas .carta.escolhida.declarando-atual {
   box-shadow: 0 0 0 4px #e11d1d, 0 0 22px rgba(225, 29, 29, .8),
     0 12px 24px rgba(0, 0, 0, .6); }
+.escolhidas .carta.escolhida.declarada-frente { opacity: 1; }
 .selo-vale {
   position: absolute; left: 50%; bottom: 5px; z-index: 3;
   transform: translateX(-50%); white-space: nowrap;
