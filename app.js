@@ -163,11 +163,14 @@
   }
 
   /* ---------------- Cor de cada jogador ----------------
-   * Nunca duas pessoas com a mesma cor; escolher a cor de outra pessoa
-   * troca as cores entre os dois. Como a sala vai até 20 jogadores, a
-   * paleta tem 20 cores bem distintas. O nome aparece na cor escolhida
-   * (variante clareada `texto`, legível no fundo escuro); a bolinha
-   * usa a cor pura (`hex`). */
+   * As mesmas 8 cores do Sea Salt & Paper (v55): preto, vermelho,
+   * azul único, amarelo, verde, roxo, laranja e rosa — sem tons
+   * quase equivalentes. Até 8 pessoas nunca duas com a mesma cor;
+   * escolher a cor de outra pessoa troca as cores entre os dois.
+   * Sala maior que 8 (vai até 20) repete cor, sempre a menos usada
+   * primeiro. O nome aparece na cor escolhida (variante clareada
+   * `texto`, legível no fundo escuro); a bolinha usa a cor pura
+   * (`hex`). */
   var PLAYER_COLORS = [
     { id: 'preto', name: 'Preto', hex: '#141414' },
     { id: 'vermelho', name: 'Vermelho', hex: '#e5392e' },
@@ -176,20 +179,25 @@
     { id: 'verde', name: 'Verde', hex: '#1faa59' },
     { id: 'roxo', name: 'Roxo', hex: '#8e44ec' },
     { id: 'laranja', name: 'Laranja', hex: '#f07d12' },
-    { id: 'rosa', name: 'Rosa', hex: '#ec2f8f' },
-    { id: 'turquesa', name: 'Turquesa', hex: '#00a8a8' },
-    { id: 'marrom', name: 'Marrom', hex: '#8d5a2b' },
-    { id: 'cinza', name: 'Cinza', hex: '#7d8a96' },
-    { id: 'lima', name: 'Lima', hex: '#7ac70c' },
-    { id: 'magenta', name: 'Magenta', hex: '#c218c2' },
-    { id: 'azul-marinho', name: 'Azul-marinho', hex: '#2743a6' },
-    { id: 'coral', name: 'Coral', hex: '#ff6f61' },
-    { id: 'verde-escuro', name: 'Verde-escuro', hex: '#0e6e4e' },
-    { id: 'vinho', name: 'Vinho', hex: '#8e2447' },
-    { id: 'dourado', name: 'Dourado', hex: '#c9930a' },
-    { id: 'lilas', name: 'Lilás', hex: '#a678d8' },
-    { id: 'ciano', name: 'Ciano', hex: '#17b6e0' }
+    { id: 'rosa', name: 'Rosa', hex: '#ec2f8f' }
   ];
+  /* Migração da paleta antiga de 20 cores (até a v54): cada cor
+     removida cai na mais parecida das 8, se estiver livre; senão a
+     pessoa recebe outra livre (sem colisão até 8 pessoas). Vale pra
+     partida salva/snapshot, cor guardada no aparelho e aparelho
+     ainda numa versão antiga entrando/trocando de cor. */
+  var CORES_REMOVIDAS = {
+    'turquesa': 'verde', 'marrom': 'laranja', 'cinza': 'preto',
+    'lima': 'verde', 'magenta': 'rosa', 'azul-marinho': 'azul',
+    'coral': 'vermelho', 'verde-escuro': 'verde', 'vinho': 'vermelho',
+    'dourado': 'amarelo', 'lilas': 'roxo', 'ciano': 'azul'
+  };
+  function corMigrada(id) {
+    if (PLAYER_COLORS.some(function (c) { return c.id === id; })) {
+      return id;
+    }
+    return CORES_REMOVIDAS[id] || null;
+  }
   function clarear(hex, fracao) {
     var n = parseInt(hex.slice(1), 16);
     var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -205,7 +213,7 @@
     return '#' + dois(mix(r)) + dois(mix(g)) + dois(mix(b));
   }
   /* texto: variante legível do nome — clareada no fundo escuro,
-     escurecida no fundo claro (amarelo/lima/ciano somem no creme) */
+     escurecida no fundo claro (amarelo some no creme) */
   function playerColorInfo(id, claro) {
     for (var i = 0; i < PLAYER_COLORS.length; i++) {
       if (PLAYER_COLORS[i].id === id) {
@@ -216,22 +224,26 @@
             : (c.id === 'preto' ? '#f2f2f2' : clarear(c.hex, 0.38)) };
       }
     }
-    /* cor desconhecida (ex.: de uma versão futura): reserva azul */
-    return playerColorInfo('azul', claro);
+    /* cor removida na v55 cai na equivalente; desconhecida: azul */
+    return playerColorInfo(CORES_REMOVIDAS[id] || 'azul', claro);
   }
   function corValida(id) {
     return PLAYER_COLORS.some(function (c) { return c.id === id; });
   }
   /* Primeira cor livre para quem não tem padrão nem escolha: azul
-     primeiro, depois a ordem da paleta. */
-  function primeiraCorLivre(used) {
+     primeiro, depois a ordem da paleta. Com as 8 já usadas (sala
+     com mais de 8), a menos usada — repetir o mínimo possível,
+     nunca empilhar todo mundo no azul. `counts` = usos por cor. */
+  function primeiraCorLivre(counts) {
     var ordem = ['azul'].concat(PLAYER_COLORS.map(function (c) {
       return c.id;
     }).filter(function (id) { return id !== 'azul'; }));
+    var melhor = ordem[0];
     for (var i = 0; i < ordem.length; i++) {
-      if (!used[ordem[i]]) return ordem[i];
+      if (!counts[ordem[i]]) return ordem[i];
+      if (counts[ordem[i]] < counts[melhor]) melhor = ordem[i];
     }
-    return 'azul';
+    return melhor;
   }
   /* Cores já definidas pelo Alexandre para a turma dele. */
   var DEFAULT_PLAYER_COLORS = {
@@ -243,21 +255,29 @@
     if (n.normalize) n = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     return n;
   }
-  /* Mapa id -> cor válida e única para todos, sem mexer no estado. */
+  /* Mapa id -> cor das 8 para todos, sem mexer no estado. Quem já
+     tem cor válida e ainda não repetida mantém; cor removida na
+     v55 tenta a equivalente; duplicada/removida sem equivalente
+     livre cai no padrão do nome ou na primeira livre — sem
+     colisão até 8 pessoas, repetindo a menos usada acima disso.
+     Determinístico pela ordem dos jogadores: igual em todos os
+     aparelhos ao migrar partida salva/snapshot antigo. */
   function assignedPlayerColors(state) {
-    var used = {}, result = {};
+    var counts = {}, result = {};
     state.players.forEach(function (p) {
-      if (corValida(p.color) && !used[p.color]) {
-        result[p.id] = p.color; used[p.color] = true;
+      if (corValida(p.color) && !counts[p.color]) {
+        result[p.id] = p.color; counts[p.color] = 1;
       }
     });
     state.players.forEach(function (p) {
       if (result[p.id]) return;
+      var migrada = corMigrada(p.color);
       var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(p.name)];
-      var color = (padrao && !used[padrao]) ? padrao
-        : primeiraCorLivre(used);
+      var color = (migrada && !counts[migrada]) ? migrada
+        : (padrao && !counts[padrao]) ? padrao
+        : primeiraCorLivre(counts);
       result[p.id] = color;
-      used[result[p.id]] = true;
+      counts[color] = (counts[color] || 0) + 1;
     });
     return result;
   }
@@ -266,17 +286,21 @@
     state.players.forEach(function (p) { p.color = map[p.id]; });
     return state;
   }
-  /* Cor de quem está entrando: a escolhida vale se estiver livre;
-     senão o padrão do nome (se livre) ou a primeira livre — nunca
-     rouba de quem já está na sala. */
+  /* Cor de quem está entrando: a escolhida (migrada, se for da
+     paleta antiga) vale se estiver livre; senão o padrão do nome
+     (se livre) ou a primeira livre — nunca rouba de quem já está
+     na sala. Com as 8 usadas, a menos usada. */
   function pickPlayerColor(state, name, wanted) {
-    var used = {};
+    var counts = {};
     var map = assignedPlayerColors(state);
-    Object.keys(map).forEach(function (id) { used[map[id]] = true; });
-    if (corValida(wanted) && !used[wanted]) return wanted;
+    Object.keys(map).forEach(function (id) {
+      counts[map[id]] = (counts[map[id]] || 0) + 1;
+    });
+    var querida = corMigrada(wanted);
+    if (querida && !counts[querida]) return querida;
     var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(name)];
-    if (padrao && !used[padrao]) return padrao;
-    return primeiraCorLivre(used);
+    if (padrao && !counts[padrao]) return padrao;
+    return primeiraCorLivre(counts);
   }
 
   /* ---------------- RNG com estado (persiste junto da partida) ------
@@ -510,13 +534,14 @@
       case 'setColor': {
         var me = findPlayer(state, actorId);
         if (!me) return err('Jogador não está na sala.');
-        if (!corValida(action.color)) return err('Cor inválida.');
-        if (me.color === action.color) return OK;
+        var corNova = corMigrada(action.color);
+        if (!corNova) return err('Cor inválida.');
+        if (me.color === corNova) return OK;
         var donoCor = state.players.filter(function (p) {
-          return p.color === action.color;
+          return p.color === corNova;
         })[0];
         if (donoCor) donoCor.color = me.color; // troca entre os dois
-        me.color = action.color;
+        me.color = corNova;
         state.lastEvent = { kind: 'cor', actorId: actorId };
         return OK;
       }
@@ -1168,7 +1193,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 54;
+  var VERSAO_ATUAL = 55;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1521,6 +1546,7 @@
     PLAYER_COLORS: PLAYER_COLORS,
     DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
     playerColorInfo: playerColorInfo, pickPlayerColor: pickPlayerColor,
+    corMigrada: corMigrada,
     assignedPlayerColors: assignedPlayerColors,
     ensurePlayerColors: ensurePlayerColors,
     BROKERS: BROKERS, bytesToB64url: bytesToB64url,
@@ -1651,8 +1677,9 @@
     codigoCandidatos: null
   };
   try {
-    var corGuardada = localStorage.getItem('pipoca-cor');
-    if (corValida(corGuardada)) {
+    /* cor guardada da paleta antiga migra pra equivalente das 8 */
+    var corGuardada = corMigrada(localStorage.getItem('pipoca-cor'));
+    if (corGuardada) {
       ui.corInicial = corGuardada;
       ui.corInicialManual = true;
     }

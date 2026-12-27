@@ -26,9 +26,12 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   tela inteira, inclusive a faixa de cima/safe-area. Botões
   sempre na paleta do jogo (laranja/marrom/dourado), nenhum verde.
 - Sala com **código de 3 letras** (só letras) ou **QR Code**; nome
-  obrigatório e cor do jogador (nomes na cor, nunca dois iguais —
-  paleta de 20 cores, trocar pela cor de outra pessoa troca entre os
-  dois).
+  obrigatório e cor do jogador (nomes na cor — as mesmas 8 cores
+  do Sea Salt & Paper desde a v55: preto, vermelho, azul único,
+  amarelo, verde, roxo, laranja e rosa; até 8 pessoas nunca dois
+  iguais, trocar pela cor de outra pessoa troca entre os dois, e
+  sala maior repete a menos usada; cor da paleta antiga de 20
+  migra pra equivalente, sem colisão).
 - **Número par de jogadores** (2, 4, 6, 8... até 20). Ímpar na sala
   aguarda com o aviso “precisa ser número par pra começar”; o botão
   Começar só habilita no par.
