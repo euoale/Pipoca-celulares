@@ -158,7 +158,10 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   toques do Sea Salt & Paper (com vibração curta onde há) e a
   borda da tela pisca duas vezes dentro da área segura, sem
   cobrir o conteúdo (v42 — não é a borda permanente que saiu
-  na v20 por não acertar o tamanho da tela). A mesa tem a
+  na v20 por não acertar o tamanho da tela). No fim da rodada,
+  quem ganhou ouve uma fanfarra subindo e quem perdeu três
+  notas descendo, com vibração onde o aparelho permite (v60;
+  uma vez por rodada, reconexão não repete). A mesa tem a
   altura medida do `visualViewport` (`--altura-visivel`, com
   `100dvh` de reserva) e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra

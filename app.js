@@ -1209,7 +1209,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 59;
+  var VERSAO_ATUAL = 60;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1691,6 +1691,8 @@
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     vooForaTimers: [],  // voo da formação pra fora da Panela (v59)
+    faseAnterior: null, // fase anterior (som do fim da rodada, v60)
+    fimRodadaChave: '', // fim de rodada já anunciado com som (v60)
     vencedorEl: null,   // nó persistente da animação de vencedor
     vencedorTimers: [], // etapas da panela (redesenho não reinicia)
     vencedorPronta: false, // nome já apareceu: tocar fecha
@@ -3959,7 +3961,8 @@
         '<img class="tela-botao-img" src="' + BOTAO_JOGAR_IMG +
         '" alt="" draggable="false"></span>',
       'Jogar ou passar',
-      ['Na sua vez aparece “Sua vez” em vermelho piscando, toca um sonzinho e a borda da tela pisca duas vezes; ' +
+      ['Na sua vez aparece “Sua vez” em vermelho piscando, toca um sonzinho e a borda da tela pisca duas vezes. ' +
+        'No fim da rodada, quem ganhou ouve uma fanfarra e quem perdeu ouve três notas descendo; ' +
          'a Rodada fica num dentinho ' +
          'abaixo do cabeçalho.',
        '<strong>JOGAR</strong> fica ao lado das escolhidas; se ' +
@@ -4992,6 +4995,68 @@
       });
     } catch (e) { /* som é bônus; a borda pisca mesmo assim */ }
   }
+  /* Sons do fim da rodada (v60, pedido dele): quem ganhou ouve
+     fanfarra subindo (dó-mi-sol-dó, com estalinhos de pipoca);
+     quem perdeu ouve três notas descendo. Só na TRANSIÇÃO
+     jogando -> fim da rodada/partida, uma vez por rodada:
+     redesenho, reconexão ou abrir já no fim não repete. O
+     contexto destrava no primeiro toque (unlockAudio); sem som
+     liberado, vibra do mesmo jeito onde o aparelho permite. */
+  function tocarNotas(notas, tipo, volume) {
+    unlockAudio();
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    var t0 = audioCtx.currentTime + 0.02;
+    notas.forEach(function (nota) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = tipo;
+      osc.frequency.setValueAtTime(nota[0], t0 + nota[1]);
+      if (nota[3]) {
+        osc.frequency.exponentialRampToValueAtTime(
+          nota[3], t0 + nota[1] + nota[2]);
+      }
+      gain.gain.setValueAtTime(0.0001, t0 + nota[1]);
+      gain.gain.exponentialRampToValueAtTime(
+        volume, t0 + nota[1] + 0.03);
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001, t0 + nota[1] + nota[2]);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t0 + nota[1]); osc.stop(t0 + nota[1] + nota[2] + 0.05);
+    });
+  }
+  function tocarSomFimRodada(ganhou) {
+    try {
+      if (navigator.vibrate) {
+        navigator.vibrate(ganhou ? [80, 60, 80, 60, 160] : [180]);
+      }
+    } catch (e) { /* sem vibração */ }
+    try {
+      if (ganhou) {
+        tocarNotas([
+          [523.25, 0, 0.22], [659.25, 0.14, 0.22],
+          [783.99, 0.28, 0.26], [1046.5, 0.42, 0.55],
+          [1318.5, 0.42, 0.55], [1568, 0.56, 0.4]
+        ], 'triangle', 0.2);
+      } else {
+        tocarNotas([
+          [392, 0, 0.3, 370], [329.63, 0.24, 0.3, 311],
+          [261.63, 0.48, 0.55, 233]
+        ], 'sine', 0.16);
+      }
+    } catch (e) { /* som é bônus */ }
+  }
+  function atualizarFimRodada() {
+    var view = ui.view;
+    var fase = view ? view.phase : null;
+    var anterior = ui.faseAnterior;
+    ui.faseAnterior = fase;
+    if (!view || (fase !== 'roundEnd' && fase !== 'matchEnd')) return;
+    var chave = fase + ':' + view.round + ':' + view.roundWinnerId;
+    if (chave === ui.fimRodadaChave) return;
+    ui.fimRodadaChave = chave;
+    if (anterior !== 'playing') return; // abriu/reconectou já no fim
+    tocarSomFimRodada(view.roundWinnerId === view.youId);
+  }
   function piscarBordaDaVez() {
     var el = document.getElementById('brilho-vez');
     if (!el) {
@@ -5021,6 +5086,7 @@
     ultimaMedidaMesa = chaveMedidaTela(ajustarTelaVisivel());
     var view = ui.view;
     prepararInsuperavel(view);
+    atualizarFimRodada();
     atualizarVez();
     $app.innerHTML =
       '<section class="mesa">' +
@@ -5041,6 +5107,7 @@
         (!ui.view || ui.view.phase !== 'matchEnd')) {
       fecharVencedor();
     }
+    atualizarFimRodada();
     atualizarVez();
     /* não redesenha no meio de um arrasto (ação remota/presença):
        o gesto termina e o próximo render mostra o estado novo */
