@@ -112,19 +112,21 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   seguintes, quem abre gira para o próximo na ordem.
 - **Ninguém vê quantas cartas o outro tem** (nem dentro, nem fora) —
   só nome/cor/estrela/vez e a formação ativa pública.
-- Topo no estilo do Sea Salt: *Convite* e, só depois que alguém
-  ganha uma rodada, *Placar*; abaixo, só *Rodada N*, a vez e a
-  faixa de cima. Na vez de outra pessoa a faixa diz
-  *NOME jogando...* (nome na cor dela), com a última ação ao
-  lado como detalhe (v37), e a linha mantém *Vez de NOME* com o
-  botão *Passar* visível desabilitado (v39: nada some da mesa);
+- Topo com o logo Pipoca no lugar de "Pipoca celulares" (v40),
+  *Convite* e, só depois que alguém ganha uma rodada, *Placar*;
+  abaixo, só *Rodada N*, *Passar* e a vez — sem as linhas
+  "NOME jogou..."/"NOME jogando..." (removidas na v40). Na vez
+  de outra pessoa a linha mantém *Vez de NOME* com o botão
+  *Passar* visível desabilitado (v39: nada some da mesa);
   na sua vez, o *Sua vez* aparece maior, pulsando em
   laranja escuro (a borda laranja no entorno da tela saiu na v20:
   não acertava o tamanho da tela no aparelho dele). A mesa tem
   exatamente a altura visível real
   (`visualViewport`, acompanhando a barra do Safari) e não rola:
   nada fica abaixo da dobra
-  (saiu na v9; antes a mesa era mais alta que a tela). A carta da **Panela** fica no meio, com as cartas de
+  (saiu na v9; antes a mesa era mais alta que a tela). Mão
+  subida e carta da **Panela** ~5% maior, inteira na tela
+  (v40, conjunto aprovado da preview-panela-maior). A carta da **Panela** fica no meio, com as cartas de
   fora em leque fechado atrás dela; tocar nela abre as de fora em
   leque à frente, com o fundo apagado, para escolher a que volta ao
   passar (ela entra com borda laranja escuro por 30 segundos).

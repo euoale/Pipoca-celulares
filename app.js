@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 39;
+  var VERSAO_ATUAL = 40;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1603,8 +1603,6 @@
     voltouUids: {},      // cartas que voltaram da formação superada
     voltouAte: 0,        // borda laranja escuro só por 30 segundos
     voltouSeq: -1,       // passe que trouxe a carta (não repetir)
-    ultimaAcaoHtml: '',  // última ação (detalhe da faixa de cima)
-    ultimaAcaoKind: '',  // tipo dela (play/pass/sorteio/novaRodada)
     placarVisivel: false,
     vezAtiva: false,      // é a minha vez (fase do pulso do "Sua vez")
     vezDesde: 0,          // quando a vez chegou (fase do pulso)
@@ -2168,7 +2166,6 @@
       }
     }
     registrarVoltou(state, cause);
-    atualizarUltimaAcao(state, cause);
     anunciarEvento(state, cause);
     persistGame();
     if (ui.view) render();
@@ -2246,34 +2243,6 @@
     }
     if (f.cat === 4) return 'par de ' + f.valor;
     return 'trinca de ' + f.valor;
-  }
-  /* Última ação (detalhe da faixa de cima): só jogada, passe,
-     sorteio, nova rodada e vitória trocam — reorganizar a mão ou
-     trocar de cor não apaga o que aconteceu. A faixa em si diz
-     quem está jogando agora (faixaSuperiorHtml). */
-  function atualizarUltimaAcao(state, cause) {
-    var ev = state.lastEvent;
-    if (!ev || !ui.view) return;
-    ui.ultimaAcaoKind = ev.kind;
-    var view = ui.view;
-    function quem(id) {
-      return id === ui.myId
-        ? nomeCorHtml('Você', corDoJogador(view, id))
-        : nomeIdHtml(view, id);
-    }
-    if (ev.kind === 'play') {
-      ui.ultimaAcaoHtml = quem(ev.actorId) + ' jogou ' +
-        esc(formacaoEventoTexto(ev.formacao)) +
-        (ev.vitoria ? ' e ganhou a rodada ★'
-          : ev.insuperavel ? ' e ganhou a disputa' : '');
-    } else if (ev.kind === 'pass') {
-      ui.ultimaAcaoHtml = quem(ev.actorId) + ' passou';
-    } else if (ev.kind === 'sorteio') {
-      ui.ultimaAcaoHtml = 'Sorteio: ' + quem(ev.starterId) + ' começa';
-    } else if (ev.kind === 'novaRodada') {
-      ui.ultimaAcaoHtml = quem(ev.starterId) + ' abre a rodada ' +
-        ev.round;
-    }
   }
   /* Avisos e animação do que acabou de acontecer, uma vez por ação
      (state.seq): sorteio informado a todos, formação superada com
@@ -3632,8 +3601,7 @@
       '<p><strong>Na sua vez</strong> aparece “Sua vez” maior ' +
       'pulsando em laranja escuro no topo, com o botão ' +
       'Passar ao lado; na vez de outra pessoa aparece “Vez ' +
-      'de NOME”, a faixa de cima diz “NOME jogando...” na ' +
-      'cor dela, com a última ação ao lado, e o Passar fica ' +
+      'de NOME” e o Passar fica ' +
       'visível desabilitado até chegar a sua vez. Toque ' +
       'numa carta do leque ' +
       'para vê-la flutuando à frente e arraste para cima para ' +
@@ -3999,25 +3967,6 @@
     ui.insuperavelAbriu = chave;
     abrirPassar();
   }
-  /* Faixa de cima: informa quem está jogando agora —
-     "Eduardo jogando..." com o nome na cor do jogador da vez —
-     e mantém a última ação ao lado como detalhe ("· Alexandre
-     jogou par de 8"), sem perder o que acabou de acontecer.
-     Na sua vez o "Sua vez" grande já diz, então a faixa fica só
-     com a última ação; sorteio/nova rodada já nomeiam quem abre,
-     então o detalhe redundante sai. Fora da partida em andamento
-     (fim de rodada/partida) fica só a última ação. */
-  function faixaSuperiorHtml(view) {
-    var ultima = ui.ultimaAcaoHtml;
-    if (!view || view.phase !== 'playing' || !view.currentId ||
-        view.currentId === view.youId) return ultima;
-    var agora = '<span class="jogando-agora">' +
-      nomeIdHtml(view, view.currentId) + ' jogando...</span>';
-    if (!ultima || ui.ultimaAcaoKind === 'sorteio' ||
-        ui.ultimaAcaoKind === 'novaRodada') return agora;
-    return agora + ' <span class="ultima-acao-detalhe">· ' +
-      ultima + '</span>';
-  }
   function linhaVezHtml(view) {
     var vez;
     if (view.phase === 'playing' && view.currentId === view.youId) {
@@ -4028,9 +3977,8 @@
       vez = '<span class="sua-vez" style="animation-delay:' +
         atraso.toFixed(3) + 's">Sua vez</span>';
     } else if (view.phase === 'playing' && view.currentId) {
-      /* vez de outra pessoa: "Vez de NOME" continua na linha
-         (saiu na v37 sem ele pedir e pareceu função removida);
-         a faixa abaixo segue dizendo "NOME jogando..." */
+      /* vez de outra pessoa: "Vez de NOME" na linha da rodada
+         (sem faixa abaixo — v40) */
       vez = 'Vez de ' + nomeIdHtml(view, view.currentId);
     } else {
       vez = '';
@@ -4051,8 +3999,7 @@
     return '<div class="linha-vez">' +
       '<span class="rodada-info">Rodada ' + view.round + '</span>' +
       passar +
-      '<span class="vez-info">' + vez + '</span></div>' +
-      '<div class="ultima-acao">' + faixaSuperiorHtml(view) + '</div>';
+      '<span class="vez-info">' + vez + '</span></div>';
   }
   function formacaoAtivaHtml(view) {
     if (!view.active) {
@@ -4846,7 +4793,7 @@
     ui.inicioAberto = null; ui.codigoDigitado = '';
     ui.selecionadas = []; ui.evidenciaUid = null;
     ui.foraAberta = false; ui.foraModo = 'ver'; ui.animando = false;
-    limparVoltou(); ui.ultimaAcaoHtml = ''; ui.ultimaAcaoKind = '';
+    limparVoltou();
     ui.placarVisivel = false;
     ui.insuperavelChave = ''; ui.insuperavelAte = 0;
     ui.insuperavelAbriu = '';
