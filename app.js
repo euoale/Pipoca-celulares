@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 68;
+  var VERSAO_ATUAL = 69;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1709,6 +1709,11 @@
     qrAberto: false,     // QR Code do convite (sala/pop-up)
     conviteAberto: false,
     selecionadas: [],    // [{uid, declared}] escolhidas na área da frente
+    declararAtualUid: null, // carta declarando agora, uma por vez (v69)
+    declararConfirmadas: {}, // uid -> valor já confirmado (selo vale N)
+    declararMexeu: false, // mexeu no valor: qualquer toque confirma
+    declararTimer: null, // espera interna de 3s, sem barra na tela
+    declararRenderPendente: false,
     evidenciaUid: null,  // carta do leque flutuando à frente, se houver
     evidenciaOrigem: null, // retângulo dela no leque (animação de sair)
     foraAberta: false,   // cartas de fora abertas em leque à frente
@@ -4011,13 +4016,20 @@
         '<span class="valor">11</span>' +
         '<span class="setinha">›</span></span></span>',
       'Declarar o valor',
-      ['Embaixo das escolhidas, uma linha por carta, ' +
-         '<strong>da esquerda pra direita</strong>.',
+      ['Uma carta por vez, num popup sobre a metade de baixo ' +
+         'das cartas do adversário; a carta da vez fica com ' +
+         '<strong>borda vermelha</strong> e a sua mão continua ' +
+         'acesa.',
        'Nível 3: toque num dos <strong>dois valores ' +
          'impressos</strong>; tocar de novo desclica.',
        'Curinga: <strong>setinhas ‹ ›</strong> — segurando o ' +
          'dedo, o número vai sozinho, cada vez mais rápido; ' +
-         'soltou, parou.']) +
+         'soltou, parou.',
+       'Mexeu no valor, <strong>tocar em qualquer outra ' +
+         'parte da tela confirma</strong> e avança pra próxima; ' +
+         'sem tocar, confirma sozinho depois de 3 segundos. ' +
+         'No fim, cada carta fica com o selo <strong>vale ' +
+         'N</strong> e o JOGAR habilita se superar.']) +
     passo(
       '<span class="tela-topo">' +
         '<img class="tela-botao-img" src="' + BOTAO_PASSAR_VEZ_IMG +
@@ -4123,11 +4135,15 @@
           'mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Declarar:</strong> carta de dois valores ' +
       'impressos (Nível 3) declara um deles; curinga (Nível 4) ' +
-      'declara qualquer valor de 1 a 16. Enquanto você declara, ' +
-      'a sua mão fica atrás da área de declaração, apagada e ' +
-      'levemente embaçada, mas dá pra continuar escolhendo as ' +
-      'outras cartas em qualquer ordem. O Jogar só habilita se ' +
-      'a formação superar a da mesa.</p>' +
+      'declara qualquer valor de 1 a 16, uma carta por vez ' +
+      'num popup sobre a metade de baixo das cartas do ' +
+      'adversário, com a sua mão acesa e dá pra continuar ' +
+      'escolhendo as outras cartas em qualquer ordem. Mexeu ' +
+      'no valor, tocar em qualquer outra parte da tela ' +
+      'confirma aquela carta (ou ela confirma sozinha depois ' +
+      'de 3 segundos parado) e avança pra próxima; no fim, ' +
+      'cada uma fica com o selo vale N. O Jogar só habilita ' +
+      'se a formação superar a da mesa.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
       'trinca de 16 empata, porque a resposta precisa superar. O ' +
       'jogo mostra a jogada, declara que o dono ganhou a disputa e ' +
@@ -4398,7 +4414,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=68')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=69')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -4897,19 +4913,22 @@
         ? 'Nova disputa — você abre a formação'
         : 'Nova disputa — ' + nomeIdHtml(view, view.currentId) +
           ' abre a formação';
-      return '<section class="centro"><div class="centro-cartas">' +
-        '<div class="centro-vazio">' + abre + '</div></div></section>';
+      return '<section class="centro"><div class="centro-cartas-wrap">' +
+        '<div class="centro-cartas">' +
+        '<div class="centro-vazio">' + abre + '</div></div>' +
+        declararPopupHtml(view) + '</div></section>';
     }
     var a = view.active;
     /* v41: sem rótulo "NOME jogou"/"Você jogou" sobre a
        formação ativa, nos dois lados (pedido dele) */
     return '<section class="centro">' +
-      '<div class="centro-cartas">' + a.cards.map(function (c) {
-        return cartaHtml(c, { classe: 'na-mesa',
-          declared: c.declared });
-      }).join('') + '</div>' +
       '<span class="formacao-nome">' +
       esc(formacaoTexto(formacaoAtiva(view))) + '</span>' +
+      '<div class="centro-cartas-wrap"><div class="centro-cartas">' +
+      a.cards.map(function (c) {
+        return cartaHtml(c, { classe: 'na-mesa',
+          declared: c.declared });
+      }).join('') + '</div>' + declararPopupHtml(view) + '</div>' +
       (a.insuperavel
         ? '<span class="insuperavel-selo" role="status">' +
           'Insuperável — ' +
@@ -4941,6 +4960,7 @@
         ativaInsuperavel(view)) {
       return false;
     }
+    if (!declaracoesConfirmadas(view)) return false;
     var f = selecaoFormacao(view);
     return !!f && superaFormacao(f, view.active, view.escalada,
       selecaoEsvazia(view));
@@ -4951,18 +4971,28 @@
   /* área da frente: cartas escolhidas lá em cima, visíveis;
      arrastar uma pra baixo desiste e ela volta pro leque */
 
-  /* Declarar embaixo das escolhidas (v49, prévia aprovada):
-     uma linha por carta que precisa declarar (Nível 3 ou
-     curinga), na ordem da esquerda pra direita das
-     escolhidas — Nível 3 escolhe um dos dois valores
-     impressos (tocando de novo, desclica), curinga usa as
-     setinhas ‹ › incrementando o valor ali mesmo (sem valor,
-     › começa em 1 e ‹ em 16; trava em 1–16, sem dar a
-     volta; segurando a setinha repete acelerando — v53).
-     Sem menu suspenso e sem OK: cada toque já
-     declara e o Jogar acende se a formação superar. Fora da
-     vez, as linhas ficam visíveis desabilitadas. Sem selo na
-     carta; sem declarar, ela pulsa chamando pras linhas. */
+  /* Declarar uma por uma (v69, prévia preview-declarar-3s
+     aprovada): popup compacto centralizado sobre a segunda
+     metade das cartas do adversário (não tampa a primeira
+     metade nem as minhas cartas), só a carta da vez — ela
+     fica com borda vermelha grossa e brilho. Sem repetir
+     "3ª carta": só "Declarar · 3ª carta", controles unidos.
+     Nível 3 escolhe um dos dois valores impressos (tocar de
+     novo desclica); curinga nas setinhas ‹ valor › (sem
+     valor, › começa em 1 e ‹ em 16; trava em 1–16;
+     segurando repete acelerando — v53). Mexeu no valor, a
+     confirmação é interna: parado 3s (sem barra nem
+     contagem na tela) ou qualquer toque em outra parte da
+     tela confirma aquela carta e avança pra próxima — tocar
+     direto noutra carta escolhida confirma a atual e abre a
+     declaração dela. Terminando a última, o popup some
+     direto (sem voltar pra carta do meio), cada carta fica
+     com o selo "vale N" e o JOGAR habilita na hora se
+     superar. Tocar numa já declarada reabre a declaração
+     dela. A mão fica acesa normalmente, pra ver as cartas e
+     pensar a estratégia, e dá pra montar a formação em
+     qualquer ordem (v67). Esperando o outro, popup
+     desabilitado. */
   function cartasDeclararEscolhidas(view) {
     var dentro = {};
     view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
@@ -4972,65 +5002,141 @@
       return c.carta && nivelCarta(c.carta) >= 3;
     });
   }
-  /* declarar com foco (v61, prévia preview-declarar-foco
-     aprovada): na sua vez, com carta escolhida precisando
-     declarar, a área de declaração fica na frente (caixa
-     sólida) e a mão passa atrás dela, apagada como se a luz
-     tivesse desligado e levemente embaçada, só nesse
-     momento, mas continua tocável (v67: montar a formação
-     em qualquer ordem — começar pela carta de declarar não
-     trava as outras); esperando o outro, a mão fica normal */
   function declarandoAtivo(view) {
     return !!view && view.phase === 'playing' &&
       minhaVez(view) && !ativaInsuperavel(view) &&
       cartasDeclararEscolhidas(view).length > 0;
   }
-  function declararEmbaixoHtml(view) {
-    if (!view || view.phase !== 'playing') return '';
+  function declaracoesConfirmadas(view) {
+    if (!view || !view.you) return true;
+    return cartasDeclararEscolhidas(view).every(function (c) {
+      return c.sel.declared != null &&
+        ui.declararConfirmadas[c.sel.uid];
+    });
+  }
+  function limparTimerDeclarar() {
+    if (ui.declararTimer) clearTimeout(ui.declararTimer);
+    ui.declararTimer = null;
+  }
+  /* mantém atual/confirmações coerentes com a seleção: carta
+     que saiu ou perdeu o valor sai das confirmadas; a atual
+     é a primeira ainda não confirmada, na ordem escolhida */
+  function sincronizarDeclarar(view) {
+    if (!view || !view.you || view.phase !== 'playing') {
+      limparTimerDeclarar();
+      ui.declararAtualUid = null;
+      ui.declararMexeu = false;
+      return [];
+    }
     var cartas = cartasDeclararEscolhidas(view);
-    if (!cartas.length) return '';
+    var validas = {};
+    cartas.forEach(function (c) {
+      if (c.sel.declared != null) validas[c.sel.uid] = true;
+    });
+    Object.keys(ui.declararConfirmadas).forEach(function (uid) {
+      if (!validas[uid]) delete ui.declararConfirmadas[uid];
+    });
+    var atual = cartas.filter(function (c) {
+      return c.sel.uid === ui.declararAtualUid &&
+        !ui.declararConfirmadas[c.sel.uid];
+    })[0];
+    if (!atual) {
+      atual = cartas.filter(function (c) {
+        return !ui.declararConfirmadas[c.sel.uid];
+      })[0] || null;
+      ui.declararAtualUid = atual ? atual.sel.uid : null;
+      ui.declararMexeu = false;
+      limparTimerDeclarar();
+    }
+    return cartas;
+  }
+  function confirmarDeclaracaoAtual(proximaUid, renderizar) {
+    var view = ui.view;
+    if (!view || !ui.declararAtualUid) return false;
+    var cartas = cartasDeclararEscolhidas(view);
+    var atual = cartas.filter(function (c) {
+      return c.sel.uid === ui.declararAtualUid;
+    })[0];
+    if (!atual || atual.sel.declared == null) return false;
+    ui.declararConfirmadas[atual.sel.uid] = true;
+    limparTimerDeclarar();
+    ui.declararMexeu = false;
+    var proxima = proximaUid && cartas.filter(function (c) {
+      return c.sel.uid === proximaUid &&
+        !ui.declararConfirmadas[c.sel.uid];
+    })[0];
+    if (!proxima) {
+      proxima = cartas.filter(function (c) {
+        return !ui.declararConfirmadas[c.sel.uid];
+      })[0] || null;
+    }
+    ui.declararAtualUid = proxima ? proxima.sel.uid : null;
+    if (renderizar !== false) render();
+    return true;
+  }
+  function agendarConfirmarDeclaracao() {
+    limparTimerDeclarar();
+    if (!ui.declararMexeu || !ui.declararAtualUid) return;
+    ui.declararTimer = setTimeout(function () {
+      ui.declararTimer = null;
+      confirmarDeclaracaoAtual();
+    }, 3000);
+  }
+  function marcarMexeuDeclarar(uid) {
+    ui.declararAtualUid = uid;
+    delete ui.declararConfirmadas[uid];
+    var item = ui.selecionadas.filter(function (s) {
+      return s.uid === uid;
+    })[0];
+    ui.declararMexeu = !!(item && item.declared != null);
+    agendarConfirmarDeclaracao();
+  }
+  function declararPopupHtml(view) {
+    if (!view || view.phase !== 'playing' || !view.you ||
+        ativaInsuperavel(view)) return '';
+    var cartas = sincronizarDeclarar(view);
+    if (!cartas.length || !ui.declararAtualUid) return '';
+    var c = cartas.filter(function (x) {
+      return x.sel.uid === ui.declararAtualUid;
+    })[0];
+    if (!c) return '';
     var ativo = declarandoAtivo(view);
     var desabilitado = ativo ? '' : ' disabled';
-    var linhas = cartas.map(function (c) {
-      var numero = c.ordem + 1;
-      var rotulo = numero + 'ª carta' +
-        (nivelCarta(c.carta) === 4 ? ' ?' : '');
-      var controle;
-      if (nivelCarta(c.carta) === 4) {
-        controle =
-          '<button type="button" class="declarar-seta" ' +
-          'data-action="declarar-curinga-passo" data-uid="' +
-          esc(c.sel.uid) + '" data-passo="-1"' + desabilitado +
-          ' aria-label="Diminuir valor da ' + numero +
-          'ª carta (curinga)">‹</button>' +
-          '<span class="declarar-valor-curinga" ' +
-          'aria-live="polite">' +
-          (c.sel.declared == null ? '?' : c.sel.declared) +
-          '</span>' +
-          '<button type="button" class="declarar-seta" ' +
-          'data-action="declarar-curinga-passo" data-uid="' +
-          esc(c.sel.uid) + '" data-passo="1"' + desabilitado +
-          ' aria-label="Aumentar valor da ' + numero +
-          'ª carta (curinga)">›</button>';
-      } else {
-        controle = cardValues(c.carta.idx).n3.map(function (valor) {
-          return '<button type="button" class="declarar-chip" ' +
-            'data-action="declarar-valor" data-uid="' +
-            esc(c.sel.uid) + '" data-valor="' + valor + '"' +
-            desabilitado + ' aria-pressed="' +
-            (c.sel.declared === valor ? 'true' : 'false') +
-            '" aria-label="Declarar ' + valor + ' na ' + numero +
-            'ª carta">' + valor + '</button>';
-        }).join('');
-      }
-      return '<div class="declarar-linha">' +
-        '<span class="declarar-rotulo">' + rotulo + '</span>' +
-        controle + '</div>';
-    }).join('');
-    return '<section class="declarar-embaixo' +
+    var numero = c.ordem + 1;
+    var controle;
+    if (nivelCarta(c.carta) === 4) {
+      controle =
+        '<button type="button" class="declarar-seta" ' +
+        'data-action="declarar-curinga-passo" data-uid="' +
+        esc(c.sel.uid) + '" data-passo="-1"' + desabilitado +
+        ' aria-label="Diminuir valor da ' + numero +
+        'ª carta (curinga)">‹</button>' +
+        '<span class="declarar-valor-curinga" ' +
+        'aria-live="polite">' +
+        (c.sel.declared == null ? '?' : c.sel.declared) +
+        '</span>' +
+        '<button type="button" class="declarar-seta" ' +
+        'data-action="declarar-curinga-passo" data-uid="' +
+        esc(c.sel.uid) + '" data-passo="1"' + desabilitado +
+        ' aria-label="Aumentar valor da ' + numero +
+        'ª carta (curinga)">›</button>';
+    } else {
+      controle = cardValues(c.carta.idx).n3.map(function (valor) {
+        return '<button type="button" class="declarar-chip" ' +
+          'data-action="declarar-valor" data-uid="' +
+          esc(c.sel.uid) + '" data-valor="' + valor + '"' +
+          desabilitado + ' aria-pressed="' +
+          (c.sel.declared === valor ? 'true' : 'false') +
+          '" aria-label="Declarar ' + valor + ' na ' + numero +
+          'ª carta">' + valor + '</button>';
+      }).join('');
+    }
+    return '<section class="declarar-popup' +
       (ativo ? '' : ' esperando') + '" ' +
-      'aria-label="Declarar valores embaixo das escolhidas">' +
-      '<h2>Declarar:</h2>' + linhas + '</section>';
+      'aria-label="Declarar uma carta por vez">' +
+      '<h2>Declarar · ' + numero + 'ª carta</h2>' +
+      '<div class="declarar-controle">' + controle +
+      '</div></section>';
   }
   function escolhidasHtml(view) {
     if (!minhaVez(view) && !ui.selecionadas.length) return '';
@@ -5044,13 +5150,20 @@
           var giro = (j - (cartas.length - 1) / 2) * 4;
           var precisaDeclarar = nivelCarta(dentro[s.uid]) >= 3 &&
             minhaVez(view) && !ativaInsuperavel(view);
+          var confirmada = precisaDeclarar && s.declared != null &&
+            ui.declararConfirmadas[s.uid];
           return cartaHtml(dentro[s.uid], {
             classe: 'escolhida' + (precisaDeclarar
               ? ' precisa-declarar' +
-                (s.declared == null ? ' sem-declarar' : '')
+                (s.declared == null ? ' sem-declarar' : '') +
+                (ui.declararAtualUid === s.uid
+                  ? ' declarando-atual' : '')
               : ''),
             selecionada: true,
             declared: s.declared,
+            extraHtml: confirmada
+              ? '<span class="selo-vale">vale ' + s.declared +
+                '</span>' : '',
             extraAttrs: ' style="transform:rotate(' + giro +
               'deg);z-index:' + (10 + j) + '"'
           });
@@ -5095,8 +5208,7 @@
     return '<section class="escolhidas-wrap" ' +
       'aria-label="Cartas escolhidas">' +
       '<div class="escolhidas">' + miolo + '</div>' +
-      botaoJogar + '</section>' +
-      declararEmbaixoHtml(view);
+      botaoJogar + '</section>';
   }
   /* geometria do leque da prévia: arco contido na tela — a carta
      da esquerda e a da direita nunca saem nem somem */
@@ -5166,9 +5278,8 @@
           (1 + Math.min(i, 7)) + '"'
       });
     }).join('');
-    return '<div class="mao-leque-wrap' +
-      (declarandoAtivo(view) ? ' declarar-foco' : '') +
-      '"><div class="mao-leque">' + cartas +
+    return '<div class="mao-leque-wrap">' +
+      '<div class="mao-leque">' + cartas +
       '</div></div>' +
       '<div class="panela-zona">' +
       '<div class="fora-leque" aria-hidden="true">' + foraLeque +
@@ -5402,8 +5513,8 @@
         !ui.selecionadas.some(function (s) {
           return s.declared == null;
         })) {
-      /* falta declarar valor não é frase daqui: as linhas de
-         declarar embaixo das escolhidas já mostram isso */
+      /* falta declarar/confirmar não é frase daqui: o popup
+         de declarar uma por uma já mostra isso */
       dica = '<span class="fraco">Isso não é uma formação</span>';
     } else if (selecaoCompleta && f && !ativa && view.escalada &&
         f.qtd > 1 && !selecaoEsvazia(view)) {
@@ -6252,6 +6363,26 @@
     if (!ui.view || !minhaVez(ui.view) || ui.animando ||
         ui.foraAberta || arrastoEsc) return;
     if (ev.button != null && ev.button !== 0) return;
+    /* tocar noutra carta escolhida de declarar: confirma a
+       atual (se mexeu) e abre a declaração da tocada; tocar
+       numa já declarada reabre a dela (v69) */
+    var uidTocada = el.getAttribute('data-uid');
+    var cartasDecl = cartasDeclararEscolhidas(ui.view);
+    var tocadaDecl = cartasDecl.some(function (c) {
+      return c.sel.uid === uidTocada;
+    });
+    if (tocadaDecl && uidTocada !== ui.declararAtualUid) {
+      if (ui.declararMexeu) {
+        confirmarDeclaracaoAtual(uidTocada, false);
+      }
+      delete ui.declararConfirmadas[uidTocada];
+      ui.declararAtualUid = uidTocada;
+      ui.declararMexeu = false;
+      limparTimerDeclarar();
+      ui.suppressClickUntil = Date.now() + 400;
+      render();
+      return;
+    }
     arrastoEsc = { uid: el.getAttribute('data-uid'), el: el,
       id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0 };
     try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
@@ -6408,6 +6539,7 @@
       : Math.max(1, Math.min(16, item.sel.declared + passo));
     if (novo === item.sel.declared) return 'limite';
     item.sel.declared = novo;
+    marcarMexeuDeclarar(uid);
     return 'ok';
   }
 
@@ -6426,7 +6558,7 @@
     var item = cartasDeclararEscolhidas(ui.view).filter(
       function (c) { return c.sel.uid === uid; })[0];
     if (!item) return;
-    var linha = el.closest ? el.closest('.declarar-linha') : null;
+    var linha = el.closest ? el.closest('.declarar-popup') : null;
     var valorEl = linha &&
       linha.querySelector('.declarar-valor-curinga');
     if (valorEl) {
@@ -6537,7 +6669,7 @@
     if (document.hidden) encerrarSegurarSetaDeclarar();
   });
 
-  /* declarar embaixo redesenha a mesa a cada toque: o foco
+  /* declarar redesenha a mesa a cada toque: o foco
      volta pro mesmo chip/setinha, pra quem usa teclado não
      perder o lugar a cada incremento */
   function focarDeclarar(el, tinhaFoco) {
@@ -6553,6 +6685,31 @@
       novo.focus({ preventScroll: true });
     }
   }
+
+  /* qualquer toque confirma (v69): mexeu no declarar e tocou
+     em qualquer outra parte da tela, aquela carta fica
+     declarada na hora, sem esperar os 3s. O estado confirma
+     já no toque; o redesenho espera soltar o dedo pra não
+     quebrar o gesto que esse toque começou (arrastar carta
+     da mão, botão tocado). Popup e carta escolhida têm o
+     toque deles. */
+  document.addEventListener('pointerdown', function (ev) {
+    if (!ui.declararMexeu || !ev.target.closest) return;
+    if (ev.target.closest('.declarar-popup') ||
+        ev.target.closest('.escolhidas .carta.escolhida')) return;
+    if (confirmarDeclaracaoAtual(null, false)) {
+      ui.declararRenderPendente = true;
+    }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (tipo) {
+    document.addEventListener(tipo, function () {
+      if (!ui.declararRenderPendente) return;
+      ui.declararRenderPendente = false;
+      setTimeout(function () {
+        if (!ui.animando) render();
+      }, 0);
+    });
+  });
 
   /* ---------- eventos (delegação por data-action) ---------- */
   document.addEventListener('click', function (ev) {
@@ -6705,9 +6862,9 @@
         if (!ui.animando) fecharEvidencia(false);
         break;
       case 'declarar-valor': {
-        /* Nível 3 embaixo das escolhidas: tocar no mesmo valor
+        /* Nível 3 no popup uma por uma: tocar no mesmo valor
            desclica e fica sem nenhum, pra pensar de novo;
-           tocar no outro troca — já declara, sem OK */
+           tocar no outro troca; confirma no toque fora/3s */
         if (!ui.view || !minhaVez(ui.view) ||
             ativaInsuperavel(ui.view)) break;
         var itemV = cartasDeclararEscolhidas(ui.view).filter(
@@ -6722,6 +6879,7 @@
         }
         itemV.sel.declared =
           itemV.sel.declared === valorV ? null : valorV;
+        marcarMexeuDeclarar(itemV.sel.uid);
         var focoV = document.activeElement === el;
         render(); /* Jogar acende se supera */
         focarDeclarar(el, focoV);

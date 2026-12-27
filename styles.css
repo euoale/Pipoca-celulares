@@ -523,9 +523,10 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 .centro-vazio { color: #c9b18c; font-size: 16px; font-weight: 600;
   text-align: center; padding: 28px 10px; }
 .formacao-nome {
-  font-weight: 800; font-size: 15px; color: #1d1206;
-  background: #ffd23e; padding: 3px 14px; border-radius: 999px;
+  font-weight: 800; font-size: 12px; color: #1d1206;
+  background: #ffd23e; padding: 2px 10px; border-radius: 999px;
 }
+.centro-cartas-wrap { position: relative; }
 /* declaração da formação insuperável, embaixo das cartas da mesa */
 .insuperavel-selo {
   font-weight: 900; font-size: 15px; color: #fff7e6;
@@ -594,96 +595,75 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 }
 
 /* carta escolhida que precisa declarar (N3/curinga): sem
-   selo; sem declarar, pulsa chamando pras linhas de
-   declarar embaixo dela (v49) */
+   valor pulsa; a da vez (v69) fica com borda vermelha
+   grossa e brilho; confirmada ganha o selo vale N */
 .escolhidas .carta.precisa-declarar.sem-declarar {
   animation: convida-declarar 1.6s ease-in-out infinite; }
 @keyframes convida-declarar {
   50% { box-shadow: 0 0 0 3px #e85d04,
     0 0 22px rgba(232, 93, 4, .85); } }
-/* declarar embaixo das escolhidas (v49, prévia aprovada):
-   uma linha por carta, esquerda pra direita; N3 nos dois
-   valores impressos, curinga nas setinhas ‹ valor ›.
-   Claro/escuro pelas variáveis do tema. */
-.declarar-embaixo {
-  position: relative; z-index: 40; flex: none;
-  margin: 10px auto 0; width: min(100%, 360px);
-  display: flex; flex-direction: column; gap: 7px; }
-.declarar-embaixo h2 {
-  margin: 0; font-size: 14px; font-weight: 800;
-  color: var(--texto-fraco); text-align: left; }
-.declarar-linha {
-  display: flex; align-items: center; gap: 8px;
-  background: rgba(127, 127, 127, .13);
-  border: 1px solid rgba(216, 195, 165, .4);
-  border-radius: 999px; padding: 5px 8px 5px 14px; }
-.declarar-rotulo {
-  flex: 1; text-align: left; font-size: 14px; font-weight: 700;
+.escolhidas .carta.escolhida.declarando-atual {
+  box-shadow: 0 0 0 4px #e11d1d, 0 0 22px rgba(225, 29, 29, .8),
+    0 12px 24px rgba(0, 0, 0, .6); }
+.selo-vale {
+  position: absolute; left: 50%; bottom: 5px; z-index: 3;
+  transform: translateX(-50%); white-space: nowrap;
+  font-size: 11px; font-weight: 900; color: #3a1c05;
+  background: #ffd23e; border: 1.5px solid #c2410c;
+  padding: 1px 8px; border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+/* declarar uma por uma (v69, prévia preview-declarar-3s
+   aprovada): popup compacto centralizado, inteiro dentro
+   da segunda metade das cartas do adversário — não entra
+   na primeira metade nem cobre as minhas cartas; só do
+   tamanho do conteúdo, controles unidos, sem repetir a
+   carta. A mão fica acesa normalmente. Claro/escuro. */
+.declarar-popup {
+  position: absolute; left: 50%; top: calc(50% + 4px);
+  transform: translateX(-50%); z-index: 60;
+  width: fit-content; max-width: 96vw;
+  max-height: calc(50% - 8px);
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 8px; border-radius: 16px;
+  background: rgba(58, 28, 5, .96);
+  border: 1.5px solid rgba(255, 210, 62, .4);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .55); }
+html[data-tema="claro"] .declarar-popup {
+  background: rgba(255, 248, 231, .96);
+  border-color: rgba(194, 65, 12, .45);
+  box-shadow: 0 10px 26px rgba(58, 28, 5, .28); }
+.declarar-popup h2 {
+  margin: 0; font-size: 13px; font-weight: 800;
   white-space: nowrap; color: var(--texto); }
+.declarar-controle {
+  display: flex; align-items: center; gap: 4px;
+  background: rgba(255, 210, 62, .08);
+  border: 1px solid rgba(216, 195, 165, .4);
+  border-radius: 999px; padding: 3px 5px; }
+html[data-tema="claro"] .declarar-controle {
+  background: rgba(194, 65, 12, .08); }
 .declarar-chip, .declarar-seta {
-  min-width: 46px; height: 38px; border-radius: 999px;
+  min-width: 40px; height: 32px; border-radius: 999px;
   border: 1.5px solid #c2410c; background: transparent;
-  color: var(--texto); font-size: 17px; font-weight: 900;
-  cursor: pointer; padding: 0 12px; }
+  color: var(--texto); font-size: 16px; font-weight: 900;
+  cursor: pointer; padding: 0 9px; }
 .declarar-chip[aria-pressed="true"] {
   background: #ffd23e; border-color: #ffd23e; color: #3a1c05; }
-.declarar-seta { min-width: 42px; padding: 0; font-size: 22px;
-  line-height: 1;
+.declarar-seta { padding: 0; font-size: 21px; line-height: 1;
   /* segurar repete (v53): sem menu do iOS, sem selecionar e
      sem o navegador roubar o toque pra rolar a tela */
   touch-action: none; -webkit-touch-callout: none;
   -webkit-user-select: none; user-select: none; }
 .declarar-valor-curinga {
-  min-width: 44px; text-align: center; font-size: 20px;
+  min-width: 30px; text-align: center; font-size: 19px;
   font-weight: 900; color: var(--texto); }
 .declarar-chip:disabled, .declarar-seta:disabled {
   opacity: .4; cursor: not-allowed; }
-.declarar-embaixo.esperando { opacity: .55; }
-/* declarar com foco (v61, prévia preview-declarar-foco
-   aprovada): na sua vez a declaração vira caixa sólida na
-   frente (z 40) e a mão sobe pra trás dela apagada — como
-   se a luz tivesse desligado nas cartas — e levemente
-   embaçada, só enquanto declara — mas a mão continua
-   tocável (v67): dá pra seguir escolhendo as outras cartas
-   da formação em qualquer ordem, mesmo começando por uma
-   de declarar; esperando o outro (linhas desabilitadas),
-   a mão fica normal */
-.declarar-embaixo:not(.esperando) {
-  background: rgba(58, 28, 5, .96);
-  border: 1.5px solid rgba(255, 210, 62, .4);
-  border-radius: 20px; padding: 10px 12px 12px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .55); }
-.declarar-embaixo:not(.esperando) h2 { color: var(--texto); }
-.declarar-embaixo:not(.esperando) .declarar-linha {
-  background: rgba(255, 210, 62, .08); }
-html[data-tema="claro"] .declarar-embaixo:not(.esperando) {
-  background: rgba(255, 248, 231, .96);
-  border-color: rgba(194, 65, 12, .45);
-  box-shadow: 0 10px 26px rgba(58, 28, 5, .28); }
-html[data-tema="claro"]
-  .declarar-embaixo:not(.esperando) .declarar-linha {
-  background: rgba(194, 65, 12, .08); }
-.mao-leque-wrap.declarar-foco {
-  margin-top: -64px; z-index: 1; opacity: .9;
-  filter: blur(1.7px) brightness(.5) saturate(.42)
-    contrast(.92); }
-.mao-leque-wrap.declarar-foco .carta.na-mao { bottom: 26px; }
-html[data-tema="claro"] .mao-leque-wrap.declarar-foco {
-  filter: blur(1.7px) brightness(.58) saturate(.42)
-    contrast(.92); }
-@media (max-height: 760px) {
-  .mao-leque-wrap.declarar-foco { margin-top: -54px; }
-  .mao-leque-wrap.declarar-foco .carta.na-mao { bottom: 18px; }
-}
-@media (max-height: 760px) {
-  .declarar-embaixo { gap: 5px; margin-top: 7px; }
-  .declarar-chip, .declarar-seta { height: 34px; }
-}
-@media (max-height: 600px) {
-  .declarar-embaixo { gap: 4px; margin-top: 5px; }
-  .declarar-embaixo h2 { font-size: 12px; }
-  .declarar-linha { padding: 3px 6px 3px 12px; }
-  .declarar-chip, .declarar-seta { height: 30px; }
+.declarar-popup.esperando { opacity: .55; }
+@media (max-height: 620px) {
+  .declarar-popup { top: calc(50% + 3px);
+    max-height: calc(50% - 6px); padding: 4px 7px; }
+  .declarar-chip, .declarar-seta { height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .escolhidas .carta.precisa-declarar.sem-declarar {
@@ -924,9 +904,6 @@ html[data-tema="claro"] .mao-leque-wrap.declarar-foco {
   text-wrap: balance;
 }
 .acoes-dica .fraco { color: #ff9d7a; }
-/* com as linhas de declarar embaixo das escolhidas, a frase
-   de aviso encosta nelas (a margem grande comeria o leque) */
-.declarar-embaixo + .acoes-dica { margin-top: .45rem; }
 .fim-rodada {
   text-align: center; background: var(--superficie);
   border: 1px solid var(--borda); border-radius: 20px;

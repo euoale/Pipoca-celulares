@@ -66,19 +66,26 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   maior número, **não dá a volta** — 16 é o maior).
 - Na sua vez, apresente uma formação de dentro da Panela declarando os
   valores (Nível 3: um dos dois impressos; curinga do Nível 4:
-  qualquer 1–16) ou passe. Declarar é **embaixo das cartas
-  escolhidas** (v49, prévia aprovada): uma linha por carta que
-  precisa declarar, da esquerda pra direita — Nível 3 escolhe
-  um dos dois valores impressos (liga/desliga: tocar de novo
-  desclica) e o curinga usa as setinhas **‹ valor ›**
-  incrementando ali mesmo (sem valor, › começa em 1 e ‹ em
-  16; trava em 1–16, sem dar a volta; **segurando a setinha
-  o número repete subindo/descendo, acelerando — soltou,
-  parou; no limite para também** — v53). Sem menu suspenso e
-  sem OK: cada toque já declara (sem selo na carta — a
-  legenda da formação embaixo já diz; Jogar acende se
-  superar). Fora da vez, as linhas ficam visíveis
-  desabilitadas. Seleção manual; o botão **Jogar fica ao
+  qualquer 1–16) ou passe. Declarar é **uma carta por vez**
+  (v69, prévia preview-declarar-3s aprovada): popup compacto
+  centralizado sobre a segunda metade das cartas do
+  adversário (não tampa a primeira metade nem as suas
+  cartas), a carta da vez com borda vermelha grossa e a mão
+  acesa normalmente — Nível 3 escolhe um dos dois valores
+  impressos (liga/desliga: tocar de novo desclica) e o
+  curinga usa as setinhas **‹ valor ›** (sem valor, › começa
+  em 1 e ‹ em 16; trava em 1–16; **segurando a setinha o
+  número repete acelerando — soltou, parou** — v53). Mexeu
+  no valor, **tocar em qualquer outra parte da tela confirma**
+  aquela carta e avança pra próxima (tocar direto noutra
+  escolhida abre a declaração dela); sem tocar, confirma
+  sozinho depois de **3 segundos parado**, espera interna
+  sem barra nem contagem na tela. Terminando a última, o
+  popup some direto, cada carta fica com o selo **vale N** e
+  o Jogar habilita na hora se superar; tocar numa já
+  declarada reabre a declaração dela. O nome da formação
+  fica logo acima das cartas do centro, em fonte menor.
+  Fora da vez, o popup fica visível desabilitado. Seleção manual; o botão **Jogar fica ao
   lado das cartas escolhidas** na área da frente (o botão
   **Passar fica no topo**, na linha da rodada/vez) e **só
   habilita** se a formação superar a ativa (e
@@ -172,16 +179,14 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   quem ganhou ouve uma fanfarra subindo e quem perdeu três
   notas descendo, com vibração onde o aparelho permite (v60;
   uma vez por rodada, reconexão não repete). Declarando um
-  valor na sua vez, a área de declaração vira caixa sólida na
-  frente e a mão passa atrás dela apagada (como se a luz
-  tivesse desligado nas cartas) e levemente embaçada, só
-  nesse momento — mas a mão continua tocável pra seguir
-  escolhendo as outras cartas em qualquer ordem (v67:
-  começar pela carta de declarar, ex. Nível 3 declarando 15
-  contra par de 16, não trava os outros dois 15 da trinca;
-  o aviso de que não supera só sai com a seleção completa);
-  esperando o outro, a mão fica normal (v61, prévia
-  preview-declarar-foco aprovada). A mesa tem a
+  valor na sua vez, o popup compacto fica sobre a segunda
+  metade das cartas do adversário e a mão fica acesa
+  normalmente, pra seguir escolhendo as outras cartas em
+  qualquer ordem (v67/v69: começar pela carta de declarar,
+  ex. Nível 3 declarando 15 contra par de 16, não trava os
+  outros dois 15 da trinca; o aviso de que não supera só sai
+  com a seleção completa); esperando o outro, popup
+  desabilitado. A mesa tem a
   altura medida do `visualViewport` (`--altura-visivel`, com
   `100dvh` de reserva) e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra
