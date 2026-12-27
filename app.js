@@ -1209,7 +1209,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 57;
+  var VERSAO_ATUAL = 58;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3878,7 +3878,7 @@
         '<img class="tela-botao-img" src="' + BOTAO_JOGAR_IMG +
         '" alt="" draggable="false"></span>',
       'Jogar ou passar',
-      ['Na sua vez o nome pulsa, toca um sonzinho e a borda da tela pisca duas vezes; ' +
+      ['Na sua vez aparece “Sua vez” em vermelho piscando, toca um sonzinho e a borda da tela pisca duas vezes; ' +
          'a Rodada fica num dentinho ' +
          'abaixo do cabeçalho.',
        '<strong>JOGAR</strong> fica ao lado das escolhidas; se ' +
@@ -4327,20 +4327,21 @@
   function linhaVezHtml(view) {
     var vez = '';
     if (view.phase === 'playing' && view.currentId) {
-      /* v47 (prévia aprovada): "Vez de NOME" alinhado à
-         esquerda nos dois lados, cedendo espaço (reticências)
-         pra nome longo não cortar o PASSAR A VEZ; a Rodada
-         mora num dentinho abaixo do cabeçalho (v51).
-         Na minha vez o nome pulsa
-         (delay negativo retoma a fase no redesenho) */
-      var nome = nomeIdHtml(view, view.currentId);
+      /* v58: na MINHA vez é "Sua vez" em vermelho luminoso
+         piscando (como antes; regrediu na v45/v47 pra
+         "Vez de MEU NOME"); esperando o outro, "Vez de NOME"
+         alinhado à esquerda cedendo espaço (reticências) pra
+         nome longo não cortar o PASSAR A VEZ. A Rodada mora
+         num dentinho abaixo do cabeçalho (v51). Delay
+         negativo retoma a fase do pisca no redesenho. */
       if (view.currentId === view.youId) {
         var atraso = ui.vezDesde
           ? -(((Date.now() - ui.vezDesde) % 1800) / 1000) : 0;
-        nome = '<span class="sua-vez" style="animation-delay:' +
-          atraso.toFixed(3) + 's">' + nome + '</span>';
+        vez = '<span class="sua-vez" style="animation-delay:' +
+          atraso.toFixed(3) + 's">Sua vez</span>';
+      } else {
+        vez = 'Vez de ' + nomeIdHtml(view, view.currentId);
       }
-      vez = 'Vez de ' + nome;
     }
     /* PASSAR A VEZ desenhado no canto direito, SEMPRE visível:
        na sua vez clicável (só desabilitado na apresentação da

@@ -386,7 +386,10 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   text-overflow: ellipsis; }
 .vez-info .sua-vez {
   display: inline-block; visibility: visible;
-  text-shadow: 0 0 12px rgba(232, 93, 4, .75);
+  font-size: min(24px, 6vw); font-weight: 900;
+  color: #ff3126;
+  text-shadow: 0 0 10px rgba(255, 49, 38, .9),
+    0 0 22px rgba(255, 49, 38, .55);
   animation: pisca-vez 1.8s ease-in-out infinite;
 }
 /* v42: borda da tela piscando DUAS vezes ao chegar a vez, como
@@ -420,9 +423,10 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
 }
 @keyframes pisca-vez {
   0%, 100% { opacity: 1;
-    text-shadow: 0 0 12px rgba(232, 93, 4, .75); }
-  50% { opacity: .55;
-    text-shadow: 0 0 6px rgba(232, 93, 4, .4); }
+    text-shadow: 0 0 10px rgba(255, 49, 38, .9),
+      0 0 22px rgba(255, 49, 38, .55); }
+  50% { opacity: .5;
+    text-shadow: 0 0 5px rgba(255, 49, 38, .45); }
 }
 .estrela { color: var(--dourado);
   text-shadow: 0 0 8px rgba(255, 210, 62, .8); }
@@ -1542,6 +1546,9 @@ html[data-tema="claro"] .rodada-info {
   background: linear-gradient(180deg, #dd6f05, #c2410c);
   border-color: rgba(255, 243, 214, .85); color: #fff7e6; }
 html[data-tema="claro"] .vez-info { color: #5c2e04; }
+html[data-tema="claro"] .vez-info .sua-vez { color: #d40000;
+  text-shadow: 0 0 8px rgba(212, 0, 0, .45),
+    0 0 18px rgba(212, 0, 0, .25); }
 html[data-tema="claro"] .estrela { color: #c9930a;
   text-shadow: 0 0 8px rgba(255, 198, 26, .7); }
 html[data-tema="claro"] .desconectado { color: #a11c12; }

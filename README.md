@@ -139,9 +139,10 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   uma rodada, *Placar* (v54, prévia aprovada: estrelas grandes
   ☆☆/★☆, *x de 2*, quantas rodadas cada um venceu, quanto
   falta pra vencer a partida, líder destacado e histórico
-  rodada a rodada com os dados reais); abaixo, *Vez de NOME* alinhado à
-  esquerda — nome longo cede espaço com reticências pra não
-  cortar o botão — e o botão desenhado *PASSAR A VEZ* menor
+  rodada a rodada com os dados reais); abaixo, na sua vez *Sua vez* em vermelho
+  luminoso piscando (v58; esperando o outro, *Vez de NOME*
+  alinhado à esquerda, nome longo cedendo espaço com
+  reticências pra não cortar o botão) — e o botão desenhado *PASSAR A VEZ* menor
   no canto direito, inteiro (v45/v47, prévia aprovada; o
   *JOGAR* desenhado ao lado das escolhidas é justo em volta
   da palavra e um pouco maior, 88px; segurar esses
@@ -149,8 +150,8 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   compartilhar/salvar/copiar, v48) — sem as linhas
   "NOME jogou..."/"NOME jogando..." (removidas na v40). Na vez
   de outra pessoa o *PASSAR A VEZ* fica visível desabilitado
-  (v39: nada some da mesa); na sua vez, o seu nome pulsa à
-  esquerda; quando a vez chega, toca o sonzinho de dois
+  (v39: nada some da mesa); na sua vez, *Sua vez* vermelho
+  pisca à esquerda; quando a vez chega, toca o sonzinho de dois
   toques do Sea Salt & Paper (com vibração curta onde há) e a
   borda da tela pisca duas vezes dentro da área segura, sem
   cobrir o conteúdo (v42 — não é a borda permanente que saiu
