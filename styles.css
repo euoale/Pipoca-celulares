@@ -129,7 +129,9 @@ body.na-mesa .app {
 .botao.grande { padding: 1rem; font-size: 1.12rem; border-radius: 18px;
   color: #fff; border: 0; box-shadow: var(--sombra); }
 .botao.criar { background: linear-gradient(180deg, #f59a17, #dd6f05); }
-.botao.entrar { background: linear-gradient(180deg, #9b59f0, #7a34d8); }
+/* Entrar: laranja queimado (opção A) nos dois temas, texto branco */
+.botao.entrar { background: linear-gradient(180deg, #c2410c, #9a3412);
+  color: #fff; }
 .botao.continuar { background: linear-gradient(180deg, #b8860b, #8f6605); }
 .botao.comecar { background: linear-gradient(180deg, #d97706, #92400e); }
 .botao.jogar {
@@ -240,7 +242,8 @@ body.na-mesa .app {
   font-size: clamp(.92rem, 4.3vw, 1.05rem); opacity: .8; }
 .codigo-entrar { flex: none; width: auto; margin: 0;
   padding: .8rem clamp(.8rem, 4vw, 1.2rem);
-  background: var(--roxo); color: #fff; border: 0; }
+  background: linear-gradient(180deg, #c2410c, #9a3412);
+  color: #fff; border: 0; }
 /* iPad e telas largas: bloco inicial mais largo e proporcional */
 @media (min-width: 700px) {
   .app { max-width: 600px; }
