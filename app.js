@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 42;
+  var VERSAO_ATUAL = 43;
   var PROTO = 1;
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1701,41 +1701,96 @@
   /* Tamanho da tela: a MESA acompanha a área visível de fato
      (visualViewport): no Safari do iPhone a barra de endereço
      come parte da altura; sem isso a mesa rolava e o conteúdo
-     ficava abaixo da dobra. --altura-visivel atualiza a cada
-     mudança da barra. (A borda laranja da vez saiu na v20: não
-     acertava o entorno da tela no aparelho dele.) */
-  function ajustarTelaVisivel() {
+     ficava abaixo da dobra. --altura-visivel/--largura-visivel
+     atualizam a cada mudança da barra. (A borda laranja da vez
+     saiu na v20: não acertava o entorno da tela no aparelho.)
+     v43: deitar o celular ajustava, mas voltar pro retrato
+     desconfigurava. Causa: orientationchange dispara ANTES de
+     o Safari assentar innerWidth/visualViewport/dvh novos, e
+     o handler antigo só gravava a altura daquele instante, sem
+     redesenhar depois — a geometria inline do leque (passo/
+     ângulo calculados em JS) e a altura da mesa ficavam com
+     as medidas da paisagem ou de um instante de transição, e
+     o scroll da paisagem podia ficar retido. Correção: toda
+     mudança de tamanho/orientação agenda reconferências depois
+     de assentar (quadro seguinte + 60/180/400/800ms); cada uma
+     regrava as medidas, zera o scroll da mesa, força reflow
+     (dvh/vw recalculam) e só redesenha se a medida mudou desde
+     o último desenho da mesa — retrato final = retrato inicial,
+     sem redesenhos repetidos na mesma medida. */
+  function medidaTelaAtual() {
     var vv = window.visualViewport;
-    var altura = vv ? vv.height : window.innerHeight;
-    document.documentElement.style.setProperty(
-      '--altura-visivel', altura + 'px');
+    return {
+      largura: vv ? vv.width : window.innerWidth,
+      altura: vv ? vv.height : window.innerHeight
+    };
   }
-  var telaVisivelRaf = 0;
-  function aoMudarTelaVisivel() {
+  function chaveMedidaTela(medida) {
+    return Math.round(medida.largura) + 'x' +
+      Math.round(medida.altura);
+  }
+  function ajustarTelaVisivel() {
+    var medida = medidaTelaAtual();
+    document.documentElement.style.setProperty(
+      '--altura-visivel', medida.altura + 'px');
+    document.documentElement.style.setProperty(
+      '--largura-visivel', medida.largura + 'px');
+    return medida;
+  }
+  var ultimaMedidaMesa = '';
+  var ajusteTelaTimers = [];
+  var ajusteTelaRaf = 0;
+  function conferirTelaVisivel() {
+    var medida = ajustarTelaVisivel();
+    if (!(ui.role && ui.view && ui.view.phase !== 'lobby')) return;
+    /* scroll retido da paisagem deslocava a mesa no retrato */
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    if (document.documentElement.scrollTop) {
+      document.documentElement.scrollTop = 0;
+    }
+    if (document.body && document.body.scrollTop) {
+      document.body.scrollTop = 0;
+    }
+    void document.body.offsetHeight; /* reflow: dvh/vw novos */
+    if (chaveMedidaTela(medida) === ultimaMedidaMesa) return;
+    render(); /* renderGame regrava ultimaMedidaMesa */
+  }
+  function agendarConferenciaTela() {
     ajustarTelaVisivel();
-    /* barra do Safari aparecendo/sumindo muda a altura útil sem
-       disparar resize da janela: redesenha a mesa uma vez por
-       quadro pra ela ocupar a tela nova (render já se protege
-       no meio de arrasto) */
-    if (telaVisivelRaf) return;
-    telaVisivelRaf = requestAnimationFrame(function () {
-      telaVisivelRaf = 0;
-      if (ui.role && ui.view && ui.view.phase !== 'lobby') render();
+    ajusteTelaTimers.forEach(clearTimeout);
+    ajusteTelaTimers = [];
+    if (ajusteTelaRaf) cancelAnimationFrame(ajusteTelaRaf);
+    ajusteTelaRaf = requestAnimationFrame(function () {
+      ajusteTelaRaf = 0;
+      conferirTelaVisivel();
+    });
+    [60, 180, 400, 800].forEach(function (ms) {
+      ajusteTelaTimers.push(setTimeout(conferirTelaVisivel, ms));
     });
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize',
-      aoMudarTelaVisivel);
+      agendarConferenciaTela);
     window.visualViewport.addEventListener('scroll',
       ajustarTelaVisivel);
   }
-  window.addEventListener('orientationchange', ajustarTelaVisivel);
+  window.addEventListener('orientationchange',
+    agendarConferenciaTela);
+  window.addEventListener('resize', agendarConferenciaTela);
+  if (window.screen && window.screen.orientation &&
+      window.screen.orientation.addEventListener) {
+    window.screen.orientation.addEventListener('change',
+      agendarConferenciaTela);
+  }
+  if (window.matchMedia) {
+    var retratoMq = window.matchMedia('(orientation: portrait)');
+    if (retratoMq.addEventListener) {
+      retratoMq.addEventListener('change', agendarConferenciaTela);
+    } else if (retratoMq.addListener) {
+      retratoMq.addListener(agendarConferenciaTela);
+    }
+  }
   ajustarTelaVisivel();
-  window.addEventListener('resize', function () {
-    ajustarTelaVisivel();
-    /* o leque depende da largura da tela: redesenha a mesa */
-    if (ui.role && ui.view && ui.view.phase !== 'lobby') render();
-  });
 
   function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
@@ -4282,11 +4337,10 @@
      da esquerda e a da direita nunca saem nem somem */
   function geometriaLeque(n) {
     var meio = (n - 1) / 2;
-    var largura = Math.min(window.innerWidth, 480) - 24;
-    var alturaVis = window.visualViewport
-      ? window.visualViewport.height : window.innerHeight;
-    var cartaW = Math.min(window.innerWidth * 0.26, 112,
-      alturaVis * 0.17); /* tamanho da mão na prévia aprovada */
+    var medida = medidaTelaAtual();
+    var largura = Math.min(medida.largura, 480) - 24;
+    var cartaW = Math.min(medida.largura * 0.26, 112,
+      medida.altura * 0.17); /* tamanho da mão na prévia aprovada */
     var cartaH = cartaW * 2079 / 1488;
     var passoAng = n > 1 ? Math.min(5.5, 22 / (n - 1)) : 0;
     var angMax = Math.abs(meio) * passoAng;
@@ -4656,7 +4710,7 @@
   function renderGame() {
     document.body.classList.remove('na-inicio');
     document.body.classList.add('na-mesa');
-    ajustarTelaVisivel();
+    ultimaMedidaMesa = chaveMedidaTela(ajustarTelaVisivel());
     var view = ui.view;
     prepararInsuperavel(view);
     atualizarVez();

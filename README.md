@@ -123,10 +123,17 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   toques do Sea Salt & Paper (com vibração curta onde há) e a
   borda da tela pisca duas vezes dentro da área segura, sem
   cobrir o conteúdo (v42 — não é a borda permanente que saiu
-  na v20 por não acertar o tamanho da tela). A mesa tem
-  exatamente `100dvh` e não rola: nada fica abaixo da dobra
+  na v20 por não acertar o tamanho da tela). A mesa tem a
+  altura medida do `visualViewport` (`--altura-visivel`, com
+  `100dvh` de reserva) e não rola: nada fica abaixo da dobra
   (v41: o `min-height:100lvh` do body empurrava a mesa pra
   baixo da área visível e cortava a Panela na foto da v40).
+  Girar o celular e voltar pro retrato restaura a mesma
+  disposição: a rotação agenda reconferências depois que o
+  Safari assenta as medidas (quadro + 60/180/400/800ms),
+  zera o scroll retido e redesenha o leque só se a medida
+  mudou (v43 — antes o `orientationchange` gravava medidas
+  de transição e nada redesenhava depois).
   Disposição e tamanhos da preview-panela-maior aprovada
   (centro/escolhidas/mão/Panela +5% inteira na tela, v40/v41),
   sem rótulo "NOME jogou"/"Você jogou" sobre a formação ativa

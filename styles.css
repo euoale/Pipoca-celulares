@@ -109,8 +109,13 @@ body.na-mesa {
   /* v41: mesma altura do contêiner da prévia aprovada (100dvh).
      O min-height:100lvh do body NÃO pode valer na mesa: no
      Safari ele é maior que a área visível e empurrava a
-     Panela pra baixo da dobra (foto da v40, carta cortada). */
-  height: 100dvh; min-height: 0; max-height: 100dvh;
+     Panela pra baixo da dobra (foto da v40, carta cortada).
+     v43: a altura vem da medida do visualViewport
+     (--altura-visivel, regravada após a rotação assentar),
+     com 100dvh de reserva — dvh sozinho podia ficar com o
+     valor da paisagem ao voltar pro retrato. */
+  height: var(--altura-visivel, 100dvh); min-height: 0;
+  max-height: var(--altura-visivel, 100dvh);
   overflow: hidden; display: flex; flex-direction: column;
 }
 body.na-mesa .cabecalho { flex: none; }
