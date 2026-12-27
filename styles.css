@@ -1134,7 +1134,9 @@ html[data-tema="claro"] .mao-leque-wrap.declarar-foco {
   text-shadow: 0 3px 0 rgba(124,45,18,.85),
     0 10px 28px rgba(0,0,0,.65);
 }
-.vencedor-nome h2 span { display: block; font-size: .62em; }
+/* v62: só o nome sai na cor escolhida pelo jogador (inline);
+   "venceu a partida!" continua creme, embaixo */
+.vencedor-nome h2 .vencedor-venceu { display: block; font-size: .62em; }
 .vencedor-animacao.mostrar-vencedor .vencedor-nome {
   opacity: 1; transform: translateY(-50%);
   transition: opacity .5s ease,

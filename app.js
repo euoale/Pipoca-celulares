@@ -1209,7 +1209,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 61;
+  var VERSAO_ATUAL = 62;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2452,7 +2452,8 @@
         ev.vitoria && view.phase === 'matchEnd' &&
         view.matchWinnerId === ev.actorId) {
       esconderEstouro();
-      mostrarVencedor(nomeDoJogador(view, ev.actorId), state.seq);
+      mostrarVencedor(nomeDoJogador(view, ev.actorId),
+        corDoJogador(view, ev.actorId), state.seq);
     }
     if (ev.kind === 'sorteio') {
       toastHtml('Sorteio: ' + nomeCorToastHtml(
@@ -2667,7 +2668,9 @@
      no topo; abre mais, mais pipoca + a outra estrela; explosão
      final com pipocas cobrindo a tela e confetes; aí aparece só
      "NOME venceu a partida!", centralizado no centro dos raios,
-     com as estrelas próximas do nome. Sem legendas nem títulos.
+     com as estrelas próximas do nome. O nome sai na cor que o
+     jogador escolheu (variante legível no fundo escuro da cena,
+     como no resto do jogo — v62). Sem legendas nem títulos.
      As pipocas são as do logo (recorte embutido): três grudadas
      no corpo da panela, a do meio à frente, transbordando na
      boca e nas que estouram e caem. Nó persistente fora da mesa: redesenho
@@ -2883,7 +2886,7 @@
       })();
     }
   }
-  function mostrarVencedor(nome, seq) {
+  function mostrarVencedor(nome, corId, seq) {
     if (ui.vencedorEl && ui.vencedorSeq === seq) return;
     fecharVencedor();
     ui.vencedorSeq = seq;
@@ -2900,7 +2903,10 @@
       '<span class="vencedor-estrela"></span>' +
       '<span class="vencedor-estrela"></span></div>' +
       '<div class="vencedor-nome" aria-live="polite"><h2>' +
-      esc(nome) + '<span>venceu a partida!</span></h2></div>' +
+      '<span class="vencedor-nome-jogador" style="color:' +
+      playerColorInfo(corId).texto + '">' + esc(nome) + '</span>' +
+      '<span class="vencedor-venceu">venceu a partida!</span>' +
+      '</h2></div>' +
       '<div class="vencedor-panela-area">' +
       vencedorPanelaSvg() + '</div>';
     document.body.appendChild(caixa);
@@ -4027,8 +4033,9 @@
       'sem nenhuma Pipoca dentro da Panela. A 1ª vitória põe a ' +
       'estrela ★ na sua Panela; a 2ª vence a partida. Na 2ª, a ' +
       'panela de pressão estoura para todos, as duas estrelas ' +
-      'saem uma de cada vez e aparece quem venceu — toque na ' +
-      'tela depois do nome para fechar.</p>' +
+      'saem uma de cada vez e aparece quem venceu, com o nome ' +
+      'na cor que ele escolheu — toque na tela depois do nome ' +
+      'para fechar.</p>' +
       '<p><strong>Jogadores:</strong> número par (2, 4, 6... até 20). ' +
       'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1. ' +
       'As de <em>dentro</em> da Panela jogam; as de <em>fora</em>, ' +

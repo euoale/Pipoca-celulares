@@ -124,8 +124,9 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   Na 2ª vitória, todos veem a animação de vencedor em tela cheia:
   a panela de pressão treme, sai pipoca e uma estrela que fica no
   topo, sai mais pipoca e a outra estrela, explosão final de
-  pipocas/confetes e só “NOME venceu a partida!” (sem legendas;
-  três pipocas grudadas desenhadas na panela, uma à frente).
+  pipocas/confetes e só “NOME venceu a partida!”, com o nome na
+  cor que o jogador escolheu (v62; sem legendas; três pipocas
+  grudadas desenhadas na panela, uma à frente).
   Tocar só fecha depois que o nome apareceu, voltando à mesa com
   *Nova partida*; movimento reduzido vai direto ao resultado;
   reconectar com a partida já encerrada não repete a animação.
