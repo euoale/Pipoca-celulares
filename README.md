@@ -124,8 +124,8 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
 - **Ninguém vê quantas cartas o outro tem** (nem dentro, nem fora) —
   só nome/cor/estrela/vez e a formação ativa pública.
 - Topo com o logo Pipoca no lugar de "Pipoca celulares" (v40),
-  *Rodada N* menor, em itálico e discreta no meio do
-  cabeçalho (v47), *Convite* e, só depois que alguém ganha
+  *Rodada N* num dentinho reduzido logo abaixo do
+  cabeçalho (v51, prévia aprovada), *Convite* e, só depois que alguém ganha
   uma rodada, *Placar*; abaixo, *Vez de NOME* alinhado à
   esquerda — nome longo cede espaço com reticências pra não
   cortar o botão — e o botão desenhado *PASSAR A VEZ* menor

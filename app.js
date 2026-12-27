@@ -1159,7 +1159,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 50;
+  var VERSAO_ATUAL = 51;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3725,7 +3725,7 @@
           'qualquer tamanho e pode responder com qualquer formação ' +
           'mais forte, de qualquer tamanho.</p>') +
       '<p><strong>Na sua vez</strong> o topo mostra a Rodada ' +
-      'no meio do cabeçalho e, abaixo, “Vez de NOME” à ' +
+      'num dentinho abaixo do cabeçalho e, abaixo, “Vez de NOME” à ' +
       'esquerda com o seu nome pulsando — quando a vez ' +
       'chega, toca um sonzinho e a borda da tela pisca duas vezes ' +
       '— e o botão PASSAR A VEZ fica no canto direito; ' +
@@ -4105,7 +4105,8 @@
       /* v47 (prévia aprovada): "Vez de NOME" alinhado à
          esquerda nos dois lados, cedendo espaço (reticências)
          pra nome longo não cortar o PASSAR A VEZ; a Rodada
-         mora no meio do cabeçalho. Na minha vez o nome pulsa
+         mora num dentinho abaixo do cabeçalho (v51).
+         Na minha vez o nome pulsa
          (delay negativo retoma a fase no redesenho) */
       var nome = nomeIdHtml(view, view.currentId);
       if (view.currentId === view.youId) {
@@ -4750,7 +4751,7 @@
     var placar = document.getElementById('placar-botao');
     var rodada = document.getElementById('rodada-cabecalho');
     var naMesa = !!(ui.role && ui.view && ui.view.phase !== 'lobby');
-    /* v47: Rodada no meio do cabeçalho (só na mesa) */
+    /* v51: Rodada dentinho abaixo do cabeçalho (só na mesa) */
     if (rodada) {
       rodada.textContent = naMesa ? 'Rodada ' + ui.view.round : '';
       rodada.classList.toggle('oculta', !naMesa);

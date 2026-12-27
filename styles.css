@@ -394,13 +394,20 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
       drop-shadow(0 0 10px rgba(255, 210, 62, .95))
       drop-shadow(0 6px 16px rgba(234, 88, 12, .8)); }
 }
-/* v47: Rodada menor, itálica e discreta no MEIO do cabeçalho;
-   Vez de NOME à esquerda, cedendo espaço (min-width:0 +
-   reticências) pra nome longo não cortar o PASSAR A VEZ */
-.rodada-info { position: absolute; left: 50%; top: 50%;
-  transform: translate(-50%, -50%); font-size: 15px;
+/* v51: Rodada como dentinho reduzido logo abaixo do cabeçalho
+   (prévia aprovada) — não ocupa espaço nele nem embolada com
+   logo/☀/Convite/Placar. Vez de NOME à esquerda, cedendo
+   espaço pra nome longo não cortar o PASSAR A VEZ */
+.rodada-info { position: absolute; left: 50%; top: 100%;
+  transform: translateX(-50%); z-index: 20;
+  padding: 0 9px 2px; text-align: center;
+  background: linear-gradient(180deg, #7c3f0e, #5a2d08);
+  border: 1px solid rgba(255, 210, 62, .65); border-top: none;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .4);
+  font-size: 10.5px; line-height: 1.35;
   font-weight: 600; font-style: italic; white-space: nowrap;
-  color: rgba(255, 240, 214, .82);
+  color: rgba(255, 240, 214, .92);
   text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   pointer-events: none; }
 .vez-info { flex: 1; min-width: 0; text-align: left;
@@ -943,14 +950,14 @@ video.scanner { width: 100%; border-radius: 14px; background: #000; }
   .panela-carta { width: min(18.9vw, 76px, 8.4dvh); bottom: 18px; }
   .fora-leque .carta.fora-atras { width: min(18.9vw, 76px, 8.4dvh);
     bottom: 20px; }
-  .rodada-info { font-size: 14px; }
+  .rodada-info { font-size: 10px; }
 }
 @media (max-width: 400px) {
-  .rodada-info { font-size: 14px; }
+  .rodada-info { font-size: 10px; }
   .linha-vez { gap: 7px; }
 }
 @media (max-width: 340px) {
-  .rodada-info { font-size: 13px; }
+  .rodada-info { font-size: 9.5px; padding: 0 7px 1px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .carta.estourando.girando, .carta.estourando.virando,
@@ -1297,7 +1304,9 @@ html[data-tema="claro"] .cor-bolinha {
 html[data-tema="claro"] .cor-opcao.atual {
   border-color: var(--laranja-escuro);
   box-shadow: 0 0 0 2px rgba(200, 95, 6, .35); }
-html[data-tema="claro"] .rodada-info { color: rgba(255, 240, 214, .9); }
+html[data-tema="claro"] .rodada-info {
+  background: linear-gradient(180deg, #dd6f05, #c2410c);
+  border-color: rgba(255, 243, 214, .85); color: #fff7e6; }
 html[data-tema="claro"] .vez-info { color: #5c2e04; }
 html[data-tema="claro"] .estrela { color: #c9930a;
   text-shadow: 0 0 8px rgba(255, 198, 26, .7); }
