@@ -319,3 +319,5 @@ convite/código/criptografia.
   só com curinga fora, ninguém consegue abrir — o jogo não trava a
   tela (sempre dá para passar), mas a rodada não anda. Ver
   `BACKLOG.md`.
+
+- **iPad/tablet proporcional** (versão 72, igual ao Nanatoridori): uma escala só — celular escala 1 (nada muda no iPhone); iPad em pé ~1,64× e deitado ~1,14× em mão, centro, escolhidas, Panela, botões, cabeçalho, janelas e tela inicial, limitado pela altura pra mesa caber deitada.

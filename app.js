@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 71;
+  var VERSAO_ATUAL = 72;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1251,6 +1251,17 @@
     if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;
     if (/iPhone|iPod/i.test(ua)) return true;
     return !!temToque && menor > 0;
+  }
+  /* Proporcionalidade iPad/tablet (v72, igual ao Nanatoridori
+     v19): uma escala só — celular é a base (escala 1, nada
+     muda no iPhone); iPad/tablet crescem na mesma proporção em
+     mão, centro, escolhidas, Panela, botões, cabeçalho, modal
+     e tela inicial, limitados pela altura pra pilha da mesa
+     caber deitado. iPad em pé ~1,64; deitado ~1,14. */
+  function escalaTela(largura, altura) {
+    largura = largura || 393; altura = altura || 852;
+    var mesa = Math.min(largura, largura >= 700 ? 680 : 520) - 28;
+    return Math.max(1, Math.min(mesa / 365, altura / 720, 1.65));
   }
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1623,7 +1634,7 @@
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
     VERSAO_ATUAL: VERSAO_ATUAL, PROTO: PROTO,
-    aparelhoCelular: aparelhoCelular,
+    aparelhoCelular: aparelhoCelular, escalaTela: escalaTela,
     makePeer: makePeer, planJoin: planJoin,
     entryDestination: entryDestination,
     inviteMatchesCode: inviteMatchesCode,
@@ -1914,6 +1925,11 @@
       '--altura-visivel', medida.altura + 'px');
     document.documentElement.style.setProperty(
       '--largura-visivel', medida.largura + 'px');
+    var esc = escalaTela(medida.largura, medida.altura);
+    document.documentElement.style.setProperty(
+      '--esc', esc.toFixed(3));
+    document.documentElement.style.setProperty('--esc-home',
+      Math.min(esc, Math.max(1, medida.altura / 760)).toFixed(3));
     atualizarAvisoRetrato(medida);
     return medida;
   }
@@ -4150,7 +4166,8 @@
          'da sala.',
        '☀/☾ alterna claro e escuro. No celular, jogue com a ' +
          '<strong>tela em pé</strong>; no iPad ou tablet, deitado ' +
-         'pode.',
+         'pode — e tudo cresce <strong>proporcional à tela</strong>, ' +
+         'cartas maiores no iPad.',
        'A tela do jogo fica <strong>fixa no tamanho do ' +
          'aparelho</strong>: arrastar pra cima ou pra baixo não ' +
          'move a página. Só rolam por dentro o Como jogar, as ' +
@@ -4492,7 +4509,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=71')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=72')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5314,8 +5331,9 @@
   function geometriaLeque(n) {
     var meio = (n - 1) / 2;
     var medida = medidaTelaAtual();
-    var largura = Math.min(medida.largura, 480) - 24;
-    var cartaW = Math.min(medida.largura * 0.26, 112,
+    var esc = escalaTela(medida.largura, medida.altura);
+    var largura = Math.min(medida.largura, 480 * esc) - 24 * esc;
+    var cartaW = Math.min(medida.largura * 0.26, 112 * esc,
       medida.altura * 0.17); /* tamanho da mão na prévia aprovada */
     var cartaH = cartaW * 2079 / 1488;
     var passoAng = n > 1 ? Math.min(5.5, 22 / (n - 1)) : 0;
@@ -5325,16 +5343,16 @@
     if (n > 1) {
       var cabe = (largura / 2 - 4 - cartaW / 2 - giro) /
         Math.abs(meio);
-      passo = Math.max(18, Math.min(46, cabe));
+      passo = Math.max(18 * esc, Math.min(46 * esc, cabe));
     }
     return { meio: meio, passo: passo, passoAng: passoAng,
-      cartaW: cartaW, cartaH: cartaH };
+      cartaW: cartaW, cartaH: cartaH, escala: esc };
   }
   function posicaoLeque(i, n, selecionada) {
     var g = geometriaLeque(n), d = i - g.meio;
     var ang = d * g.passoAng;
-    var sobe = Math.abs(d) * Math.abs(d) * 2.2 +
-      (selecionada ? 30 : 0);
+    var sobe = (Math.abs(d) * Math.abs(d) * 2.2 +
+      (selecionada ? 30 : 0)) * g.escala;
     return 'translateX(calc(-50% + ' + (d * g.passo).toFixed(1) +
       'px)) translateY(' + (-sobe).toFixed(1) + 'px) rotate(' +
       ang.toFixed(1) + 'deg)' + (selecionada ? ' scale(1.04)' : '');
