@@ -326,3 +326,4 @@ convite/código/criptografia.
 
 - **Panela maior** (versão 74): tamanho máximo da zona, +11% (91,6×128 px num celular de 393 px), com as cartas de fora atrás no mesmo tamanho para não esconder mais; telas baixas também no limite da zona, sem corte.
 - **Teclado no Android** (versão 75): abrir o teclado para digitar nome/código não mostra mais “Vire o celular de volta” — o aviso de paisagem usa a orientação real do aparelho, não a altura visível encolhida pelo teclado.
+- **Leque sem corte** (versão 76): com a mão cheia, as cartas das extremidades ficam menos inclinadas (pontas a 7° em vez de 11° no celular) para o canto não cortar na borda da mesa — sem reduzir o tamanho máximo das cartas.
