@@ -325,3 +325,4 @@ convite/código/criptografia.
 - **Cartas da mão maiores** (versão 73): tamanho máximo da prévia aprovada, +6% (108×151 px num celular de 393 px), passo do leque mantido para não esconder mais os números.
 
 - **Panela maior** (versão 74): tamanho máximo da zona, +11% (91,6×128 px num celular de 393 px), com as cartas de fora atrás no mesmo tamanho para não esconder mais; telas baixas também no limite da zona, sem corte.
+- **Teclado no Android** (versão 75): abrir o teclado para digitar nome/código não mostra mais “Vire o celular de volta” — o aviso de paisagem usa a orientação real do aparelho, não a altura visível encolhida pelo teclado.

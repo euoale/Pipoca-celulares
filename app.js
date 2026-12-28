@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 74;
+  var VERSAO_ATUAL = 75;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1251,6 +1251,21 @@
     if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;
     if (/iPhone|iPod/i.test(ua)) return true;
     return !!temToque && menor > 0;
+  }
+  /* v75: celular deitado pela orientação REAL do aparelho,
+     não pela proporção da área visível. No Android, abrir o
+     teclado encolhe a altura visível para menos que a largura
+     e a conta largura>altura fingia paisagem, mostrando
+     "Vire o celular de volta" ao digitar nome/código.
+     screen.orientation.type não muda com o teclado: manda
+     nele quando existe; sem ele, campo focado (teclado aberto)
+     nunca conta como deitado. */
+  function celularDeitado(largura, altura, tipoOrientacao, digitando) {
+    var tipo = String(tipoOrientacao || '');
+    if (tipo.indexOf('landscape') === 0) return true;
+    if (tipo.indexOf('portrait') === 0) return false;
+    if (digitando) return false;
+    return Number(largura) > Number(altura);
   }
   /* Proporcionalidade iPad/tablet (v72, igual ao Nanatoridori
      v19): uma escala só — celular é a base (escala 1, nada
@@ -1634,7 +1649,8 @@
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
     VERSAO_ATUAL: VERSAO_ATUAL, PROTO: PROTO,
-    aparelhoCelular: aparelhoCelular, escalaTela: escalaTela,
+    aparelhoCelular: aparelhoCelular, celularDeitado: celularDeitado,
+    escalaTela: escalaTela,
     makePeer: makePeer, planJoin: planJoin,
     entryDestination: entryDestination,
     inviteMatchesCode: inviteMatchesCode,
@@ -1902,7 +1918,14 @@
   }
   var celularDeitadoAnterior = false;
   function atualizarAvisoRetrato(medida) {
-    var deitado = ehCelularAtual() && medida.largura > medida.altura;
+    var focado = document.activeElement;
+    var digitando = !!(focado && focado.matches &&
+      focado.matches('input, textarea')) ||
+      document.body.classList.contains('teclado-aberto');
+    var tipoOrientacao = window.screen && window.screen.orientation &&
+      window.screen.orientation.type;
+    var deitado = ehCelularAtual() && celularDeitado(
+      medida.largura, medida.altura, tipoOrientacao, digitando);
     document.body.classList.toggle('celular-paisagem', deitado);
     if ($avisoRetrato) {
       $avisoRetrato.classList.toggle('oculta', !deitado);
@@ -2054,12 +2077,14 @@
     if (ev.target && ev.target.matches &&
         ev.target.matches('input, textarea')) {
       document.body.classList.add('teclado-aberto');
+      ajustarTelaVisivel();
     }
   });
   document.addEventListener('focusout', function (ev) {
     if (ev.target && ev.target.matches &&
         ev.target.matches('input, textarea')) {
       document.body.classList.remove('teclado-aberto');
+      agendarConferenciaTela();
     }
   });
 
@@ -4509,7 +4534,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=74')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=75')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
