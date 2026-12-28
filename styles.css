@@ -729,7 +729,7 @@ html[data-tema="claro"] .declarar-controle {
 .mao-leque { position: absolute; inset: 0; }
 .mao-leque .carta.na-mao {
   position: absolute; left: 50%; bottom: 10px;
-  width: min(27.53vw, calc(118.6px * var(--esc)), 18dvh); cursor: pointer;
+  width: min(30.46vw, calc(131.2px * var(--esc)), 19.92dvh); cursor: pointer;
   transform-origin: 50% 62%;
   transition: transform .22s ease, box-shadow .22s ease;
   touch-action: none;
@@ -751,7 +751,7 @@ html[data-tema="claro"] .declarar-controle {
 /* contorno vazio da posição de destino ao arrastar no leque */
 .mao-leque .contorno-destino {
   position: absolute; left: 50%; bottom: 10px;
-  width: min(27.53vw, calc(118.6px * var(--esc)), 18dvh); aspect-ratio: 1488 / 2079;
+  width: min(30.46vw, calc(131.2px * var(--esc)), 19.92dvh); aspect-ratio: 1488 / 2079;
   border-radius: 10px; border: 3px dashed rgba(255, 210, 62, .95);
   background: transparent; pointer-events: none;
   transform-origin: 50% 62%; transition: transform .22s ease;
@@ -825,7 +825,7 @@ html[data-tema="claro"] .declarar-controle {
 }
 .fora-frente-cartas .carta.fora-frente-carta {
   position: absolute; left: 50%; bottom: 6px;
-  width: min(27.53vw, calc(118.6px * var(--esc)), 18dvh); cursor: pointer;
+  width: min(30.46vw, calc(131.2px * var(--esc)), 19.92dvh); cursor: pointer;
   transform-origin: 50% 62%;
   transition: transform .48s cubic-bezier(.22, 1.15, .36, 1),
     opacity .3s ease;

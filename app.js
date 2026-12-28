@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 76;
+  var VERSAO_ATUAL = 77;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1278,13 +1278,14 @@
     var mesa = Math.min(largura, largura >= 700 ? 680 : 520) - 28;
     return Math.max(1, Math.min(mesa / 365, altura / 720, 1.65));
   }
-  /* Geometria pura do leque da mão/fora (v76): o tamanho máximo
-     da v73 fica intacto. O cálculo antigo mirava a largura da
-     tela, mas a mesa útil é .app (96vw, teto 480*esc, padding
-     de 12px de cada lado) com overflow hidden — por isso o
-     canto das cartas das extremidades cortava. Se o leque
-     desejado não couber nessa mesa, primeiro as cartas ficam
-     menos inclinadas (máx. 7° nas pontas); só então o passo
+  /* Geometria pura do leque da mão/fora (v77, prévia
+     preview-mao-angulo aprovada): pontas a 3° permitem cartas
+     +11% (120x167 a 393px) com o mesmo passo de 30,7px.
+     A mesa útil é .app (96vw, teto 480*esc, padding de 12px
+     de cada lado) com overflow hidden. Se o leque desejado
+     não couber nessa mesa, primeiro as cartas ficam menos
+     inclinadas (máx. 3° nas pontas) e o arco achata pra
+     altura total não invadir as escolhidas; só então o passo
      fecha o mínimo necessário. Nunca reduz a carta. */
   function geometriaLequeMedida(n, larguraTela, alturaTela) {
     n = Math.max(1, Math.floor(Number(n) || 1));
@@ -1294,10 +1295,11 @@
     var meioAbs = Math.abs(meio);
     var esc = escalaTela(larguraTela, alturaTela);
     var largura = Math.min(larguraTela, 480 * esc) - 24 * esc;
-    /* v73: mão no máximo da prévia aprovada (+6%: 108x151 a
-       393px), passo desejado do leque pra não esconder números */
-    var cartaW = Math.min(larguraTela * 0.2753, 118.6 * esc,
-      alturaTela * 0.18);
+    /* v77: mão +11% da prévia aprovada (120x167 a 393px);
+       cartaWBase segue a base antiga só pro passo desejado do leque,
+       pra não esconder mais os números */
+    var cartaW = Math.min(larguraTela * 0.3046, 131.2 * esc,
+      alturaTela * 0.1992);
     var cartaH = cartaW * 2079 / 1488;
     var cartaWBase = Math.min(larguraTela * 0.26, 112 * esc,
       alturaTela * 0.17);
@@ -1319,12 +1321,14 @@
     }
     var larguraMesa = Math.min(larguraTela * 0.96, 480 * esc) - 24;
     var limite = larguraMesa / 2 - 4 * esc;
+    var arco = 2.2;
     if (n > 1 && meioAbs * passo + alcance(angMax) > limite) {
-      angMax = Math.min(angMax, 7);
+      angMax = Math.min(angMax, 3);
+      arco = 0.9;
       passo = Math.min(passo,
         Math.max(0, (limite - alcance(angMax)) / meioAbs));
     }
-    return { meio: meio, passo: passo,
+    return { meio: meio, passo: passo, arco: arco,
       passoAng: n > 1 ? angMax / meioAbs : 0,
       cartaW: cartaW, cartaH: cartaH, escala: esc };
   }
@@ -4584,7 +4588,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=76')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=77')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5410,7 +5414,7 @@
   function posicaoLeque(i, n, selecionada) {
     var g = geometriaLeque(n), d = i - g.meio;
     var ang = d * g.passoAng;
-    var sobe = (Math.abs(d) * Math.abs(d) * 2.2 +
+    var sobe = (Math.abs(d) * Math.abs(d) * g.arco +
       (selecionada ? 30 : 0)) * g.escala;
     return 'translateX(calc(-50% + ' + (d * g.passo).toFixed(1) +
       'px)) translateY(' + (-sobe).toFixed(1) + 'px) rotate(' +
