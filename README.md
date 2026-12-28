@@ -321,3 +321,5 @@ convite/código/criptografia.
   `BACKLOG.md`.
 
 - **iPad/tablet proporcional** (versão 72, igual ao Nanatoridori): uma escala só — celular escala 1 (nada muda no iPhone); iPad em pé ~1,64× e deitado ~1,14× em mão, centro, escolhidas, Panela, botões, cabeçalho, janelas e tela inicial, limitado pela altura pra mesa caber deitada.
+
+- **Cartas da mão maiores** (versão 73): tamanho máximo da prévia aprovada, +6% (108×151 px num celular de 393 px), passo do leque mantido para não esconder mais os números.

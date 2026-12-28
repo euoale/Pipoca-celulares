@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 72;
+  var VERSAO_ATUAL = 73;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4509,7 +4509,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=72')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=73')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5333,15 +5333,20 @@
     var medida = medidaTelaAtual();
     var esc = escalaTela(medida.largura, medida.altura);
     var largura = Math.min(medida.largura, 480 * esc) - 24 * esc;
-    var cartaW = Math.min(medida.largura * 0.26, 112 * esc,
-      medida.altura * 0.17); /* tamanho da mão na prévia aprovada */
+    /* v73: mão no máximo da prévia aprovada (+6%: 108x151 a
+       393px), passo do leque mantido pra não esconder números */
+    var cartaW = Math.min(medida.largura * 0.2753, 118.6 * esc,
+      medida.altura * 0.18);
     var cartaH = cartaW * 2079 / 1488;
+    var cartaWBase = Math.min(medida.largura * 0.26, 112 * esc,
+      medida.altura * 0.17);
     var passoAng = n > 1 ? Math.min(5.5, 22 / (n - 1)) : 0;
     var angMax = Math.abs(meio) * passoAng;
-    var giro = 0.62 * cartaH * Math.sin(angMax * Math.PI / 180);
+    var giro = 0.62 * cartaWBase * 2079 / 1488 *
+      Math.sin(angMax * Math.PI / 180);
     var passo = 0;
     if (n > 1) {
-      var cabe = (largura / 2 - 4 - cartaW / 2 - giro) /
+      var cabe = (largura / 2 - 4 - cartaWBase / 2 - giro) /
         Math.abs(meio);
       passo = Math.max(18 * esc, Math.min(46 * esc, cabe));
     }
