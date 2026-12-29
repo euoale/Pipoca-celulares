@@ -578,3 +578,7 @@ privacidade do detalhe do passe).
   Jogar/Passar/reordenar travados e a vez (frase, borda e
   som da vez) só aparece quando pousa; movimento reduzido
   sem animação. Como jogar atualizado. Sem push.
+- **Sem check nas escolhidas** (versão 103): removido o
+  símbolo ✓ amarelo no canto superior direito das cartas
+  colocadas lá em cima — já está claro que elas estão lá;
+  fica só o brilho dourado da escolhida. Sem push.

@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 102;
+  var VERSAO_ATUAL = 103;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3223,8 +3223,9 @@
     opts = opts || {};
     var src = cartaSrc(card);
     var v = cardValues(card.idx);
-    var check = opts.selecionada
-      ? '<span class="carta-check" aria-hidden="true">✓</span>' : '';
+    /* v103: sem símbolo de check no canto das escolhidas —
+       já está claro que elas estão lá em cima (pedido dele);
+       fica só o brilho da classe selecionada */
     var miolo = src
       ? '<img class="carta-img' + (cartaGirada(card) ? ' girada' : '') +
         '" src="' + src + '" alt="" draggable="false">'
@@ -3242,7 +3243,7 @@
       '" data-uid="' + esc(card.uid) + '"' +
       (opts.extraAttrs || '') +
       ' aria-label="' + esc(cartaRotulo(card, opts.declared)) + '">' +
-      miolo + check + (opts.extraHtml || '') + '</' + tag + '>';
+      miolo + (opts.extraHtml || '') + '</' + tag + '>';
   }
   /* ---------- QR: mostrar e ler ---------- */
   function drawQr(canvas, text) {
