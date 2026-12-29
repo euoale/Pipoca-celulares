@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 106;
+  var VERSAO_ATUAL = 107;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4183,8 +4183,10 @@
     return true;
   }
   /* Voo da formação vencedora pra fora da Panela (v59;
-     v105, prévia preview-fora-encaixe-fluido aprovada):
-     descida direta e fluida, um movimento só, já mirando
+     v105/v107, prévias preview-fora-encaixe-fluido e
+     preview-fora-atras-panela aprovadas): descida reta e
+     fluida, um movimento só, atrás da carta da Panela
+     desde o primeiro encostar, já mirando
      a vaga exata atrás da Panela — tamanho, passo fechado
      e giro finais chegam junto com a descida, sem ajuste
      depois de pousar. A real fica escondida na vaga até o
@@ -4228,6 +4230,10 @@
       cl.style.height = alt + 'px';
       cl.style.transform = 'rotate(' + poseCentro.angulos[i] +
         'deg)';
+      /* v107: o z-index inline da mesa (10+j) vinha no clone
+         e passava na frente da Panela (z 10) — fixa acima da
+         mão (até 32) e abaixo da Panela erguida no voo (34) */
+      cl.style.zIndex = '33';
       document.body.appendChild(cl);
       return { cl: cl, uid: uid, i: i, larg: larg, alt: alt,
         cx: r.left + r.width / 2, cy: r.top + r.height / 2,
@@ -4246,6 +4252,7 @@
           return;
         }
         var zonaRect = zona.getBoundingClientRect();
+        zona.classList.add('recebendo-fora');
         var chegando = {};
         clones.forEach(function (o) { chegando[o.uid] = true; });
         var total = reais.length;
@@ -4300,10 +4307,6 @@
             o.cl.animate([
               { transform: 'translate(0,0) rotate(' + o.giro +
                   'deg) scale(1)', opacity: 1 },
-              { transform: 'translate(' + (dx * 0.45) + 'px,' +
-                  (dy * 0.4 - 30) + 'px) rotate(' +
-                  ((o.giro + p.giro) / 2) +
-                  'deg) scale(1.02)', opacity: 1, offset: 0.45 },
               { transform: 'translate(' + dx + 'px,' + dy +
                   'px) rotate(' + p.giro + 'deg) scale(' +
                   escala + ')', opacity: 1 }
@@ -4318,6 +4321,9 @@
           ui.vooForaTimers.push(setTimeout(function () {
             real.style.visibility = '';
             o.cl.remove();
+            if (o.i === clones.length - 1) {
+              zona.classList.remove('recebendo-fora');
+            }
           }, 1150 + o.i * 140));
         });
       });

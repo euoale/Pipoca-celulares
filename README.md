@@ -599,3 +599,7 @@ privacidade do detalhe do passe).
   frases explicativas “Virou curinga…”/“Já era curinga…”
   da animação — o rótulo Evoluiu/Estourou basta; a regra
   segue só no Como jogar. Sem push.
+- **Atrás da Panela desde o encostar** (versão 107, prévia
+  preview-fora-atras-panela aprovada): descida reta, sem
+  levantadinha, com as cartas atrás da carta da Panela o
+  voo inteiro — a Panela cobre conforme descem. Sem push.
