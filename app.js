@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 81;
+  var VERSAO_ATUAL = 82;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2366,11 +2366,12 @@
     if (completo) btn.removeAttribute('aria-disabled');
     else btn.setAttribute('aria-disabled', 'true');
   }
-  /* Popup "Entrar numa sala" (v81, prévia aprovada): janelinha na
-     frente, com o fundo apagado/borrado, em vez de expandir na
-     tela inicial. Usa o MESMO véu único do modal: câmera, busca
-     e resultados substituem o conteúdo sem empilhar véus, e
-     cancelar/voltar reabre o popup com o código preservado em
+  /* Popup "Entrar numa sala" (v81, prévia aprovada; v82 caixa
+     alinhada no topo, não centrada): janelinha na frente, com o
+     fundo apagado/borrado, em vez de expandir na tela inicial.
+     Usa o MESMO véu único do modal: câmera, busca e resultados
+     substituem o conteúdo sem empilhar véus, e cancelar/voltar
+     reabre o popup com o código preservado em
      ui.codigoDigitado. */
   function abrirPopupEntrar() {
     if (!nomePreenchido()) {
@@ -2406,8 +2407,9 @@
           enterByCode(ui.codigoDigitado);
         }
       });
-      /* foco no mesmo toque: o teclado abre e o popup se centra
-         na área visível (visualViewport), sem ficar coberto */
+      /* foco no mesmo toque: o teclado abre e o popup, alinhado
+         no topo da área visível (visualViewport), não pula nem
+         fica coberto (v82) */
       codigo.focus();
     }
     atualizarBotaoEntrarCodigo();
@@ -4921,7 +4923,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=81')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=82')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);

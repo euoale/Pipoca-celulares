@@ -1270,15 +1270,21 @@ html[data-tema="claro"] .carta.selecionada {
   overflow: hidden; overscroll-behavior: none; touch-action: none;
 }
 .modal.aberto { display: flex; }
-/* popup "Entrar numa sala" (v81, prévia aprovada): fundo
-   apagado e borrado; a caixa centra na área VISÍVEL
-   (--topo/--altura-visivel do visualViewport), então o teclado
-   aberto não cobre o popup */
+/* popup "Entrar numa sala" (v81, prévia aprovada; v82): fundo
+   apagado e borrado cobrindo a área VISÍVEL (--topo/
+   --altura-visivel do visualViewport), mas a caixa fica
+   alinhada no TOPO, com respiro + safe-area — não centrada.
+   Assim o teclado abrir/fechar só encolhe a altura do véu e
+   o teto da caixa: o topo não se move, o popup não pula e
+   código/botões ficam acima do teclado. */
 .modal.modal-entrar {
   top: var(--topo-visivel, 0px); left: var(--esquerda-visivel, 0px);
   right: auto; bottom: auto;
   width: var(--largura-visivel, 100%);
   height: var(--altura-visivel, 100dvh);
+  align-items: flex-start;
+  padding-top: calc(1rem + env(safe-area-inset-top));
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   background: rgba(20, 10, 2, .62);
   -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
 }
@@ -1287,6 +1293,12 @@ html[data-tema="claro"] .modal.modal-entrar {
 }
 .modal-entrar .modal-caixa {
   width: 100%; max-width: calc(340px * var(--esc));
+  /* margin: 0 desfaz o margin:auto vertical do .modal-caixa
+     genérico, que recentraria a caixa mesmo com flex-start;
+     teto na área visível (100% do véu já descontados os
+     respiros) e rolagem interna se a área ficar curta */
+  margin: 0; min-height: 0; max-height: 100%;
+  overflow-y: auto; overscroll-behavior: contain;
   text-align: center;
 }
 .modal-entrar .entrar-popup h2 { margin-bottom: 1rem; }
