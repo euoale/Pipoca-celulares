@@ -631,3 +631,6 @@ privacidade do detalhe do passe).
 - **Superada do oponente sai pela direita** (versão 115,
   prévia aprovada): depois de parar e girar no meio, vai
   embora pela direita em vez de descer. Sem push.
+- **Painel do vencedor entre as cartas** (versão 116):
+  na frente das cartas de baixo, atrás das de cima, como
+  na foto dele. Sem push.

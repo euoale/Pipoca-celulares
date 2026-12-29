@@ -1101,11 +1101,16 @@ html[data-tema="claro"] .carta.selecionada {
   text-wrap: balance;
 }
 .acoes-dica .fraco { color: #ff9d7a; }
+/* v116: painel do vencedor na frente das cartas de baixo
+   (escolhidas, 41) e atrás das de cima (mesa, que sobe a
+   43 só com o painel na tela) */
 .fim-rodada {
+  position: relative; z-index: 42;
   text-align: center; background: var(--superficie);
   border: 1px solid var(--borda); border-radius: 20px;
   padding: 1.1rem; margin-bottom: .8rem;
 }
+.mesa:has(.fim-rodada) .centro-cartas { z-index: 43; }
 .fim-titulo { font-size: 1.45rem; font-weight: 900; margin: .2rem 0; }
 /* v50: Nova rodada legível nos dois temas (no claro era letra
    branca sobre superfície clara) — escuro marrom/letras
