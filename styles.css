@@ -772,6 +772,8 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
   background: #ffd23e; border: 1.5px solid #c2410c;
   padding: 1px 8px; border-radius: 999px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+/* v111: vale N só com a carta parada — arrastando some */
+.carta.arrastando .selo-vale { display: none; }
 /* v109/v110: tampada pela vizinha, selo menor na horizontal
    no canto do rodapé que aparece, fonte reduzida pra caber
    no pedaço visível (o girado cortava na borda) */

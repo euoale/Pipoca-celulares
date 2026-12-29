@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 110;
+  var VERSAO_ATUAL = 111;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3804,6 +3804,7 @@
       var larg = c.offsetWidth || r.width;
       var alt = c.offsetHeight || r.height;
       var cl = c.cloneNode(true);
+      removerSeloVale(cl);
       cl.classList.remove('na-mesa');
       cl.classList.add(classe);
       cl.removeAttribute('data-uid');
@@ -4217,6 +4218,7 @@
       var larg = c.offsetWidth || r.width;
       var alt = c.offsetHeight || r.height;
       var cl = c.cloneNode(true);
+      removerSeloVale(cl);
       cl.classList.remove('na-mesa');
       cl.classList.add('carta-voadora-fora');
       var uid = c.getAttribute('data-uid');
@@ -6896,6 +6898,14 @@
     if (j < total - 1) return 'selo-vale lateral';
     return 'selo-vale';
   }
+  /* v111: o vale N é só da carta parada — clone de animação
+     (entrada, superada, descida pra fora, voo da mão) nasce
+     sem o selo; arrastando, o CSS esconde */
+  function removerSeloVale(cl) {
+    cl.querySelectorAll('.selo-vale').forEach(function (e) {
+      e.remove();
+    });
+  }
   function selecionadasFrente() {
     return ui.selecionadas.filter(function (s) { return s.frente; });
   }
@@ -8107,6 +8117,7 @@
   function cloneVoando(el) {
     var de = retanguloCarta(el);
     var clone = el.cloneNode(true);
+    removerSeloVale(clone);
     clone.classList.remove('arrastando', 'vai-escolher',
       'vai-desistir', 'vai-voltar');
     clone.classList.add('voando');

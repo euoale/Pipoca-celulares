@@ -615,3 +615,6 @@ privacidade do detalhe do passe).
   girado da v109 cortava na borda; agora as pontas mostram
   o vale N menor, na horizontal, alinhado ao canto que
   aparece — inclusive a da direita com 2 cartas. Sem push.
+- **Vale N só parada** (versão 111): o selo some quando a
+  carta entra em animação ou arrasto; volta quando para.
+  Sem push.
