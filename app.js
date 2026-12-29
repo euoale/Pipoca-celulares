@@ -1155,16 +1155,23 @@
     /* v92: a formação do adversário entra pela esquerda,
        pousa sobre a anterior um tempo mínimo e só então as
        superadas evoluem — o passo espera entrada+evolução */
-    if (efeitos.insuperavel) return efeitos.estouro ? 3400 : 3000;
+    if (efeitos.insuperavel) return efeitos.estouro ? 4200 : 3000;
     if (movimentoReduzido) return 900;
-    if (efeitos.estouro) return 3200;
+    /* v93: entrada + superadas saindo por trás + evolução */
+    if (efeitos.estouro) return 4200;
     if (efeitos.vooFora) return 1750;
     if (ev.kind === 'play' && ev.vitoria) return 2200;
     if (ev.kind === 'sorteio' || ev.kind === 'novaRodada') {
       return 1600;
     }
     if (ev.kind === 'play' && ev.actorId !== jogadorId) {
-      return 1750; /* v92: entrada pela esquerda até pousar */
+      /* v92/v93: entrada pela esquerda; superando, as vencidas
+         ainda saem por trás antes de a nova subir ao centro */
+      return ev.superouId ? 2600 : 1750;
+    }
+    if (ev.kind === 'play' && ev.actorId === jogadorId &&
+        ev.superouId) {
+      return 2200; /* v93: vencidas saem por trás das suas */
     }
     return 1500;
   }
@@ -1371,7 +1378,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 92;
+  var VERSAO_ATUAL = 93;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2972,14 +2979,17 @@
     if (efeitos.vooFora) animarFormacaoPraFora();
     var viewPasso = viewFor(item.estado, replay.jogadorId,
       presenceMap());
-    /* v92: captura a formação anterior ainda desenhada e a
-       nova entra pela esquerda sobre ela, como na sala real */
+    /* v92/v93: captura a formação anterior ainda desenhada; a
+       nova entra pela esquerda sobre ela (ou já cobre, se quem
+       revê venceu) e as superadas saem por trás, como na
+       sala real */
     var evPasso = viewPasso.lastEvent;
-    if (evPasso && evPasso.kind === 'play' &&
-        evPasso.actorId !== replay.jogadorId && !evPasso.vitoria) {
+    if (evPasso && evPasso.kind === 'play' && !evPasso.vitoria &&
+        (evPasso.actorId !== replay.jogadorId ||
+         evPasso.superouId)) {
       animarEntradaAdversario(viewPasso, item.seq, function () {
         if (efeitos.estouro) animarEstouro(efeitos.estouro);
-      });
+      }, evPasso.actorId === replay.jogadorId);
     }
     ui.view = viewPasso;
     ui.state = item.estado;
@@ -3518,19 +3528,21 @@
         nomeDoJogador(view, ev.starterId),
         corDoJogador(view, ev.starterId)) + ' abre.', 4000);
     } else if (ev.kind === 'play') {
-      /* v92: formação do adversário entra pela esquerda e
-         pousa sobre a que estava na mesa (a minha, se fui
-         superado) por um tempo mínimo; só então as superadas
-         evoluem/estouram na animação de sempre. Só na ação ao
-         vivo — reconectar/snapshot não repete a entrada. */
-      var entrou = cause.kind === 'action' &&
-        ev.actorId !== ui.myId && !ev.vitoria &&
+      /* v92/v93: formação do adversário entra pela esquerda e
+         pousa sobre a que estava na mesa por um tempo mínimo;
+         vencendo eu, as minhas já cobrem as superadas. Elas
+         clareiam e saem por trás, pelo meio, no mesmo tamanho;
+         só então evoluem/estouram na animação de sempre. Só na
+         ação ao vivo — reconectar/snapshot não repete. */
+      var propria = ev.actorId === ui.myId;
+      var entrou = cause.kind === 'action' && !ev.vitoria &&
+        (!propria || ev.superouId) &&
         animarEntradaAdversario(view, state.seq, function () {
           if (ev.superouId === ui.myId && ev.estouradas &&
               ev.estouradas.length) {
             animarEstouro(ev.estouradas);
           }
-        });
+        }, propria);
       if (!entrou && ev.superouId === ui.myId && ev.estouradas &&
           ev.estouradas.length) {
         animarEstouro(ev.estouradas);
@@ -3577,17 +3589,24 @@
       animarEstouro([ev.estourou]);
     }
   }
-  /* Entrada da formação do adversário (v92, prévias
-     preview-sobrepor-mesa / preview-cobrir-mais-metade
-     aprovadas): as cartas dele chegam pela esquerda, como no
-     Nanatoridori, e pousam sobrepostas à formação que estava
-     na mesa — cobrindo um pouco mais da metade de baixo dela,
-     sem cobrir o nome da formação — por um tempo mínimo; só
-     então as superadas evoluem (aoPousar) e a nova sobe pra
-     vaga do centro. Clones fixos no body: redesenho não apaga
-     nem reinicia; a formação real fica escondida (classe
-     'entrando') até o pouso final, sem duplicar. Movimento
-     reduzido: sem entrada, evolução imediata como antes. */
+  /* Entrada/saída da disputa (v92/v93, prévias
+     preview-sobrepor-mesa e preview-vencer-atras-sai-meio
+     aprovadas): a formação do adversário chega pela esquerda
+     e pousa sobreposta à que estava na mesa — cobrindo um
+     pouco mais da metade de baixo dela, sem cobrir o nome,
+     inclinada pra esquerda em leque de 11 graus; vencendo
+     quem está na tela, as dele já nascem nessa pose de
+     cobertura. Depois de um tempo mínimo, as superadas
+     clareiam (evoluem) e saem por trás das vencedoras, pelo
+     meio da mesa em direção à borda, como saindo do celular,
+     uma atrás da outra e NO MESMO TAMANHO das cartas da mesa
+     (clones com offsetWidth/offsetHeight reais, sem escala em
+     nenhum transform); só então o estouro do dono (aoPousar) e
+     as vencedoras sobem pra vaga do centro. Clones fixos no
+     body: redesenho não apaga nem reinicia; a formação real
+     fica escondida (classe 'entrando') até o pouso final, sem
+     duplicar. Movimento reduzido: sem animação, evolução
+     imediata como antes. */
   function limparEntradaAdversario() {
     ui.entradaTimers.forEach(clearTimeout);
     ui.entradaTimers = [];
@@ -3597,14 +3616,14 @@
     document.querySelectorAll('.centro-cartas.entrando')
       .forEach(function (e) { e.classList.remove('entrando'); });
   }
-  function animarEntradaAdversario(view, seq, aoPousar) {
-    if (!view || !view.active || !view.lastEvent ||
-        view.lastEvent.actorId === view.youId) return false;
+  function animarEntradaAdversario(view, seq, aoPousar, propria) {
+    if (!view || !view.active || !view.lastEvent) return false;
+    if (propria && !view.lastEvent.superouId) return false;
     if (window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return false;
     }
-    /* redesenho adiado no meio de um arrasto: sem entrada,
+    /* redesenho adiado no meio de um arrasto: sem animação,
        a evolução sai imediata e nada duplica na mesa */
     if (typeof arrasto !== 'undefined' &&
         (arrasto || arrastoEv || arrastoEsc || arrastoFora)) {
@@ -3612,89 +3631,124 @@
     }
     limparEntradaAdversario();
     ui.entradaSeq = seq;
+    /* clone no tamanho real da carta da mesa: offsetWidth/
+       offsetHeight, não o retângulo girado (maior) — nada
+       encolhe nem cresce durante a animação */
+    function cloneMesa(c, classe, z) {
+      var r = c.getBoundingClientRect();
+      var larg = c.offsetWidth || r.width;
+      var alt = c.offsetHeight || r.height;
+      var cl = c.cloneNode(true);
+      cl.classList.remove('na-mesa');
+      cl.classList.add(classe);
+      cl.removeAttribute('data-uid');
+      cl.setAttribute('aria-hidden', 'true');
+      cl.style.left = (r.left + r.width / 2 - larg / 2) + 'px';
+      cl.style.top = (r.top + r.height / 2 - alt / 2) + 'px';
+      cl.style.width = larg + 'px';
+      cl.style.height = alt + 'px';
+      cl.style.zIndex = z;
+      document.body.appendChild(cl);
+      return { cl: cl, r: r, larg: larg, alt: alt };
+    }
     /* formação anterior ainda desenhada (antes do redesenho):
-       clones dela ficam na mesa pra nova pousar em cima */
+       clones dela ficam atrás, na mesa, pra nova cobrir */
     var antigas = Array.prototype.map.call(
       document.querySelectorAll('.centro-cartas .carta'),
       function (c, i, todas) {
-        var r = c.getBoundingClientRect();
-        var cl = c.cloneNode(true);
-        cl.classList.remove('na-mesa');
-        cl.classList.add('carta-superada');
-        cl.removeAttribute('data-uid');
-        cl.setAttribute('aria-hidden', 'true');
-        cl.style.left = r.left + 'px';
-        cl.style.top = r.top + 'px';
-        cl.style.width = r.width + 'px';
-        cl.style.zIndex = 54 + i;
-        var giro = (i - (todas.length - 1) / 2) * 11;
-        cl.style.transform = 'rotate(' + giro + 'deg)';
-        document.body.appendChild(cl);
-        return { cl: cl, r: r };
+        var o = cloneMesa(c, 'carta-superada', 54 + i);
+        o.giro = (i - (todas.length - 1) / 2) * 11;
+        o.cl.style.transform = 'rotate(' + o.giro + 'deg)';
+        return o;
       });
-    var dy = antigas.length ? antigas[0].r.height * 0.35 : 0;
-    var pousou = false;
-    function pousar() {
-      if (pousou) return;
-      pousou = true;
-      antigas.forEach(function (o) {
-        o.cl.style.transition = 'opacity .4s ease';
-        o.cl.style.opacity = '0';
+    var dy = antigas.length ? antigas[0].alt * 0.35 : 0;
+    var dx = antigas.length ? -antigas[0].larg * 0.52 : 0;
+    /* tempo mínimo cobrindo antes de as superadas saírem:
+       a própria já estava na frente (prévia: 650ms); a do
+       adversário entra e pousa (v92: ~1,1s no total) */
+    var espera = propria ? 650 : 1100;
+    var saidaTotal = antigas.length
+      ? 750 + 90 * (antigas.length - 1) : 0;
+    var saiu = false;
+    function sairSuperadas() {
+      if (saiu) return;
+      saiu = true;
+      antigas.forEach(function (o, i) {
+        o.cl.style.filter = 'brightness(1.4)';
+        var destino = 'translate(' +
+          (window.innerWidth - o.r.left + 48) + 'px,' +
+          (-o.alt * 0.18) + 'px) rotate(' + o.giro + 'deg)';
+        if (o.cl.animate) {
+          o.cl.animate([
+            { transform: 'rotate(' + o.giro + 'deg)', opacity: 1,
+              filter: 'brightness(1)' },
+            { transform: destino, opacity: 0,
+              filter: 'brightness(1.4)' }
+          ], { duration: 750, delay: i * 90,
+            easing: 'cubic-bezier(.25,.8,.25,1)',
+            fill: 'forwards' });
+        } else {
+          o.cl.style.transform = destino;
+          o.cl.style.opacity = '0';
+        }
       });
-      if (aoPousar) aoPousar();
     }
     /* a nova nasce dos clones da formação já redesenhada
        (tamanho/leque reais), escondida atrás da classe */
     requestAnimationFrame(function () {
       if (ui.entradaSeq !== seq) return;
       var reais = document.querySelectorAll('.centro-cartas .carta');
-      if (!reais.length) { limparEntradaAdversario(); pousar(); return; }
+      if (!reais.length) {
+        limparEntradaAdversario();
+        if (aoPousar) aoPousar();
+        return;
+      }
       var novas = Array.prototype.map.call(reais,
         function (c, i, todas) {
-          var r = c.getBoundingClientRect();
-          var cl = c.cloneNode(true);
-          cl.classList.remove('na-mesa');
-          cl.classList.add('carta-entrando');
-          cl.removeAttribute('data-uid');
-          cl.setAttribute('aria-hidden', 'true');
-          cl.style.left = r.left + 'px';
-          cl.style.top = r.top + 'px';
-          cl.style.width = r.width + 'px';
-          cl.style.zIndex = 58 + i;
-          var giro = (i - (todas.length - 1) / 2) * 11;
-          cl.style.transform = 'translate(' +
-            (-(r.right + 48)) + 'px,' + dy + 'px) rotate(' +
-            giro + 'deg)';
-          document.body.appendChild(cl);
-          return { cl: cl, giro: giro };
+          var o = cloneMesa(c, 'carta-entrando', 58 + i);
+          o.giro = (i - (todas.length - 1) / 2) * 11;
+          /* pose de cobertura da prévia: inclinada pra
+             esquerda, leque de 11 graus (-11, 0, +11) */
+          o.giroCobre = antigas.length ? -11 + i * 11 : o.giro;
+          o.cobertura = 'translate(' + dx + 'px,' + dy +
+            'px) rotate(' + o.giroCobre + 'deg)';
+          o.cl.style.transform = propria ? o.cobertura
+            : 'translate(' + (-(o.r.right + 48)) + 'px,' + dy +
+              'px) rotate(' + o.giroCobre + 'deg)';
+          return o;
         });
-      requestAnimationFrame(function () {
-        if (ui.entradaSeq !== seq) return;
-        novas.forEach(function (o) {
-          var destino = 'translate(0,' + dy + 'px) rotate(' +
-            o.giro + 'deg)';
-          if (o.cl.animate) {
-            o.cl.animate([
-              { transform: o.cl.style.transform },
-              { transform: destino }
-            ], { duration: 650,
-              easing: 'cubic-bezier(.2,.8,.25,1)',
-              fill: 'forwards' });
-          } else {
-            o.cl.style.transform = destino;
-          }
+      if (!propria) {
+        requestAnimationFrame(function () {
+          if (ui.entradaSeq !== seq) return;
+          novas.forEach(function (o) {
+            if (o.cl.animate) {
+              o.cl.animate([
+                { transform: o.cl.style.transform },
+                { transform: o.cobertura }
+              ], { duration: 650,
+                easing: 'cubic-bezier(.2,.8,.25,1)',
+                fill: 'forwards' });
+            } else {
+              o.cl.style.transform = o.cobertura;
+            }
+          });
         });
-      });
-      /* tempo mínimo sobreposta antes de evoluir e subir */
+      }
+      /* tempo mínimo sobreposta: as superadas clareiam e
+         saem por trás, pelo meio, no mesmo tamanho */
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq !== seq) return;
-        pousar();
+        sairSuperadas();
+      }, espera));
+      /* saíram: estouro do dono e vencedoras sobem ao centro */
+      ui.entradaTimers.push(setTimeout(function () {
+        if (ui.entradaSeq !== seq) return;
+        if (aoPousar) aoPousar();
         novas.forEach(function (o) {
           var destino = 'rotate(' + o.giro + 'deg)';
           if (o.cl.animate) {
             o.cl.animate([
-              { transform: 'translate(0,' + dy + 'px) rotate(' +
-                  o.giro + 'deg)' },
+              { transform: o.cobertura },
               { transform: destino }
             ], { duration: 450,
               easing: 'cubic-bezier(.3,.7,.25,1)',
@@ -3703,10 +3757,10 @@
             o.cl.style.transform = destino;
           }
         });
-      }, 1100));
+      }, espera + saidaTotal));
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq === seq) limparEntradaAdversario();
-      }, 1600));
+      }, espera + saidaTotal + 500));
     });
     return true;
   }
@@ -5314,8 +5368,12 @@
          'tracejado mostra onde ela desce.',
        'Quando o adversário joga, a formação dele ' +
          '<strong>entra pela esquerda</strong> e pousa sobre a ' +
-         'que estava na mesa por um instante; só depois as ' +
-         'superadas <strong>evoluem</strong>.']) +
+         'que estava na mesa por um instante. Quem vence a ' +
+         'disputa cobre as superadas: elas <strong>clareiam e ' +
+         'saem por trás</strong>, pelo meio da mesa, ' +
+         '<strong>no mesmo tamanho</strong>, uma atrás da ' +
+         'outra — só depois evoluem e a formação vencedora ' +
+         'sobe pro centro.']) +
     passo(
       '<span class="tela-leque">' +
         telaCartaHtml(4, 'frente', 'c1 girada') +

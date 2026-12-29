@@ -397,6 +397,16 @@ privacidade do detalhe do passe).
   então as superadas evoluem/estouram; depois a nova sobe
   pra vaga do centro. Replay da sala teste reproduz a
   entrada. Como mexer atualizado. Sem push.
+- **Vencidas saem por trás** (versão 93, prévia aprovada):
+  quem vence a disputa cobre as cartas superadas inclinado
+  pra esquerda, em leque de 11 graus; depois de um tempo
+  mínimo elas clareiam e saem por trás das vencedoras, pelo
+  meio da mesa em direção à borda — como saindo do celular —
+  uma atrás da outra e no mesmo tamanho das cartas da mesa,
+  sem encolher. Só depois o dono vê o Evoluiu/Estourou e a
+  formação vencedora sobe pro centro. Vale vencendo você ou
+  o adversário; replay da sala teste reproduz. Como mexer
+  atualizado. Sem push.
 
 ## Limites conhecidos (v21)
 
