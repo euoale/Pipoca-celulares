@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 104;
+  var VERSAO_ATUAL = 105;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -4224,12 +4224,16 @@
     });
     return true;
   }
-  /* Voo da formação vencedora pra fora da Panela (v59, prévia
-     preview-fora-panela aprovada): as cartas do centro voam
-     juntas pra baixo, encolhendo e girando, e pousam atrás da
-     Panela espiando dos lados como cartas de fora. Clones
-     fixos no body (z-index abaixo da Panela): redesenho da
-     mesa (presença, barra do Safari) não apaga nem reinicia.
+  /* Voo da formação vencedora pra fora da Panela (v59;
+     v105, prévia preview-fora-encaixe-fluido aprovada):
+     descida direta e fluida, um movimento só, já mirando
+     a vaga exata atrás da Panela — tamanho, passo fechado
+     e giro finais chegam junto com a descida, sem ajuste
+     depois de pousar. A real fica escondida na vaga até o
+     pouso e aparece no mesmo quadro em que o clone sai;
+     as que já estavam fora abrem espaço deslizando pra
+     pose nova. Clones fixos no body (z-index abaixo da
+     Panela): redesenho da mesa não apaga nem reinicia.
      Só na tela do dono da formação — na de quem passou, a
      Panela mostrada é a dele, não a do dono. Movimento
      reduzido: sem voo, as cartas já aparecem fora. */
@@ -4244,57 +4248,119 @@
     ui.vooForaTimers = [];
     document.querySelectorAll('.carta-voadora-fora')
       .forEach(function (e) { e.remove(); });
-    var n = cartas.length, meio = (n - 1) / 2;
+    document.querySelectorAll('.fora-leque .carta.fora-atras')
+      .forEach(function (e) { e.style.visibility = ''; });
+    var n = cartas.length;
+    var poseCentro = poseSobreposicao(n, false);
     var clones = Array.prototype.map.call(cartas, function (c, i) {
       var r = c.getBoundingClientRect();
+      var larg = c.offsetWidth || r.width;
+      var alt = c.offsetHeight || r.height;
       var cl = c.cloneNode(true);
       cl.classList.remove('na-mesa');
       cl.classList.add('carta-voadora-fora');
+      var uid = c.getAttribute('data-uid');
       cl.removeAttribute('data-uid');
       cl.setAttribute('aria-hidden', 'true');
       cl.style.position = 'fixed';
       cl.style.margin = '0';
-      cl.style.left = r.left + 'px';
-      cl.style.top = r.top + 'px';
-      cl.style.width = r.width + 'px';
+      cl.style.left = (r.left + r.width / 2 - larg / 2) + 'px';
+      cl.style.top = (r.top + r.height / 2 - alt / 2) + 'px';
+      cl.style.width = larg + 'px';
+      cl.style.height = alt + 'px';
+      cl.style.transform = 'rotate(' + poseCentro.angulos[i] +
+        'deg)';
       document.body.appendChild(cl);
-      return { cl: cl, r: r, i: i,
-        giro: n === 1 ? 0 : (i === 0 ? -4 : (i === n - 1 ? 4 : 0)) };
+      return { cl: cl, uid: uid, i: i, larg: larg, alt: alt,
+        cx: r.left + r.width / 2, cy: r.top + r.height / 2,
+        giro: poseCentro.angulos[i] };
     });
-    /* espera o render da mesa nova (Panela no lugar) e voa */
+    /* espera o render da mesa nova (Panela e vagas de fora
+       no lugar) e voa direto pra vaga de cada uma */
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        var alvoEl = document.querySelector('.panela-carta');
-        if (!alvoEl) {
+        var zona = document.querySelector('.panela-zona');
+        var reais = Array.prototype.slice.call(
+          document.querySelectorAll(
+            '.fora-leque .carta.fora-atras'));
+        if (!zona || !reais.length) {
           clones.forEach(function (o) { o.cl.remove(); });
           return;
         }
-        var alvo = alvoEl.getBoundingClientRect();
+        var zonaRect = zona.getBoundingClientRect();
+        var chegando = {};
+        clones.forEach(function (o) { chegando[o.uid] = true; });
+        var total = reais.length;
+        function poseFora(idx, tot) {
+          var d = idx - (tot - 1) / 2;
+          var passo = tot > 1 ? Math.min(12, 64 / (tot - 1)) : 0;
+          return { d: d, x: d * passo, y: d * d * 2,
+            giro: d * 5 };
+        }
+        /* as que já estavam fora abrem espaço deslizando da
+           pose antiga pra nova, no mesmo tempo da descida */
+        var antigasFora = reais.filter(function (e) {
+          return !chegando[e.getAttribute('data-uid')];
+        });
+        antigasFora.forEach(function (e, j) {
+          var idxNovo = reais.indexOf(e);
+          var pa = poseFora(j, antigasFora.length);
+          var pn = poseFora(idxNovo, total);
+          if ((pa.x === pn.x && pa.y === pn.y &&
+              pa.giro === pn.giro) || !e.animate) return;
+          e.animate([
+            { left: 'calc(50% + ' + pa.x + 'px)',
+              transform: 'translateX(-50%) translateY(' + pa.y +
+                'px) rotate(' + pa.giro + 'deg)' },
+            { left: 'calc(50% + ' + pn.x + 'px)',
+              transform: 'translateX(-50%) translateY(' + pn.y +
+                'px) rotate(' + pn.giro + 'deg)' }
+          ], { duration: 1150,
+            easing: 'cubic-bezier(.3,.7,.25,1)',
+            fill: 'forwards' });
+        });
         clones.forEach(function (o) {
-          var destinoX = alvo.left + alvo.width / 2 - o.r.width / 2 +
-            (o.i - meio) * alvo.width * 0.62;
-          var destinoY = alvo.top + 6;
-          var dx = destinoX - o.r.left, dy = destinoY - o.r.top;
-          var escala = alvo.width / o.r.width;
-          var giroFinal = (o.i - meio) * 9;
+          var real = reais.filter(function (e) {
+            return e.getAttribute('data-uid') === o.uid;
+          })[0];
+          if (!real) { o.cl.remove(); return; }
+          var idx = reais.indexOf(real);
+          var p = poseFora(idx, total);
+          /* vaga exata: origem (50% 78%) da real já na pose
+             final; o clone pousa com a origem no mesmo ponto,
+             mesmo tamanho e mesmo giro — sem salto */
+          real.style.visibility = 'hidden';
+          var largFora = real.offsetWidth;
+          var altFora = real.offsetHeight;
+          var origemX = zonaRect.left + real.offsetLeft;
+          var origemY = zonaRect.top + real.offsetTop + p.y +
+            altFora * 0.78;
+          var dx = origemX - o.cx;
+          var dy = origemY - (o.cy + o.alt * 0.28);
+          var escala = largFora / o.larg;
           if (o.cl.animate) {
             o.cl.animate([
               { transform: 'translate(0,0) rotate(' + o.giro +
                   'deg) scale(1)', opacity: 1 },
               { transform: 'translate(' + (dx * 0.45) + 'px,' +
-                  (dy * 0.35 - 46) + 'px) rotate(' +
-                  (o.giro + (o.i - meio) * 12) +
-                  'deg) scale(1.04)', opacity: 1, offset: 0.45 },
+                  (dy * 0.4 - 30) + 'px) rotate(' +
+                  ((o.giro + p.giro) / 2) +
+                  'deg) scale(1.02)', opacity: 1, offset: 0.45 },
               { transform: 'translate(' + dx + 'px,' + dy +
-                  'px) rotate(' + giroFinal + 'deg) scale(' +
+                  'px) rotate(' + p.giro + 'deg) scale(' +
                   escala + ')', opacity: 1 }
             ], { duration: 1150, delay: o.i * 140,
               easing: 'cubic-bezier(.3,.7,.25,1)',
               fill: 'forwards' });
+          } else {
+            o.cl.style.transform = 'translate(' + dx + 'px,' +
+              dy + 'px) rotate(' + p.giro + 'deg) scale(' +
+              escala + ')';
           }
           ui.vooForaTimers.push(setTimeout(function () {
+            real.style.visibility = '';
             o.cl.remove();
-          }, 1150 + o.i * 140 + 120));
+          }, 1150 + o.i * 140));
         });
       });
     });
@@ -5952,7 +6018,8 @@
        'Ela volta no mesmo nível, sem estourar; curinga nunca ' +
          'volta.',
        'Quando o adversário passa, suas cartas da formação ' +
-         'voam pra trás da Panela: foram pra fora.']) +
+         'descem já se encaixando atrás da Panela: foram ' +
+         'pra fora.']) +
     passo(
       '<span class="tela-topo"><span class="tela-selo">Convite' +
         '</span><span class="tela-selo">Placar</span>' +

@@ -589,3 +589,9 @@ privacidade do detalhe do passe).
   no topo, nível novo no meio do giro; depois desce pra mão
   do dono ou sai por baixo. Vale jogando e esperando, claro
   e escuro; frase do curinga só pro dono. Sem push.
+- **Encaixe fluido atrás da Panela** (versão 105, prévia
+  preview-fora-encaixe-fluido aprovada): a formação
+  vencedora desce num movimento só já mirando a vaga exata
+  do leque fechado atrás da Panela (tamanho, passo e giro
+  finais junto com a descida), sem o ajuste/salto no fim;
+  as que já estavam fora abrem espaço deslizando. Sem push.
