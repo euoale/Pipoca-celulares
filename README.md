@@ -46,8 +46,11 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   texto explicativo do movimento embaixo dela — v64); arrastar
   para cima escolhe (vai para a área da frente, até 3) e para
   baixo desiste — ou segure e já arraste para cima direto do
-  leque. Arrastar de lado
-  muda de posição, com o contorno vazio mostrando o destino.
+  leque. Arrastar de lado uma
+  carta selecionada reposiciona o grupo selecionado junto
+  (v80, abaixo); segurar uma não selecionada e arrastar de lado
+  muda só ela de posição, com o contorno vazio mostrando o
+  destino.
 - Opção **Escalada** ao criar a sala (dentro do botão *Criar
   uma sala*, na pipoca da foto/logo, sem ícone; ligada, ela
   doura e a chave fica vermelha), regra da casa de
@@ -282,10 +285,27 @@ Sea Salt não foi tocado):
   por quem estiver presente; ↻ gera código novo sem desconectar
   ninguém; colisão de código resolve escolhendo pelos nomes.
 - Ações com número de sequência + snapshot para entrar/reconectar;
-  empate de sequência resolve pelo menor id de ator; presença por
-  heartbeat (5s, desconectado após 15s); persistência local e
-  *Continuar partida salva*; auto-atualização fora de partida (na
-  tela inicial/sala recarrega, no meio da partida só avisa).
+  empate de sequência resolve pelo menor id de ator (inclusive
+  snapshot com o mesmo seq e estado diferente); presença por
+  heartbeat (5s, desconectado após 15s, presença carrega o seq);
+  persistência local (estado + seleção) e *Continuar partida
+  salva*; auto-atualização fora de partida (na tela inicial/sala
+  recarrega, no meio da partida só avisa).
+- **Reconexão ao retornar** (v80, regra permanente): minimizar,
+  bloquear a tela, trocar de aba, perder a conexão ou reabrir a
+  página — ao voltar (`visibilitychange`/`pageshow`/`focus`/
+  `online`), o jogo cutuca o MQTT (reconexão automática de 3s,
+  socket meio-aberto forçado uma vez se nada chegar), anuncia
+  presença, pergunta quem está aí e pede o snapshot oficial
+  (maior seq dos pares), repetindo em rajada curta (2/5/10/20s)
+  enquanto instável, além do heartbeat. A tela restaura na hora
+  com o estado local e de novo com o snapshot; cronômetros por
+  relógio (piscadas, apresentação da insuperável, declarar)
+  recalculam pela hora. Reabrir a página estando numa sala
+  retoma sozinho da partida salva (sair de propósito limpa a
+  marca; convite novo no link manda no destino). Duplicados são
+  ignorados por seq do envelope e seq+ator da ação; quem está na
+  frente propaga o estado dele pelo mesmo pedido de snapshot.
 - RNG semeado no estado replicado (xoshiro128**): distribuição e
   sorteio iguais em todos os aparelhos, sem anfitrião-autoridade —
   quem cria a sala é só o primeiro jogador e sair não derruba os
@@ -330,3 +350,4 @@ convite/código/criptografia.
 - **Leque mais reto e cartas maiores** (versão 77): prévia `preview-mao-angulo` aprovada na opção pontas a 3° — cartas da mão +11% (120×167 px num celular de 393 px), mesmo passo de 30,7 px para não esconder mais os números, arco achatado para a altura total não invadir a área das escolhidas e cantos dentro da mesa.
 - **Deslizar selecionando** (versão 78): deslizar o dedo sobre a mão seleciona as cartas por onde ele passa, até 3, também esperando a vez; a selecionada continua na mão, sobe um pouco e ganha leve brilho dourado nas bordas (claro/escuro, prévia aprovada). Arrastar pra cima leva as selecionadas juntas — soltando em cima na sua vez com formação que supera, joga; soltando antes ou esperando, voltam mantendo a seleção. Toque numa selecionada desmarca. Sem frase nem tracejado novo na mesa; reordenar continua segurando a carta e arrastando de lado.
 - **Escolhida sai da mão** (versão 79): arrastar as selecionadas pra cima e soltar em cima na sua vez faz delas a opção na frente — elas somem da mão e o leque fecha, sem parecer que existe outra carta igual embaixo (prévia aprovada). JOGAR e declarar valem só para as da frente; tocar numa escolhida devolve pra mão. Esperando, a seleção fica na mão com brilho. Sem frase nem tracejado novo.
+- **Reposicionar o grupo selecionado + reconexão ao retornar** (versão 80): prévia `preview-reposicionar-solta` aprovada — arrastar de lado uma carta selecionada move o grupo selecionado junto (2–3 cartas, continua junto; uma só também, sem segurar ~0,28s), as outras abrem espaço e, ao soltar, a seleção do grupo é liberada e as cartas descem sem brilho na nova posição, jogando ou esperando, claro ou escuro, sem frase nem tracejado novo. Deslizar sobre não selecionadas continua selecionando (brilho dourado) e arrastar pra cima continua levando as selecionadas juntas pra frente, sumindo da mão sem duplicar; segurar uma não selecionada e arrastar de lado continua reordenando só ela com o contorno vazio, e escolhida da frente não é apagada ao reposicionar o grupo da mão. Junto, a regra permanente de reconexão ao retornar (acima, em Arquitetura). Como mexer atualizado. NÃO publicada ainda (sem push).

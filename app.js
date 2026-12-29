@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 79;
+  var VERSAO_ATUAL = 80;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1331,6 +1331,27 @@
     return { meio: meio, passo: passo, arco: arco,
       passoAng: n > 1 ? angMax / meioAbs : 0,
       cartaW: cartaW, cartaH: cartaH, escala: esc };
+  }
+  /* v80 (prévia preview-reposicionar-solta aprovada): ordem do
+     leque ao arrastar de lado uma carta selecionada — o grupo
+     selecionado (1 a 3, na ordem da mão) anda junto e fica junto,
+     as outras abrem espaço; dx em px, passo = passo do leque.
+     Pura, pra testar sem DOM. */
+  function ordemReposicionarGrupo(leque, grupo, dx, passo) {
+    var noGrupo = {};
+    (grupo || []).forEach(function (uid) { noGrupo[uid] = true; });
+    var grp = (leque || []).filter(function (uid) {
+      return noGrupo[uid];
+    });
+    if (!grp.length || !(passo > 0)) return (leque || []).slice();
+    var resto = leque.filter(function (uid) { return !noGrupo[uid]; });
+    var primeiro = leque.indexOf(grp[0]);
+    var base = leque.slice(0, primeiro).filter(function (uid) {
+      return !noGrupo[uid];
+    }).length;
+    var vaga = Math.max(0, Math.min(resto.length,
+      base + Math.round((dx || 0) / passo)));
+    return resto.slice(0, vaga).concat(grp).concat(resto.slice(vaga));
   }
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1438,6 +1459,7 @@
     var now = opts.now || function () { return Date.now(); };
     var buffer = {}; // seq -> mensagem de ação esperando o buraco fechar
     var lastApplied = null; // {seq, actor, action, prev} p/ resolver empate
+    var ultimoAtor = null; // ator da última ação (sobrevive ao snapshot)
     var syncWanted = false;
     var lastSyncRequestAt = -Infinity;
     var knownRemoteSeq = -1; // maior seq que outro aparelho já anunciou
@@ -1471,18 +1493,23 @@
       peer.state = sanitizeState(state);
       peer.joined = true;
       lastApplied = null;
+      ultimoAtor = null;
       buffer = {};
       syncWanted = false;
       noteRemoteSeq(peer.state.seq);
       onChange(peer.state, { kind: 'genesis' });
     };
-    peer.adoptSnapshot = function (state) {
+    peer.adoptSnapshot = function (state, ator) {
       peer.state = sanitizeState(state);
       lastApplied = null;
+      if (ator) ultimoAtor = ator;
       noteRemoteSeq(peer.state.seq);
       onChange(peer.state, { kind: 'snapshot' });
       processBuffer();
-      caughtUp();
+      /* snapshot recebido ainda atrás do maior seq anunciado:
+         continua pedindo (retry), sem travar no estado velho */
+      if (behind()) peer.requestSync();
+      else caughtUp();
     };
     function codigoAtual() {
       var c = getRoomCode();
@@ -1531,6 +1558,7 @@
 
     function commit(trial, actor, action, prev) {
       peer.state = trial;
+      ultimoAtor = actor;
       lastApplied = { seq: trial.seq, actor: actor,
         action: cloneJson(action), prev: prev };
       noteRemoteSeq(trial.seq);
@@ -1576,11 +1604,19 @@
       if (hasGap()) peer.requestSync();
       else caughtUp();
     }
+    function guardarNoBuffer(msg) {
+      var guardada = buffer[msg.seq];
+      /* duas ações com o mesmo seq esperando o buraco fechar:
+         fica a do menor ator (mesmo desempate da ação aplicada) */
+      if (!guardada || String(msg.actor) < String(guardada.actor)) {
+        buffer[msg.seq] = msg;
+      }
+    }
     function handleAction(msg) {
       if (typeof msg.seq !== 'number' || !msg.action) return;
       noteRemoteSeq(msg.seq);
       if (!peer.state) {
-        buffer[msg.seq] = msg;
+        guardarNoBuffer(msg);
         peer.requestSync();
         return;
       }
@@ -1590,7 +1626,7 @@
         return;
       }
       if (msg.seq > peer.state.seq + 1) {
-        buffer[msg.seq] = msg;
+        guardarNoBuffer(msg);
         peer.requestSync();
         return;
       }
@@ -1609,6 +1645,16 @@
       }
     }
 
+    function snapshotVenceEmpate(msg) {
+      if (msg.lastActor && ultimoAtor &&
+          msg.lastActor !== ultimoAtor) {
+        return String(msg.lastActor) < String(ultimoAtor);
+      }
+      if (msg.lastActor && !ultimoAtor) return true;
+      if (!msg.lastActor && ultimoAtor) return false;
+      return JSON.stringify(sanitizeState(msg.state)) <
+        JSON.stringify(sanitizeState(peer.state));
+    }
     peer.receive = function (from, msg) {
       if (!msg || msg.proto !== PROTO) { onIncompatible(from, msg); return; }
       var presenceWasKnown = !!(msg.playerId &&
@@ -1632,19 +1678,48 @@
           break;
         case 'sync-request':
           if (peer.state && peer.joined && from !== peer.peerId) {
+            /* quem pede está na frente de mim (ação dele não chegou
+               aqui): o snapshot oficial é o dele — peço eu também,
+               em vez de só mandar o meu velho */
+            if (typeof msg.haveSeq === 'number' &&
+                msg.haveSeq > peer.seq()) {
+              noteRemoteSeq(msg.haveSeq);
+              peer.requestSync();
+            }
             emit(from, Object.assign({ type: 'snapshot',
               playerId: peer.myId, name: peer.name, seq: peer.state.seq,
+              lastActor: ultimoAtor,
               state: sanitizeState(peer.state) }, codigoAtual()));
           }
           break;
-        case 'snapshot':
-          noteRemoteSeq(msg.seq);
-          if (msg.state && (!peer.state || msg.seq > peer.state.seq)) {
-            peer.adoptSnapshot(msg.state);
+        case 'snapshot': {
+          var seqSnap = msg.state &&
+              typeof msg.state.seq === 'number' ? msg.state.seq : msg.seq;
+          noteRemoteSeq(seqSnap);
+          if (msg.state && (!peer.state || seqSnap > peer.state.seq)) {
+            peer.adoptSnapshot(msg.state, msg.lastActor);
+          } else if (msg.state && peer.state &&
+              seqSnap === peer.state.seq &&
+              JSON.stringify(sanitizeState(msg.state)) !==
+                JSON.stringify(sanitizeState(peer.state)) &&
+              snapshotVenceEmpate(msg)) {
+            /* mesmo seq, estados diferentes (ação feita fora do ar
+               nos dois lados e a mensagem se perdeu): vence o
+               snapshot do menor ator da última ação — mesmo
+               desempate das ações; sem ator conhecido dos dois
+               lados, o estado serializado menor, igual nos dois
+               aparelhos, pra convergirem sem duplicar */
+            peer.adoptSnapshot(msg.state, msg.lastActor);
+          } else if (peer.state && seqSnap < peer.state.seq) {
+            /* snapshot velho: aviso meu seq pra quem mandou pedir
+               o oficial em vez de ficar no estado dele */
+            peer.announcePresence(from);
+            if (behind()) peer.requestSync();
           } else if (behind()) {
             peer.requestSync();
           }
           break;
+        }
         case 'quem-esta-ai':
           if (peer.state && peer.joined) peer.announcePresence(from);
           break;
@@ -1657,8 +1732,12 @@
               typeof msg.seq === 'number' && msg.seq > peer.seq()) {
             peer.requestSync();
           }
-          if (!presenceWasKnown && peer.state && peer.joined &&
-              msg.playerId !== peer.myId) {
+          if (peer.state && peer.joined &&
+              msg.playerId !== peer.myId &&
+              (!presenceWasKnown ||
+               (typeof msg.seq === 'number' && msg.seq < peer.seq()))) {
+            /* novo na sala, ou atrás de mim: minha presença leva
+               meu seq e ele pede o snapshot oficial */
             peer.announcePresence(from);
           }
           break;
@@ -1706,6 +1785,7 @@
     aparelhoCelular: aparelhoCelular, celularDeitado: celularDeitado,
     escalaTela: escalaTela, geometriaLequeMedida: geometriaLequeMedida,
     makePeer: makePeer, planJoin: planJoin,
+    ordemReposicionarGrupo: ordemReposicionarGrupo,
     entryDestination: entryDestination,
     inviteMatchesCode: inviteMatchesCode,
     chooseCodeCandidates: chooseCodeCandidates,
@@ -1834,7 +1914,8 @@
     videoCapituloTimer: null,
     videoToqueTimer: null,
     videoToqueLado: null,
-    videoToqueQuando: 0
+    videoToqueQuando: 0,
+    retomandoSalva: false // reabriu a página: retomando a sala
   };
   try {
     /* cor guardada da paleta antiga migra pra equivalente das 8 */
@@ -2159,7 +2240,8 @@
   var atualizacaoUltimaChecagem = 0;
   var atualizacaoAvisada = 0;
   function emPartidaRolando() {
-    return !!(ui.role && ui.view && ui.view.phase !== 'lobby');
+    return !!ui.retomandoSalva ||
+      !!(ui.role && ui.view && ui.view.phase !== 'lobby');
   }
   function verificarAtualizacao(forcar) {
     var agora = Date.now();
@@ -2197,12 +2279,6 @@
       })
       .catch(function () { /* sem internet: segue na versão atual */ });
   }
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
-    if (ui.role) requestWakeLock();
-    republicarCodigoComFrequencia(ui.relay, 30000);
-    verificarAtualizacao(false);
-  });
 
   /* ---------- nome e cor antes de entrar ---------- */
   function myName() {
@@ -2548,8 +2624,19 @@
         brokerIndex: ui.relay.brokerIndex,
         roomCode: ui.relay.roomCode || null,
         roomCodeTs: ui.relay.roomCodeTs || 0,
-        name: ui.peer.name
+        name: ui.peer.name,
+        /* seleção local também volta ao reabrir (cartas que não
+           estiverem mais dentro são descartadas na restauração) */
+        selecionadas: ui.selecionadas.map(function (sel) {
+          return { uid: sel.uid, declared: sel.declared,
+            frente: !!sel.frente };
+        }),
+        declararConfirmadas: ui.declararConfirmadas,
+        declararAtualUid: ui.declararAtualUid
       }));
+      /* estava numa sala: reabrir a página retoma sozinho (v80);
+         sair de propósito limpa esta marca */
+      localStorage.setItem('pipoca-retomar-v1', '1');
     } catch (e) { /* armazenamento cheio/indisponível */ }
   }
   function savedGame() {
@@ -2561,8 +2648,16 @@
     } catch (e) { return null; }
   }
   function apagarPartidaSalva() {
-    try { localStorage.removeItem('pipoca-partida-v1'); }
-    catch (e) { /* ok */ }
+    try {
+      localStorage.removeItem('pipoca-partida-v1');
+      localStorage.removeItem('pipoca-retomar-v1');
+    } catch (e) { /* ok */ }
+  }
+  function deveRetomarSalva() {
+    try {
+      return localStorage.getItem('pipoca-retomar-v1') === '1' &&
+        !!savedGame();
+    } catch (e) { return false; }
   }
   function onPeerChange(state, cause) {
     ui.state = state;
@@ -3286,7 +3381,10 @@
         else {
           controller.hadFailure = true;
           setRelayStatus('falhou');
-          setTimeout(function () { attemptPos = 0; attempt(); }, 6000);
+          controller.retryTimer = setTimeout(function () {
+            controller.retryTimer = null;
+            attemptPos = 0; attempt();
+          }, 6000);
         }
       }
       client.on('connect', function () {
@@ -3301,7 +3399,12 @@
         callbacks.onConnect(controller);
       });
       client.on('reconnect', function () {
+        controller.connected = false;
         setRelayStatus('reconectando');
+      });
+      client.on('offline', function () {
+        controller.connected = false;
+        if (!controller.closedByUs) setRelayStatus('reconectando');
       });
       client.on('close', function () {
         controller.connected = false;
@@ -3310,11 +3413,37 @@
       });
       client.on('error', function () {
         if (!controller.everConnected) failover();
+        else if (!controller.closedByUs) {
+          controller.connected = false;
+          setRelayStatus('reconectando');
+        }
       });
       client.on('message', function (topic, payload) {
         callbacks.onMessage(topic, payload.toString());
       });
     }
+    /* v80: voltar pra tela / internet voltou — cutuca a conexão
+       agora em vez de esperar o próximo ciclo. Sem force, só se
+       estiver caída; com force (socket meio-aberto: diz conectado
+       mas nada chega), derruba e reconecta uma vez. */
+    controller.reconectarAgora = function (force) {
+      if (controller.closedByUs) return false;
+      if (controller.retryTimer) {
+        clearTimeout(controller.retryTimer);
+        controller.retryTimer = null;
+        attemptPos = 0;
+        attempt();
+        return true;
+      }
+      if (!controller.client || !controller.everConnected) {
+        return false; /* primeira conexão: failover já está andando */
+      }
+      if (controller.connected && !force) return false;
+      controller.connected = false;
+      setRelayStatus('reconectando');
+      try { controller.client.reconnect(); } catch (e) { /* retry */ }
+      return true;
+    };
     attempt();
     return controller;
   }
@@ -3340,6 +3469,7 @@
       if (!env || ui.relay !== relay) return;
       var fromPeer = String(env.from).split('/')[0];
       if (fromPeer === relay.peerId) return; // eco da própria mensagem
+      relay.ultimaMensagemEm = Date.now();
       if (!relay.seqGuard.accept(env.from, env.seq)) return; // duplicada
       var msg = env.message || {};
       if (topic !== relay.topics.sala || msg.proto !== PROTO) {
@@ -3358,6 +3488,8 @@
   }
   function stopRelay() {
     if (!ui.relay) return;
+    (ui.relay.retornoTimers || []).forEach(clearTimeout);
+    ui.relay.retornoTimers = [];
     clearInterval(ui.relay.pingTimer);
     clearInterval(ui.relay.checkTimer);
     clearInterval(ui.relay.joinTimer);
@@ -3378,7 +3510,9 @@
       codePronto: true,
       pingTimer: null, checkTimer: null, joinTimer: null,
       codeTimer: null, codeFastTimer: null, codeFastUntil: 0,
-      joining: null, presenceSig: '', incompatibleToastAt: 0
+      joining: null, presenceSig: '', incompatibleToastAt: 0,
+      ultimaMensagemEm: 0, retornoEm: 0, retornoTimers: [],
+      retornoForcou: false
     };
   }
   function prepareRelay(relay) {
@@ -3528,6 +3662,7 @@
     relay.mqtt = connectMqtt(relay.brokerIndex, relay.onlyBroker, {
       onConnect: function (controller) {
         relay.brokerIndex = controller.brokerIndex;
+        relay.ultimaMensagemEm = Date.now();
         controller.client.subscribe(relay.topics.sala, { qos: 1 });
         publishRoomCode(relay);
         republicarCodigoComFrequencia(relay);
@@ -3563,6 +3698,96 @@
       }
     }, 5000);
   }
+  /* ---------- reconexão ao retornar (v80, regra permanente) ----
+   * Minimizar, bloquear a tela, trocar de aba, perder a conexão
+   * ou reabrir a página: ao voltar, reconecta sozinho, pede o
+   * estado oficial (snapshot de maior seq dos pares — sem
+   * servidor, o oficial é o snapshot/sequência mais alta),
+   * restaura interface/cartas/pontuação/vez/cronômetros e
+   * continua, sem recarregar na mão e sem duplicar (seq+ator,
+   * duplicados ignorados no peer e no envelope). Enquanto a
+   * conexão estiver instável, repete o pedido em rajada curta;
+   * o heartbeat de presença (5s) e a reconexão MQTT (3s) seguem
+   * como já eram. */
+  function pedirSincronizacaoRetorno(relay) {
+    if (!relay || ui.relay !== relay || !ui.peer) return;
+    if (relay.mqtt && !relay.mqtt.connected) {
+      relay.mqtt.reconectarAgora(false);
+    }
+    if (ui.peer.joined || relay.joining) {
+      ui.peer.announcePresence();
+      ui.peer.askPresence();
+      ui.peer.requestSync(true);
+    }
+    publishRoomCode(relay);
+  }
+  function sincronizarAoRetornar() {
+    var relay = ui.relay;
+    agendarConferenciaTela();
+    if (ui.role) requestWakeLock();
+    republicarCodigoComFrequencia(relay, 30000);
+    verificarAtualizacao(false);
+    if (!relay || !ui.peer) return;
+    /* entrando na sala e a tela apagou: o prazo de entrada recomeça
+       ao voltar, em vez de desistir por tempo fora da tela */
+    if (relay.joining) relay.joining.since = Date.now();
+    /* restaura a tela com o que já tem (vez, cartas, placar e os
+       cronômetros por relógio — piscadas/insuperável/declarar
+       recalculam pela hora, não pelo timer pausado) */
+    refreshView();
+    if (ui.role && ui.view) render();
+    if (ui.view && ativaInsuperavel(ui.view) &&
+        !apresentandoInsuperavel(ui.view)) {
+      terminarApresentacaoInsuperavel();
+    }
+    if (ui.declararMexeu && ui.declararAtualUid && !ui.declararTimer) {
+      agendarConfirmarDeclaracao();
+    }
+    var agora = Date.now();
+    /* visibility+pageshow+focus disparam juntos: uma rajada só */
+    if (agora - (relay.retornoEm || 0) < 1200) return;
+    relay.retornoEm = agora;
+    relay.retornoForcou = false;
+    (relay.retornoTimers || []).forEach(clearTimeout);
+    relay.retornoTimers = [];
+    pedirSincronizacaoRetorno(relay);
+    [2000, 5000, 10000, 20000].forEach(function (ms) {
+      relay.retornoTimers.push(setTimeout(function () {
+        if (ui.relay !== relay || document.hidden) return;
+        if (typeof navigator !== 'undefined' &&
+            navigator.onLine === false) return;
+        /* socket meio-aberto: diz conectado, mas nada chegou desde
+           o retorno e há outro jogador na sala — força uma
+           reconexão; o onConnect pede o snapshot de novo */
+        if (ms >= 10000 && !relay.retornoForcou && relay.mqtt &&
+            relay.mqtt.connected &&
+            relay.ultimaMensagemEm < relay.retornoEm &&
+            ui.peer && ui.peer.state &&
+            ui.peer.state.players.length > 1) {
+          relay.retornoForcou = true;
+          relay.mqtt.reconectarAgora(true);
+          return;
+        }
+        pedirSincronizacaoRetorno(relay);
+      }, ms));
+    });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' || !document.hidden) {
+      sincronizarAoRetornar();
+    } else {
+      persistGame(); /* guarda estado+seleção antes de apagar */
+    }
+  });
+  window.addEventListener('pageshow', sincronizarAoRetornar);
+  window.addEventListener('focus', sincronizarAoRetornar);
+  window.addEventListener('online', sincronizarAoRetornar);
+  window.addEventListener('offline', function () {
+    persistGame();
+    if (ui.relay) setRelayStatus('reconectando');
+  });
+  window.addEventListener('pagehide', function () { persistGame(); });
+
   function startRelay(secret, brokerIndex, onlyBroker, name, roomCode,
       roomCodeTs) {
     stopRelay();
@@ -3612,6 +3837,7 @@
     limparHashConvite();
     var saved = savedGame();
     if (!saved) { toast('Nenhuma partida salva.'); return; }
+    ui.retomandoSalva = true;
     var name = saveName() || saved.name || 'Jogador';
     var secret = b64urlToBytes(saved.secret);
     startRelay(secret, saved.brokerIndex || 0, true, name,
@@ -3623,13 +3849,32 @@
         ui.peer.myId = saved.myId;
         ui.ultimoEventoSeq = -1;
         ui.peer.setGenesis(saved.state);
+        /* seleção de antes de fechar volta junto; carta que não
+           estiver mais dentro cai na restauração da visão */
+        ui.selecionadas = Array.isArray(saved.selecionadas)
+          ? saved.selecionadas.filter(function (sel) {
+              return sel && sel.uid;
+            }).slice(0, 3).map(function (sel) {
+              return { uid: sel.uid, declared: sel.declared,
+                frente: !!sel.frente };
+            }) : [];
+        ui.declararConfirmadas =
+          saved.declararConfirmadas &&
+          typeof saved.declararConfirmadas === 'object'
+            ? saved.declararConfirmadas : {};
+        ui.declararAtualUid = saved.declararAtualUid || null;
         connectRelay(relay);
         persistGame();
         requestWakeLock();
+        refreshView();
         render();
+        ui.retomandoSalva = false;
         toast('Partida restaurada. Sincronizando com quem estiver ' +
           'na sala…');
-      }).catch(function () { setRelayStatus('falhou'); });
+      }).catch(function () {
+        ui.retomandoSalva = false;
+        setRelayStatus('falhou');
+      });
   }
   function entrarNaSala(invite, codigoDigitado) {
     if (ui.relay && ui.relay.joining && ui.relay.secret && invite.secret &&
@@ -3660,6 +3905,10 @@
           if (ui.relay !== relay || !relay.joining) {
             clearInterval(relay.joinTimer);
             return;
+          }
+          if (document.hidden) {
+            relay.joining.since = Date.now();
+            return; /* tela apagada não conta pro prazo de entrada */
           }
           if (ui.peer && !relay.joining.probing) {
             ui.peer.requestSync(true);
@@ -4173,10 +4422,15 @@
         'stroke-width="4" stroke-linecap="round" ' +
         'stroke-linejoin="round"/></svg></span>',
       'Reordenar a mão',
-      ['<strong>Segure</strong> uma carta e arraste <strong>de ' +
-         'lado</strong> pra mudar a ordem do leque.',
-       'O <strong>contorno vazio</strong> mostra onde ela fica ' +
-         'se você soltar agora.']) +
+      ['<strong>Arraste uma selecionada de lado</strong>: o ' +
+         '<strong>grupo selecionado anda junto</strong> (uma só ' +
+         'também, sem precisar segurar), as outras abrem espaço ' +
+         'e, ao soltar, a seleção sai — as cartas descem sem ' +
+         'brilho na nova posição, jogando ou esperando.',
+       '<strong>Segure</strong> uma carta não selecionada e ' +
+         'arraste <strong>de lado</strong> pra mudar só ela de ' +
+         'lugar: o <strong>contorno vazio</strong> mostra onde ' +
+         'ela fica se você soltar agora.']) +
     passo(
       '<span class="tela-escolhidas">' +
         telaCartaHtml(14, 'verso', '') +
@@ -4223,7 +4477,11 @@
        '<strong>PASSAR A VEZ</strong> fica no topo, sempre ' +
          'visível — apagado fora da sua vez.',
        'Passar encerra a disputa e traz uma carta de fora pra ' +
-         'dentro.']) +
+         'dentro.',
+       'Minimizou, bloqueou a tela, trocou de aba ou reabriu a ' +
+         'página? Volte pra ela: o jogo <strong>reconecta ' +
+         'sozinho</strong> e busca a partida atualizada, sem ' +
+         'recarregar na mão.']) +
     passo(
       '<span class="tela-fora">' +
         telaCartaHtml(7, 'frente', '') +
@@ -4598,7 +4856,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=79')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=80')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -6167,6 +6425,9 @@
     } catch (e) { /* ok */ }
   }
   function voltarAoInicio() {
+    ui.retomandoSalva = false;
+    try { localStorage.removeItem('pipoca-retomar-v1'); }
+    catch (e) { /* ok */ }
     cancelCodeLookup();
     if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
     stopRelay();
@@ -6347,6 +6608,14 @@
     novoIndiceLeque = Math.max(0,
       Math.min(leque.length, novoIndiceLeque));
     leque.splice(novoIndiceLeque, 0, uid);
+    aplicarOrdemLeque(leque);
+  }
+  /* aplica uma ordem nova das vagas visíveis do leque (uma carta
+     ou o grupo selecionado, v80) pelo motor, como sempre */
+  function aplicarOrdemLeque(leque) {
+    var view = ui.view;
+    if (!view || !view.you) return;
+    if (leque.length !== lequeCartas(view).length) { render(); return; }
     /* escolhidas da frente não estão no leque, mas guardam o
        lugar delas na mão: reordenar mexe só nas vagas visíveis */
     var frente = {};
@@ -6380,9 +6649,15 @@
      selecionadas juntas e, soltando em cima na sua vez, elas
      viram a opção na frente e somem da mão — sem duplicar;
      soltando antes ou esperando, voltam pra mão mantendo a
-     seleção. Sem frase nem tracejado novo. Reordenar
-     continua: segurar a carta e arrastar de lado, com o
-     contorno vazio de destino de sempre. */
+     seleção. Sem frase nem tracejado novo. Reposicionar
+     (v80, prévia preview-reposicionar-solta aprovada): arrastar
+     de lado uma carta selecionada move o grupo selecionado
+     junto (uma só também, sem precisar segurar), as outras
+     abrem espaço e, ao soltar, a seleção do grupo é liberada
+     — as cartas descem sem brilho na nova posição, jogando ou
+     esperando. Segurar uma NÃO selecionada e arrastar de lado
+     continua reordenando ela sozinha, com o contorno vazio de
+     destino de sempre (nada disso foi removido). */
   var arrasto = null;
   function alvoDoArrasto(centroX) {
     var n = lequeCartas(ui.view).length;
@@ -6494,6 +6769,58 @@
       item.el.style.zIndex = 80 + i;
     });
   }
+  function selecionadasMao() {
+    return ui.selecionadas.filter(function (s) { return !s.frente; });
+  }
+  /* v80: começa o reposicionar do grupo selecionado — as
+     selecionadas da mão (1 a 3) andam juntas com o dedo; as
+     escolhidas da frente não entram nem são apagadas */
+  function prepararArrastoGrupo(a) {
+    var leque = lequeCartas(ui.view).map(function (c) {
+      return c.uid;
+    });
+    var naMao = {};
+    selecionadasMao().forEach(function (s) { naMao[s.uid] = true; });
+    a.grupo = leque.filter(function (uid) { return naMao[uid]; });
+    a.modo = 'reposicionar';
+    prepararArrastoConjunto(a);
+    desenharReposicionarGrupo(a);
+  }
+  function desenharReposicionarGrupo(a) {
+    var leque = lequeCartas(ui.view);
+    var n = leque.length;
+    var passo = geometriaLeque(n).passo;
+    var ordem = ordemReposicionarGrupo(
+      leque.map(function (c) { return c.uid; }), a.grupo, a.mx, passo);
+    a.ordemPrevia = ordem;
+    var noGrupo = {};
+    (a.grupo || []).forEach(function (uid) { noGrupo[uid] = true; });
+    var filhos = document.querySelectorAll('.mao-leque .carta.na-mao');
+    leque.forEach(function (c, j) {
+      if (noGrupo[c.uid] || !filhos[j]) return;
+      var vaga = ordem.indexOf(c.uid);
+      filhos[j].style.transform = posicaoLeque(vaga, n, false);
+      filhos[j].style.zIndex = 10 + vaga;
+    });
+    (a.conjunto || []).forEach(function (item) {
+      item.el.style.transform = 'translate(' + a.mx + 'px,' +
+        Math.min(0, a.my) + 'px) ' + item.base;
+    });
+  }
+  /* reposicionando e o dedo sobe de vez: vira arrastar o
+     conjunto pra cima (as outras voltam pras vagas de sempre) */
+  function grupoParaConjunto(a) {
+    var leque = lequeCartas(ui.view);
+    var filhos = document.querySelectorAll('.mao-leque .carta.na-mao');
+    var noGrupo = {};
+    (a.grupo || []).forEach(function (uid) { noGrupo[uid] = true; });
+    leque.forEach(function (c, j) {
+      if (noGrupo[c.uid] || !filhos[j]) return;
+      filhos[j].style.transform = posicaoLeque(j, leque.length, false);
+      filhos[j].style.zIndex = 10 + j;
+    });
+    a.modo = 'conjunto';
+  }
   function iniciarArrastoLeque(ev, el) {
     if (!ui.view || !ui.view.you || ui.animando || ui.foraAberta ||
         ui.evidenciaUid || arrasto) return;
@@ -6507,7 +6834,11 @@
       x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0, mx: 0, my: 0,
       w: 0, h: 0, alvo: indice, ativo: false, modo: null,
       contorno: null, segurado: false, segurarTimer: null,
-      ultimoIndice: indice, passouDoMaximo: false, conjunto: null };
+      ultimoIndice: indice, passouDoMaximo: false, conjunto: null,
+      eraSelecionada: selecionadasMao().some(function (s) {
+        return s.uid === uid;
+      }),
+      grupo: null, ordemPrevia: null };
     /* segurar arma o reordenar de sempre; mexer antes é
        deslizar selecionando ou arrastar o conjunto */
     var a = arrasto;
@@ -6532,30 +6863,45 @@
       !ativaInsuperavel(ui.view) && a.my < 0 &&
       -a.my >= Math.abs(a.mx) ? 'escolher' : 'reordenar');
   }
+  function iniciarConjunto(a) {
+    /* pra cima com seleção (ou esperando): leva as selecionadas
+       juntas; a segurada entra se couber */
+    if (!estaSelecionada(a.uid) && !escolherCarta(a.uid, false)) {
+      a.passouDoMaximo = true;
+    }
+    a.modo = 'conjunto';
+    prepararArrastoConjunto(a);
+  }
   function moverArrastoLeque(ev) {
     if (!arrasto || ev.pointerId !== arrasto.id) return;
     var a = arrasto;
     a.mx = ev.clientX - a.x0;
     a.my = ev.clientY - a.y0;
+    var praCima = a.my < -26 && -a.my > Math.abs(a.mx);
+    /* v80: de lado numa selecionada reposiciona o grupo (prévia:
+       passa de 14px e o lado manda); numa não selecionada, o
+       mesmo gesto continua sendo deslizar selecionando */
+    var deLadoGrupo = a.eraSelecionada && Math.abs(a.mx) > 14 &&
+      Math.abs(a.mx) >= Math.abs(a.my);
     if (!a.ativo) {
       if (Math.hypot(a.mx, a.my) < 10) return;
       a.ativo = true;
       clearTimeout(a.segurarTimer);
-      if (a.segurado) {
+      if (a.segurado && !a.eraSelecionada) {
         ativarArrastoUnico(a, ev);
-      } else if (a.my < -26 && -a.my > Math.abs(a.mx) &&
+      } else if (praCima &&
           (ui.selecionadas.length || !minhaVez(ui.view))) {
-        /* pra cima com seleção (ou esperando): leva as
-           selecionadas juntas; a segurada entra se couber */
-        if (!estaSelecionada(a.uid) &&
-            !escolherCarta(a.uid, false)) {
-          a.passouDoMaximo = true;
-        }
-        a.modo = 'conjunto';
-        prepararArrastoConjunto(a);
-      } else if (a.my < -26 && -a.my > Math.abs(a.mx) &&
+        iniciarConjunto(a);
+      } else if (praCima &&
           minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
         ativarArrastoUnico(a, ev); /* uma só: escolhe como sempre */
+      } else if (deLadoGrupo) {
+        prepararArrastoGrupo(a);
+      } else if (a.eraSelecionada) {
+        /* selecionada, gesto ainda curto/pra baixo: espera decidir
+           (de lado vira grupo, pra cima vira conjunto) sem virar
+           deslize-seleção e selecionar carta a mais */
+        a.modo = 'espera';
       } else if (Math.abs(a.mx) >= Math.abs(a.my) ||
           indiceDoLequeNaPosicao(ev.clientX) !== a.indice) {
         a.modo = 'deslizar';
@@ -6564,19 +6910,21 @@
         a.modo = 'espera'; /* pra baixo: ainda pode virar deslize */
       }
     } else if (a.modo === 'espera') {
-      if (a.my < -26 && -a.my > Math.abs(a.mx) &&
+      if (praCima &&
           (ui.selecionadas.length || !minhaVez(ui.view))) {
-        if (!estaSelecionada(a.uid) &&
-            !escolherCarta(a.uid, false)) {
-          a.passouDoMaximo = true;
-        }
-        a.modo = 'conjunto';
-        prepararArrastoConjunto(a);
-      } else if (Math.abs(a.mx) > 26 ||
-          indiceDoLequeNaPosicao(ev.clientX) !== a.indice) {
+        iniciarConjunto(a);
+      } else if (deLadoGrupo) {
+        prepararArrastoGrupo(a);
+      } else if (!a.eraSelecionada && (Math.abs(a.mx) > 26 ||
+          indiceDoLequeNaPosicao(ev.clientX) !== a.indice)) {
         a.modo = 'deslizar';
         deslizarSelecionando(a, ev.clientX);
       }
+    } else if (a.modo === 'reposicionar' && a.my < -80 &&
+        -a.my > Math.abs(a.mx)) {
+      grupoParaConjunto(a); /* subiu de vez: leva juntas pra frente */
+    } else if (a.modo === 'deslizar' && a.my < -70) {
+      iniciarConjunto(a); /* deslizou selecionando e subiu: juntas */
     } else if (a.modo === 'reordenar' && minhaVez(ui.view) &&
         !ativaInsuperavel(ui.view) &&
         a.my < -80 && -a.my > Math.abs(a.mx) * 1.2) {
@@ -6587,8 +6935,27 @@
       ativarModoArrasto('reordenar');
     }
     ev.preventDefault();
+    if (a.modo === 'reposicionar') {
+      desenharReposicionarGrupo(a);
+      return;
+    }
     if (a.modo === 'deslizar') {
       deslizarSelecionando(a, ev.clientX);
+      return;
+    }
+    if (a.modo === 'reposicionar') {
+      if (!soltou) { render(); return; } /* cancelou: seleção fica */
+      var ordemGrupo = ordemReposicionarGrupo(
+        lequeCartas(ui.view).map(function (c) { return c.uid; }),
+        a.grupo, a.mx, geometriaLeque(lequeCartas(ui.view).length).passo);
+      var noGrupo = {};
+      (a.grupo || []).forEach(function (uid) { noGrupo[uid] = true; });
+      /* soltou: a seleção do grupo é liberada e as cartas descem
+         sem brilho na nova posição; escolhida da frente não sai */
+      ui.selecionadas = ui.selecionadas.filter(function (s) {
+        return !noGrupo[s.uid];
+      });
+      aplicarOrdemLeque(ordemGrupo);
       return;
     }
     if (a.modo === 'conjunto') {
@@ -7387,5 +7754,10 @@
 
   aplicarTema();
   renderHome();
+  /* v80: reabriu a página estando numa sala (minimizou, bloqueou,
+     o aparelho fechou a aba) — retoma sozinho e busca o estado
+     oficial, sem tocar em Continuar; convite novo no link manda
+     no destino, e sair de propósito limpa a marca */
+  if (!ui.pendingInvite && deveRetomarSalva()) continuarSalva();
   verificarAtualizacao(true);
 })(typeof window !== 'undefined' ? window : globalThis);
