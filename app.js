@@ -1399,7 +1399,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 97;
+  var VERSAO_ATUAL = 98;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5441,7 +5441,9 @@
          'soltar, elas se posicionam junto das demais. ' +
          'Elas <strong>saem da ' +
          'mão</strong>, sem ficar outra igual embaixo. Na ' +
-         'abertura, ao encostar na <strong>área tracejada</strong>, ' +
+         'abertura, a <strong>área tracejada</strong> aparece ' +
+         'só pra quem abre a disputa — esperando o adversário, ' +
+         'não há retângulo. Ao encostar nela, ' +
          'ela e a flecha <strong>acendem</strong>; já tendo carta ' +
          'na mesa, não há tracejado — as escolhidas ficam ' +
          '<strong>sobrepostas à formação da mesa</strong>, no ' +
@@ -6690,13 +6692,17 @@
   }
   function escolhidasHtml(view) {
     if (replayTesteAtivo()) {
-      /* v92: com carta na mesa não há tracejado nem flecha */
+      /* v92: com carta na mesa não há tracejado nem flecha.
+         v98: na abertura, o retângulo tracejado é só pra quem
+         abre — quem está esperando a carta do adversário não
+         vê retângulo nenhum (na partida normal já era assim:
+         sem ser a vez, escolhidasHtml nem desenha) */
       return '<section class="escolhidas-wrap' +
         (view.active ? ' sobre-mesa' : '') +
         '" aria-hidden="true">' +
         '<div class="escolhidas">' +
-        (view.active ? '' :
-          '<div class="escolhidas-vazio"></div>') +
+        (!view.active && minhaVez(view)
+          ? '<div class="escolhidas-vazio"></div>' : '') +
         '</div></section>';
     }
     if (!minhaVez(view)) return '';

@@ -519,3 +519,9 @@ privacidade do detalhe do passe).
   todas lá em cima; ao soltar, se posicionam junto das
   demais como sempre, antes do JOGAR. Como mexer atualizado.
   Sem push.
+- **Retângulo só de quem abre** (versão 98): na abertura,
+  sem carta na mesa, a área tracejada aparece só pra quem
+  abre a disputa — quem espera a carta do adversário não vê
+  retângulo nenhum (na partida normal já era assim; o vazamento
+  era no replay da sala teste). Como mexer atualizado.
+  Sem push.
