@@ -1152,13 +1152,19 @@
     var ev = (item && item.evento) || {};
     var efeitos = efeitosReplayTeste(item, jogadorId);
     if (efeitos.vencedor) return null;
-    if (efeitos.insuperavel) return 3000;
+    /* v92: a formação do adversário entra pela esquerda,
+       pousa sobre a anterior um tempo mínimo e só então as
+       superadas evoluem — o passo espera entrada+evolução */
+    if (efeitos.insuperavel) return efeitos.estouro ? 3400 : 3000;
     if (movimentoReduzido) return 900;
-    if (efeitos.estouro) return 2100;
+    if (efeitos.estouro) return 3200;
     if (efeitos.vooFora) return 1750;
     if (ev.kind === 'play' && ev.vitoria) return 2200;
     if (ev.kind === 'sorteio' || ev.kind === 'novaRodada') {
       return 1600;
+    }
+    if (ev.kind === 'play' && ev.actorId !== jogadorId) {
+      return 1750; /* v92: entrada pela esquerda até pousar */
     }
     return 1500;
   }
@@ -1365,7 +1371,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 91;
+  var VERSAO_ATUAL = 92;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2065,6 +2071,8 @@
     suppressClickUntil: 0,
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     vooForaTimers: [],  // voo da formação pra fora da Panela (v59)
+    entradaSeq: -1,     // formação do adversário entrando (v92)
+    entradaTimers: [],  // etapas da entrada pela esquerda (v92)
     faseAnterior: null, // fase anterior (som do fim da rodada, v60)
     fimRodadaChave: '', // fim de rodada já anunciado com som (v60)
     vencedorEl: null,   // nó persistente da animação de vencedor
@@ -2862,6 +2870,7 @@
     removerFaixaReplayTeste();
     esconderEstouro();
     limparVooForaTeste();
+    limparEntradaAdversario();
   }
   function iniciarReplayTeste(id, fila) {
     ui.teste.replay = { jogadorId: id, fila: fila, indice: 0,
@@ -2872,6 +2881,7 @@
     esconderEstouro();
     fecharVencedor();
     limparVooForaTeste();
+    limparEntradaAdversario();
     $toast.classList.remove('show');
     limparVoltou();
     ui.voltouSeq = -1;
@@ -2907,7 +2917,10 @@
         nomeDoJogador(view, ev.starterId),
         corDoJogador(view, ev.starterId)) + ' abre.', ms);
     } else if (ev.kind === 'play') {
-      if (efeitos.estouro && ev.estouradas) {
+      /* v92: com a entrada pela esquerda, o estouro espera o
+         pouso (callback da entrada); sem entrada, imediato */
+      if (efeitos.estouro && ev.estouradas &&
+          ui.entradaSeq !== item.seq) {
         animarEstouro(ev.estouradas);
       }
       if (efeitos.insuperavel) {
@@ -2957,7 +2970,18 @@
        estava na tela — o centro é o mesmo) antes de redesenhar
        o passo, igual ao anunciarEvento da sala real */
     if (efeitos.vooFora) animarFormacaoPraFora();
-    ui.view = viewFor(item.estado, replay.jogadorId, presenceMap());
+    var viewPasso = viewFor(item.estado, replay.jogadorId,
+      presenceMap());
+    /* v92: captura a formação anterior ainda desenhada e a
+       nova entra pela esquerda sobre ela, como na sala real */
+    var evPasso = viewPasso.lastEvent;
+    if (evPasso && evPasso.kind === 'play' &&
+        evPasso.actorId !== replay.jogadorId && !evPasso.vitoria) {
+      animarEntradaAdversario(viewPasso, item.seq, function () {
+        if (efeitos.estouro) animarEstouro(efeitos.estouro);
+      });
+    }
+    ui.view = viewPasso;
     ui.state = item.estado;
     if (efeitos.estouro) {
       /* borda laranja nas que voltaram pra dentro, contando do
@@ -3001,6 +3025,7 @@
       esconderEstouro();
       fecharVencedor();
       limparVooForaTeste();
+      limparEntradaAdversario();
       $toast.classList.remove('show');
     }
     if (!ui.peer || !ui.peer.state) return;
@@ -3493,7 +3518,20 @@
         nomeDoJogador(view, ev.starterId),
         corDoJogador(view, ev.starterId)) + ' abre.', 4000);
     } else if (ev.kind === 'play') {
-      if (ev.superouId === ui.myId && ev.estouradas &&
+      /* v92: formação do adversário entra pela esquerda e
+         pousa sobre a que estava na mesa (a minha, se fui
+         superado) por um tempo mínimo; só então as superadas
+         evoluem/estouram na animação de sempre. Só na ação ao
+         vivo — reconectar/snapshot não repete a entrada. */
+      var entrou = cause.kind === 'action' &&
+        ev.actorId !== ui.myId && !ev.vitoria &&
+        animarEntradaAdversario(view, state.seq, function () {
+          if (ev.superouId === ui.myId && ev.estouradas &&
+              ev.estouradas.length) {
+            animarEstouro(ev.estouradas);
+          }
+        });
+      if (!entrou && ev.superouId === ui.myId && ev.estouradas &&
           ev.estouradas.length) {
         animarEstouro(ev.estouradas);
       }
@@ -3538,6 +3576,139 @@
     } else if (ev.kind === 'pass' && ev.estourou) {
       animarEstouro([ev.estourou]);
     }
+  }
+  /* Entrada da formação do adversário (v92, prévias
+     preview-sobrepor-mesa / preview-cobrir-mais-metade
+     aprovadas): as cartas dele chegam pela esquerda, como no
+     Nanatoridori, e pousam sobrepostas à formação que estava
+     na mesa — cobrindo um pouco mais da metade de baixo dela,
+     sem cobrir o nome da formação — por um tempo mínimo; só
+     então as superadas evoluem (aoPousar) e a nova sobe pra
+     vaga do centro. Clones fixos no body: redesenho não apaga
+     nem reinicia; a formação real fica escondida (classe
+     'entrando') até o pouso final, sem duplicar. Movimento
+     reduzido: sem entrada, evolução imediata como antes. */
+  function limparEntradaAdversario() {
+    ui.entradaTimers.forEach(clearTimeout);
+    ui.entradaTimers = [];
+    ui.entradaSeq = -1;
+    document.querySelectorAll('.carta-entrando, .carta-superada')
+      .forEach(function (e) { e.remove(); });
+    document.querySelectorAll('.centro-cartas.entrando')
+      .forEach(function (e) { e.classList.remove('entrando'); });
+  }
+  function animarEntradaAdversario(view, seq, aoPousar) {
+    if (!view || !view.active || !view.lastEvent ||
+        view.lastEvent.actorId === view.youId) return false;
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return false;
+    }
+    /* redesenho adiado no meio de um arrasto: sem entrada,
+       a evolução sai imediata e nada duplica na mesa */
+    if (typeof arrasto !== 'undefined' &&
+        (arrasto || arrastoEv || arrastoEsc || arrastoFora)) {
+      return false;
+    }
+    limparEntradaAdversario();
+    ui.entradaSeq = seq;
+    /* formação anterior ainda desenhada (antes do redesenho):
+       clones dela ficam na mesa pra nova pousar em cima */
+    var antigas = Array.prototype.map.call(
+      document.querySelectorAll('.centro-cartas .carta'),
+      function (c, i, todas) {
+        var r = c.getBoundingClientRect();
+        var cl = c.cloneNode(true);
+        cl.classList.remove('na-mesa');
+        cl.classList.add('carta-superada');
+        cl.removeAttribute('data-uid');
+        cl.setAttribute('aria-hidden', 'true');
+        cl.style.left = r.left + 'px';
+        cl.style.top = r.top + 'px';
+        cl.style.width = r.width + 'px';
+        cl.style.zIndex = 54 + i;
+        var giro = (i - (todas.length - 1) / 2) * 11;
+        cl.style.transform = 'rotate(' + giro + 'deg)';
+        document.body.appendChild(cl);
+        return { cl: cl, r: r };
+      });
+    var dy = antigas.length ? antigas[0].r.height * 0.35 : 0;
+    var pousou = false;
+    function pousar() {
+      if (pousou) return;
+      pousou = true;
+      antigas.forEach(function (o) {
+        o.cl.style.transition = 'opacity .4s ease';
+        o.cl.style.opacity = '0';
+      });
+      if (aoPousar) aoPousar();
+    }
+    /* a nova nasce dos clones da formação já redesenhada
+       (tamanho/leque reais), escondida atrás da classe */
+    requestAnimationFrame(function () {
+      if (ui.entradaSeq !== seq) return;
+      var reais = document.querySelectorAll('.centro-cartas .carta');
+      if (!reais.length) { limparEntradaAdversario(); pousar(); return; }
+      var novas = Array.prototype.map.call(reais,
+        function (c, i, todas) {
+          var r = c.getBoundingClientRect();
+          var cl = c.cloneNode(true);
+          cl.classList.remove('na-mesa');
+          cl.classList.add('carta-entrando');
+          cl.removeAttribute('data-uid');
+          cl.setAttribute('aria-hidden', 'true');
+          cl.style.left = r.left + 'px';
+          cl.style.top = r.top + 'px';
+          cl.style.width = r.width + 'px';
+          cl.style.zIndex = 58 + i;
+          var giro = (i - (todas.length - 1) / 2) * 11;
+          cl.style.transform = 'translate(' +
+            (-(r.right + 48)) + 'px,' + dy + 'px) rotate(' +
+            giro + 'deg)';
+          document.body.appendChild(cl);
+          return { cl: cl, giro: giro };
+        });
+      requestAnimationFrame(function () {
+        if (ui.entradaSeq !== seq) return;
+        novas.forEach(function (o) {
+          var destino = 'translate(0,' + dy + 'px) rotate(' +
+            o.giro + 'deg)';
+          if (o.cl.animate) {
+            o.cl.animate([
+              { transform: o.cl.style.transform },
+              { transform: destino }
+            ], { duration: 650,
+              easing: 'cubic-bezier(.2,.8,.25,1)',
+              fill: 'forwards' });
+          } else {
+            o.cl.style.transform = destino;
+          }
+        });
+      });
+      /* tempo mínimo sobreposta antes de evoluir e subir */
+      ui.entradaTimers.push(setTimeout(function () {
+        if (ui.entradaSeq !== seq) return;
+        pousar();
+        novas.forEach(function (o) {
+          var destino = 'rotate(' + o.giro + 'deg)';
+          if (o.cl.animate) {
+            o.cl.animate([
+              { transform: 'translate(0,' + dy + 'px) rotate(' +
+                  o.giro + 'deg)' },
+              { transform: destino }
+            ], { duration: 450,
+              easing: 'cubic-bezier(.3,.7,.25,1)',
+              fill: 'forwards' });
+          } else {
+            o.cl.style.transform = destino;
+          }
+        });
+      }, 1100));
+      ui.entradaTimers.push(setTimeout(function () {
+        if (ui.entradaSeq === seq) limparEntradaAdversario();
+      }, 1600));
+    });
+    return true;
   }
   /* Voo da formação vencedora pra fora da Panela (v59, prévia
      preview-fora-panela aprovada): as cartas do centro voam
@@ -5126,17 +5297,25 @@
          'pra virarem a opção na frente — pode ser <strong>rápido ' +
          'e meio de lado</strong>, pegando a carta e já subindo. ' +
          'Elas <strong>saem da ' +
-         'mão</strong>, sem ficar outra igual embaixo. Ao ' +
-         'encostar na <strong>área tracejada</strong>, ela e a ' +
-         'flecha <strong>acendem</strong>. Toque no ' +
+         'mão</strong>, sem ficar outra igual embaixo. Na ' +
+         'abertura, ao encostar na <strong>área tracejada</strong>, ' +
+         'ela e a flecha <strong>acendem</strong>; já tendo carta ' +
+         'na mesa, não há tracejado — as escolhidas ficam ' +
+         '<strong>sobrepostas à formação da mesa</strong>, em ' +
+         'leque. Toque no ' +
          '<strong>JOGAR</strong> ao lado das escolhidas; ele só ' +
          'acende se a formação superar a da mesa.',
        'Toque numa selecionada pra desmarcar; toque numa ' +
          'escolhida pra ela voltar pra mão (a de declarar ' +
-         'reabre a declaração). Arrastando as escolhidas pra ' +
-         'baixo, elas voltam <strong>juntas, na mesma ordem, ' +
-         'pra vaga que você escolher</strong> na mão — a mão ' +
-         'abre espaço e o tracejado mostra onde descem.']) +
+         'reabre a declaração). Segurando <strong>uma</strong> ' +
+         'escolhida e arrastando pra baixo, volta <strong>só ' +
+         'ela</strong>, pra vaga que você escolher na mão — as ' +
+         'outras ficam na frente; a mão abre espaço e o ' +
+         'tracejado mostra onde ela desce.',
+       'Quando o adversário joga, a formação dele ' +
+         '<strong>entra pela esquerda</strong> e pousa sobre a ' +
+         'que estava na mesa por um instante; só depois as ' +
+         'superadas <strong>evoluem</strong>.']) +
     passo(
       '<span class="tela-leque">' +
         telaCartaHtml(4, 'frente', 'c1 girada') +
@@ -5591,7 +5770,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=91')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=92')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -6077,13 +6256,20 @@
     var a = view.active;
     /* v41: sem rótulo "NOME jogou"/"Você jogou" sobre a
        formação ativa, nos dois lados (pedido dele) */
+    /* v92: leque de 11 graus, cartas juntas (a seguinte cobre
+       o número da direita da anterior); entrando pela esquerda,
+       a real fica escondida atrás dos clones até pousar */
     return '<section class="centro">' +
       '<span class="formacao-nome">' +
       esc(formacaoTexto(formacaoAtiva(view))) + '</span>' +
-      '<div class="centro-cartas-wrap"><div class="centro-cartas">' +
-      a.cards.map(function (c) {
+      '<div class="centro-cartas-wrap"><div class="centro-cartas' +
+      (ui.entradaSeq === view.seq ? ' entrando' : '') + '">' +
+      a.cards.map(function (c, j) {
+        var giro = (j - (a.cards.length - 1) / 2) * 11;
         return cartaHtml(c, { classe: 'na-mesa',
-          declared: c.declared });
+          declared: c.declared,
+          extraAttrs: ' style="transform:rotate(' + giro +
+            'deg);z-index:' + (10 + j) + '"' });
       }).join('') + '</div>' + declararPopupHtml(view) + '</div>' +
       (a.insuperavel
         ? '<span class="insuperavel-selo" role="status">' +
@@ -6330,9 +6516,14 @@
   }
   function escolhidasHtml(view) {
     if (replayTesteAtivo()) {
-      return '<section class="escolhidas-wrap" aria-hidden="true">' +
-        '<div class="escolhidas"><div class="escolhidas-vazio">' +
-        '</div></div></section>';
+      /* v92: com carta na mesa não há tracejado nem flecha */
+      return '<section class="escolhidas-wrap' +
+        (view.active ? ' sobre-mesa' : '') +
+        '" aria-hidden="true">' +
+        '<div class="escolhidas">' +
+        (view.active ? '' :
+          '<div class="escolhidas-vazio"></div>') +
+        '</div></section>';
     }
     if (!minhaVez(view)) return '';
     var dentro = {};
@@ -6342,7 +6533,7 @@
     });
     var miolo = cartas.length
       ? cartas.map(function (s, j) {
-          var giro = (j - (cartas.length - 1) / 2) * 4;
+          var giro = (j - (cartas.length - 1) / 2) * 11; /* v92: leque de 11 graus */
           var precisaDeclarar = nivelCarta(dentro[s.uid]) >= 3 &&
             minhaVez(view) && !ativaInsuperavel(view);
           /* determinou o valor: selo já embaixo e carta pra
@@ -6367,8 +6558,13 @@
               (comValor ? (ehAtual ? 40 : 30 + j) : 10 + j) + '"'
           });
         }).join('')
-      : '<div class="escolhidas-vazio" aria-hidden="true">' +
-        (ativaInsuperavel(view) ? '' : '↑') + '</div>';
+      /* v92: já tem carta na mesa, não precisa tracejado nem
+         flecha — as escolhidas sobrepõem a formação da mesa.
+         O tracejado (que acende ao encostar, v91) fica só na
+         abertura, sem formação na mesa. */
+      : (view.active ? ''
+        : '<div class="escolhidas-vazio" aria-hidden="true">' +
+          (ativaInsuperavel(view) ? '' : '↑') + '</div>');
     /* Jogar ao lado das cartas escolhidas (não mais embaixo):
        fica claro que é pra jogar aquilo. Habilitado só quando a
        formação supera; demorando, pisca aos 10/20/30s e para —
@@ -6404,7 +6600,8 @@
           : '') + ' aria-label="Jogar"><img class="botao-img" src="' +
         BOTAO_JOGAR_IMG + '" alt="" draggable="false"></button>'
       : '';
-    return '<section class="escolhidas-wrap" ' +
+    return '<section class="escolhidas-wrap' +
+      (view.active ? ' sobre-mesa' : '') + '" ' +
       'aria-label="Cartas escolhidas">' +
       '<div class="escolhidas">' + miolo + '</div>' +
       botaoJogar + '</section>';
@@ -7391,21 +7588,6 @@
     if (ordem.join(',') === atual.join(',')) { render(); return; }
     doAction({ type: 'reorder', dentro: ordem });
   }
-  /* v87: ordem da mão completa (grupo voltando da frente entra
-     na vaga escolhida, sem guardar o lugar de origem) */
-  function aplicarOrdemCompleta(ordem) {
-    var view = ui.view;
-    if (!view || !view.you) return;
-    var atual = view.you.dentro.map(function (c) { return c.uid; });
-    var valida = ordem && ordem.length === atual.length &&
-      ordem.every(function (uid) {
-        return atual.indexOf(uid) !== -1;
-      }) && new Set(ordem).size === atual.length;
-    if (!valida || ordem.join(',') === atual.join(',')) {
-      render(); return;
-    }
-    doAction({ type: 'reorder', dentro: ordem.slice() });
-  }
   /* v87: abertura de inserção — as cartas que ficam na mão
      abrem espaço animadas e um tracejado por carta do grupo
      marca a vaga onde ele desce ao soltar. Serve pro grupo da
@@ -8083,8 +8265,10 @@
 
   /* carta escolhida lá em cima: tocar volta pra mão (v79,
      prévia aprovada; carta de declarar reabre a declaração),
-     arrastar o grupo pra baixo devolve TODAS juntas na vaga
-     escolhida da mão (v87) e arrastar pra cima joga */
+     segurar UMA e arrastar pra baixo retira só ela, pra vaga
+     escolhida da mão — as outras ficam na frente (v92,
+     prévia aprovada; antes descia o grupo todo, v87) — e
+     arrastar pra cima joga a formação da frente */
   var arrastoEsc = null;
   function tocarEscolhidaDeclarar(uidTocada) {
     var cartasDecl = cartasDeclararEscolhidas(ui.view);
@@ -8120,26 +8304,31 @@
       id: ev.pointerId, x0: ev.clientX, y0: ev.clientY,
       x: ev.clientX, y: ev.clientY, dx: 0, dy: 0,
       /* tocar noutra de declarar reabre — mas só no toque;
-         arrastando, ela pega o grupo inteiro como as outras */
+         arrastando pra baixo, retira só a segurada (v92) */
       declararTocada: cartasDeclararEscolhidas(ui.view).some(
         function (c) { return c.sel.uid === uidTocada; }) &&
         uidTocada !== ui.declararAtualUid,
-      grupo: selecionadasFrente().map(function (s) { return s.uid; }),
+      grupo: [uidTocada],
       contornos: [], ordemPrevia: null, sobreMao: false,
-      conjunto: Array.prototype.map.call(
-        document.querySelectorAll('.escolhidas .carta.escolhida'),
-        function (cartaEl) {
-          return { uid: cartaEl.getAttribute('data-uid'),
-            el: cartaEl, base: cartaEl.style.transform || '',
-            z: cartaEl.style.zIndex || '' };
-        }) };
+      conjunto: [{ uid: uidTocada, el: el,
+        base: el.style.transform || '',
+        z: el.style.zIndex || '' }] };
     try { el.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
     el.addEventListener('pointermove', moverArrastoEscolhida);
     el.addEventListener('pointerup', soltarArrastoEscolhida);
     el.addEventListener('pointercancel', cancelarArrastoEscolhida);
   }
   function ordemRetornoFrente(a) {
-    var mao = ui.view.you.dentro.map(function (c) { return c.uid; });
+    /* v92: ordem do leque visível + a que volta — as outras
+       da frente guardam o lugar delas na mão e continuam lá
+       em cima; só a segurada entra na vaga do dedo */
+    var frente = {};
+    selecionadasFrente().forEach(function (s) {
+      frente[s.uid] = true;
+    });
+    var mao = ui.view.you.dentro.filter(function (c) {
+      return !frente[c.uid] || c.uid === a.uid;
+    }).map(function (c) { return c.uid; });
     var wrap = document.querySelector('.mao-leque-wrap');
     var centro = wrap
       ? wrap.getBoundingClientRect().left +
@@ -8175,7 +8364,7 @@
       /* mão abre espaço na vaga do dedo, tracejado por carta */
       a.ordemPrevia = ordemRetornoFrente(a);
       desenharAbertura(a, a.grupo, a.ordemPrevia,
-        ui.view.you.dentro.length);
+        lequeCartas(ui.view).length + 1);
     } else {
       a.ordemPrevia = null;
       restaurarAbertura(a);
@@ -8208,27 +8397,22 @@
       render();
       voarClone(v.clone, elDoLeque(a.uid));
     } else if (a.dy > 55 || a.sobreMao) {
-      /* v87: o grupo da frente volta junto, na ordem dele,
-         pra vaga escolhida — não uma por vez nem pra origem */
+      /* v92: só a segurada volta, pra vaga escolhida — as
+         outras da frente continuam lá em cima (JOGAR e
+         declarar delas intactos) */
       var ordem = a.ordemPrevia || ordemRetornoFrente(a);
-      var voos = (a.conjunto || []).map(function (item) {
-        return { uid: item.uid, clone: cloneVoando(item.el).clone };
-      });
-      var noGrupo = {};
-      a.grupo.forEach(function (uid) {
-        noGrupo[uid] = true;
-        delete ui.declararConfirmadas[uid];
-      });
-      if (noGrupo[ui.declararAtualUid]) {
+      var voos = [{ uid: a.uid, clone: cloneVoando(a.el).clone }];
+      delete ui.declararConfirmadas[a.uid];
+      if (ui.declararAtualUid === a.uid) {
         ui.declararAtualUid = null;
         ui.declararMexeu = false;
         ui.declararReabertaSemMudar = false;
         limparTimerDeclarar();
       }
       ui.selecionadas = ui.selecionadas.filter(function (s) {
-        return !noGrupo[s.uid];
+        return s.uid !== a.uid;
       });
-      aplicarOrdemCompleta(ordem);
+      aplicarOrdemLeque(ordem);
       voarClonesParaLeque(voos);
     } else {
       render();

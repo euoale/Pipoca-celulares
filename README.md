@@ -382,6 +382,21 @@ privacidade do detalhe do passe).
   flecha acendem num tom mais claro, com brilho sutil;
   afastando ou soltando, apagam. Só o brilho, sem frase nova.
   Sem push.
+- **Sobrepor a mesa + retirar só uma + entrada do
+  adversário** (versão 92, prévias aprovadas): já tendo carta
+  na mesa, não há tracejado nem flecha — as escolhidas ficam
+  sobrepostas à formação da mesa em leque de 11 graus, cartas
+  juntas com o número da direita coberto, cobrindo um pouco
+  mais da metade de baixo da mesa sem cobrir o nome (o
+  tracejado que acende fica só na abertura). Segurar uma
+  escolhida e arrastar pra baixo retira **só ela**, pra vaga
+  do dedo — as outras ficam na frente (substitui o retorno
+  do grupo da v87; toque e declarar intactos). Quando o
+  adversário joga, a formação dele entra pela esquerda,
+  pousa sobre a que estava na mesa por um tempo mínimo e só
+  então as superadas evoluem/estouram; depois a nova sobe
+  pra vaga do centro. Replay da sala teste reproduz a
+  entrada. Como mexer atualizado. Sem push.
 
 ## Limites conhecidos (v21)
 
