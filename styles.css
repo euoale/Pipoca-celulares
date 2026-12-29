@@ -718,7 +718,18 @@ html[data-tema="claro"] .declarar-controle {
   color: #7a3c05; background: linear-gradient(160deg, #fff3cf, #ffd98a);
 }
 .carta.selecionada {
-  box-shadow: 0 0 0 4px #ffd23e, 0 14px 28px rgba(0, 0, 0, .65);
+  box-shadow: 0 0 0 3px #ffd23e, 0 0 20px 6px rgba(255, 210, 62, .80),
+    0 16px 30px rgba(0, 0, 0, .6);
+}
+/* v78: selecionada na mão com leve brilho nas bordas (prévia) */
+.mao-leque .carta.na-mao.selecionada-mao {
+  box-shadow: 0 0 0 3px #ffd23e, 0 0 20px 6px rgba(255, 210, 62, .80),
+    0 16px 30px rgba(0, 0, 0, .6);
+}
+html[data-tema="claro"] .mao-leque .carta.na-mao.selecionada-mao,
+html[data-tema="claro"] .carta.selecionada {
+  box-shadow: 0 0 0 3px #f5a623, 0 0 20px 6px rgba(245, 166, 35, .75),
+    0 16px 30px rgba(146, 64, 14, .45);
 }
 .carta.escolhivel { width: min(26vw, 104px); }
 .escolha-cartas { display: flex; flex-wrap: wrap; gap: .55rem;
