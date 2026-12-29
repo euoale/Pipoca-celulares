@@ -595,3 +595,7 @@ privacidade do detalhe do passe).
   do leque fechado atrás da Panela (tamanho, passo e giro
   finais junto com a descida), sem o ajuste/salto no fim;
   as que já estavam fora abrem espaço deslizando. Sem push.
+- **Sem frase do curinga** (versão 106): removidas as
+  frases explicativas “Virou curinga…”/“Já era curinga…”
+  da animação — o rótulo Evoluiu/Estourou basta; a regra
+  segue só no Como jogar. Sem push.

@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 105;
+  var VERSAO_ATUAL = 106;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3747,7 +3747,7 @@
     ui.entradaTimers = [];
     ui.entradaSeq = -1;
     document.querySelectorAll(
-      '.carta-entrando, .carta-superada, .superada-sub')
+      '.carta-entrando, .carta-superada')
       .forEach(function (e) { e.remove(); });
     document.querySelectorAll('.centro-cartas.entrando')
       .forEach(function (e) { e.classList.remove('entrando'); });
@@ -3986,54 +3986,12 @@
           }, 1350 + i * 90));
         }
       });
-      /* frase do curinga só na tela do dono, como antes */
-      if (minhasVencidas) {
-        var frases = [];
-        if (estouradasEntrada.some(function (e) {
-            return e.de < 4 && e.para === 4;
-          })) {
-          frases.push('Virou curinga: voltou para dentro ' +
-            'da sua Panela.');
-        }
-        if (estouradasEntrada.some(function (e) {
-            return e.de === 4;
-          })) {
-          frases.push('Já era curinga: voltou para dentro ' +
-            'da sua Panela, pra usar de novo.');
-        }
-        if (frases.length && antigas.length) {
-          var sub = document.createElement('div');
-          sub.className = 'estouro-sub superada-sub';
-          sub.textContent = frases.join(' ');
-          sub.style.top = 'calc(50% + ' +
-            (antigas[0].alt / 2 + 14) + 'px)';
-          document.body.appendChild(sub);
-          ui.entradaTimers.push(setTimeout(function () {
-            if (ui.entradaSeq !== seq) return;
-            if (sub.animate) {
-              sub.animate([{ opacity: 0 }, { opacity: 1 }],
-                { duration: 350, fill: 'forwards' });
-            } else {
-              sub.style.opacity = '1';
-            }
-          }, 1400));
-        }
-      }
     }
     /* segunda descida: da evolução no meio pra vaga na mão
        do dono (mesma carta, encaixando no tamanho/ângulo do
        leque; a real só aparece no pouso, quando o clone sai
        sem desaparecer) ou saindo por baixo da tela */
     function voltarSuperadas() {
-      document.querySelectorAll('.superada-sub')
-        .forEach(function (e) {
-          if (e.animate) {
-            e.animate([{ opacity: 1 }, { opacity: 0 }],
-              { duration: 300, fill: 'forwards' });
-          } else {
-            e.style.opacity = '0';
-          }
-        });
       antigas.forEach(function (o, i) {
         o.cl.style.transformOrigin = '50% 88%';
         var seloVolta = o.cl.querySelector('.superada-rotulo');
@@ -4409,15 +4367,9 @@
           '<div class="estouro-rotulo ' +
             (rotulo === 'Estourou' ? 'estourou' : 'evoluiu') + '">' +
             rotulo + '</div></div>';
-      }).join('') + '</div>' +
-      (estouradas.some(function (e) {
-          return e.de < 4 && e.para === 4;
-        })
-        ? '<div class="estouro-sub">Virou curinga: voltou ' +
-          'para dentro da sua Panela.</div>' : '') +
-      (estouradas.some(function (e) { return e.de === 4; })
-        ? '<div class="estouro-sub">Já era curinga: voltou ' +
-          'para dentro da sua Panela, pra usar de novo.</div>' : '');
+      }).join('') + '</div>';
+    /* v106: sem frase explicativa do curinga — o rótulo
+       Evoluiu/Estourou na carta basta (pedido dele) */
     caixa.classList.remove('show');
     void caixa.offsetWidth;
     caixa.classList.add('show');
