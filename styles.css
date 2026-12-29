@@ -772,6 +772,14 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
   background: #ffd23e; border: 1.5px solid #c2410c;
   padding: 1px 8px; border-radius: 999px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+/* v109: tampada pela vizinha, selo na lateral que aparece */
+.selo-vale.lateral {
+  left: calc(6px * var(--esc)); bottom: calc(56px * var(--esc));
+  transform: rotate(-90deg); transform-origin: left bottom; }
+.selo-vale.lateral-dir {
+  left: auto; right: calc(6px * var(--esc));
+  bottom: calc(56px * var(--esc));
+  transform: rotate(90deg); transform-origin: right bottom; }
 /* declarar uma por uma (v69, prévia preview-declarar-3s
    aprovada): popup compacto centralizado, inteiro dentro
    da segunda metade das cartas do adversário — não entra

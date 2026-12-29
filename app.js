@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 108;
+  var VERSAO_ATUAL = 109;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5929,7 +5929,8 @@
          'dedo, o número vai sozinho, cada vez mais rápido; ' +
          'soltou, parou.',
        'Determinou o valor, o selo <strong>vale N</strong> já ' +
-         'aparece embaixo da carta e ela vem pra frente. ' +
+         'aparece na carta (na lateral, se a vizinha tampar ' +
+         'embaixo) e ela vem pra frente. ' +
          '<strong>Tocar em qualquer outra parte da tela ' +
          'confirma</strong> na hora e avança pra próxima; sem ' +
          'tocar, confirma logo que você para de mexer (sem ' +
@@ -6056,8 +6057,9 @@
       'num popup sobre a metade de baixo das cartas do ' +
       'adversário, com a sua mão acesa e dá pra continuar ' +
       'escolhendo as outras cartas em qualquer ordem. ' +
-      'Determinou o valor, o selo vale N já aparece embaixo ' +
-      'da carta e ela vem pra frente; tocar em qualquer ' +
+      'Determinou o valor, o selo vale N já aparece na ' +
+      'carta (na lateral, se a vizinha tampar embaixo) e ela ' +
+      'vem pra frente; tocar em qualquer ' +
       'outra parte da tela confirma na hora (ou confirma ' +
       'logo que você para de mexer, sem espera) e avança ' +
       'pra próxima. Tocar numa já declarada reabre o campo, ' +
@@ -6856,6 +6858,10 @@
       a.cards.map(function (c, j) {
         return cartaHtml(c, { classe: 'na-mesa',
           declared: c.declared,
+          extraHtml: c.declared != null
+            ? '<span class="' +
+              classeSeloVale(j, a.cards.length, -1) +
+              '">vale ' + c.declared + '</span>' : '',
           extraAttrs: ' style="transform:translateY(' +
             poseMesa.dys[j] + '%) rotate(' +
             poseMesa.angulos[j] + 'deg);z-index:' +
@@ -6875,6 +6881,19 @@
   /* v79 (prévia aprovada): selecionada na mão é uma coisa;
      escolhida na frente, outra. Só a da frente forma a opção
      da jogada — e ela não continua representada na mão. */
+  /* v109 (prévia preview-selo-lateral aprovada): o "vale N"
+     sempre visível — carta tampada pela vizinha mostra o
+     selo na lateral que aparece (esquerda, ou direita quando
+     quem tampa é a atual da frente, pelo outro lado); a da
+     frente mantém o selo embaixo, como antes */
+  function classeSeloVale(j, total, indiceAtual) {
+    if (j === indiceAtual) return 'selo-vale';
+    if (indiceAtual >= 0 && indiceAtual < j) {
+      return 'selo-vale lateral-dir';
+    }
+    if (j < total - 1) return 'selo-vale lateral';
+    return 'selo-vale';
+  }
   function selecionadasFrente() {
     return ui.selecionadas.filter(function (s) { return s.frente; });
   }
@@ -7139,6 +7158,9 @@
              a da vez fica na frente de todas */
           var comValor = precisaDeclarar && s.declared != null;
           var ehAtual = ui.declararAtualUid === s.uid;
+          var indiceAtual = cartas.map(function (x) {
+            return x.uid;
+          }).indexOf(ui.declararAtualUid);
           return cartaHtml(dentro[s.uid], {
             classe: 'escolhida' + (precisaDeclarar
               ? ' precisa-declarar' +
@@ -7149,8 +7171,9 @@
             selecionada: true,
             declared: s.declared,
             extraHtml: comValor
-              ? '<span class="selo-vale">vale ' + s.declared +
-                '</span>' : '',
+              ? '<span class="' +
+                classeSeloVale(j, cartas.length, indiceAtual) +
+                '">vale ' + s.declared + '</span>' : '',
             extraAttrs: ' style="transform:translateY(' +
               poseFrente.dys[j] + '%) rotate(' + giro +
               'deg);z-index:' +

@@ -606,3 +606,8 @@ privacidade do detalhe do passe).
 - **Declarar: 1s depois de parar** (versão 108): o tempo
   pra confirmar a potência depois de parar de mexer nas
   setinhas subiu de 0,65s pra 1s. Sem push.
+- **Vale N sempre visível** (versão 109, prévia
+  preview-selo-lateral aprovada): carta tampada pela
+  vizinha mostra o selo na lateral que aparece — esquerda,
+  ou direita quando quem tampa é a atual da frente. Vale
+  pras escolhidas e pra formação da mesa. Sem push.
