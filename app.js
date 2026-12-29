@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 113;
+  var VERSAO_ATUAL = 114;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -6859,12 +6859,10 @@
       '<div class="centro-cartas-wrap"><div class="centro-cartas' +
       (ui.entradaSeq === view.seq ? ' entrando' : '') + '">' +
       a.cards.map(function (c, j) {
+        /* v114: sem selo vale N na mesa — a legenda da
+           formação já diz os valores (Sequência 15–16) */
         return cartaHtml(c, { classe: 'na-mesa',
           declared: c.declared,
-          extraHtml: c.declared != null
-            ? '<span class="' +
-              classeSeloVale(j, a.cards.length, -1) +
-              '">vale ' + c.declared + '</span>' : '',
           extraAttrs: ' style="transform:translateY(' +
             poseMesa.dys[j] + '%) rotate(' +
             poseMesa.angulos[j] + 'deg);z-index:' +

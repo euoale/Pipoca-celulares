@@ -625,3 +625,6 @@ privacidade do detalhe do passe).
   do desdobramento inicial deslocava a carta arrastada pra
   baixo da Panela; agora ela só existe durante o efeito.
   Sem push.
+- **Mesa sem vale N** (versão 114): a legenda da formação
+  já diz os valores; selo só nas cartas escolhidas da
+  frente. Sem push.
