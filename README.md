@@ -628,3 +628,6 @@ privacidade do detalhe do passe).
 - **Mesa sem vale N** (versão 114): a legenda da formação
   já diz os valores; selo só nas cartas escolhidas da
   frente. Sem push.
+- **Superada do oponente sai pela direita** (versão 115,
+  prévia aprovada): depois de parar e girar no meio, vai
+  embora pela direita em vez de descer. Sem push.

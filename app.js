@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 114;
+  var VERSAO_ATUAL = 115;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3736,7 +3736,7 @@
      de evoluir, a mesma carta desce e se junta à mão do
      dono — a real fica escondida (aguardando-volta) até o
      pouso, a mão abre espaço e nada duplica; sendo do
-     adversário, desce saindo por baixo. As vencedoras
+     adversário, vai embora pela direita. As vencedoras
      sobem pra vaga do centro enquanto ela desce. Clones fixos no body:
      redesenho não apaga nem reinicia; a formação real fica
      escondida (classe 'entrando') até o pouso final, sem
@@ -3887,7 +3887,7 @@
        o Evoluiu/Estourou no topo de cada carta, troca pro
        nível novo no meio do giro, segura 450ms e só então
        desce de novo (900ms): pra vaga na mão do dono, que
-       abre espaço, ou saindo por baixo, pro adversário */
+       abre espaço, ou vai embora pela direita (v115) */
     var voltaTotal = antigas.length
       ? 3150 + 90 * (antigas.length - 1) : 0;
     var desceu = false;
@@ -3991,7 +3991,7 @@
     /* segunda descida: da evolução no meio pra vaga na mão
        do dono (mesma carta, encaixando no tamanho/ângulo do
        leque; a real só aparece no pouso, quando o clone sai
-       sem desaparecer) ou saindo por baixo da tela */
+       sem desaparecer) ou saindo pela direita da tela */
     function voltarSuperadas() {
       antigas.forEach(function (o, i) {
         o.cl.style.transformOrigin = '50% 88%';
@@ -4024,9 +4024,12 @@
           destino = 'translate(' + tx + 'px,' + ty +
             'px) rotate(' + ang + 'deg) scale(' + escala + ')';
         } else {
-          destino = 'translate(' + o.dxMeio + 'px,' +
-            (o.dyMeio + window.innerHeight / 2 + o.alt) +
-            'px) rotate(' + o.giro + 'deg)';
+          /* v115 (prévia preview-superada-sai-direita
+             aprovada): a do adversário, depois de parar e
+             girar no meio, vai embora pela direita */
+          destino = 'translate(' +
+            (o.dxMeio + window.innerWidth / 2 + o.larg) +
+            'px,' + (o.dyMeio + 10) + 'px) rotate(14deg)';
         }
         if (o.cl.animate) {
           o.cl.animate([
@@ -4153,7 +4156,7 @@
         descerSuperadas();
       }, espera));
       /* girou/evoluiu no meio: a mesma carta desce pra mão
-         do dono (ou sai por baixo) */
+         do dono (ou sai pela direita) */
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq !== seq) return;
         voltarSuperadas();
@@ -5876,7 +5879,7 @@
          'a mesma carta <strong>desce e se junta à mão do ' +
          'dono</strong> — a mão abre espaço e ela encaixa na ' +
          'vaga, sem outra igual já estar lá; esperando, ela ' +
-         'desce saindo por baixo, em direção ao adversário. ' +
+         'vai embora pela direita. ' +
          'Enquanto isso a formação vencedora sobe pro centro. ' +
          'Tudo deslizando no meio da tela, ' +
          'entre a mesa e a sua mão.']) +
