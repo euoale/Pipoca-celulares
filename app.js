@@ -1365,7 +1365,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 85;
+  var VERSAO_ATUAL = 86;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5120,10 +5120,16 @@
         'stroke-width="4" stroke-linecap="round" ' +
         'stroke-linejoin="round"/></svg></span>',
       'Reordenar a mão',
-      ['<strong>Arraste uma selecionada de lado</strong>: o ' +
-         '<strong>grupo selecionado anda junto</strong> (uma só ' +
-         'também, sem precisar segurar), as outras abrem espaço ' +
-         'e, ao soltar, a seleção sai — as cartas descem sem ' +
+      ['<strong>Puxe pra baixo</strong> pra pegar e reposicionar: ' +
+         'numa carta não selecionada pega <strong>só ela</strong>, ' +
+         'em qualquer ponto dela; numa selecionada pega o ' +
+         '<strong>grupo selecionado junto</strong>. Também dá pra ' +
+         'deslizar selecionando e, sem soltar, puxar pra baixo. ' +
+         'Arrastar uma selecionada de lado continua valendo.',
+       'Arrastando, as cartas acompanham o dedo pra baixo e ' +
+         'saem em parte da tela, sem tapar a mão; o ' +
+         '<strong>contorno tracejado</strong> mostra onde cada uma ' +
+         'fica. Ao soltar, a seleção sai — as cartas descem sem ' +
          'brilho na nova posição, jogando ou esperando.',
        '<strong>Segure</strong> uma carta não selecionada e ' +
          'arraste <strong>de lado</strong> pra mudar só ela de ' +
@@ -5554,7 +5560,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=85')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=86')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -7371,15 +7377,19 @@
      selecionadas juntas e, soltando em cima na sua vez, elas
      viram a opção na frente e somem da mão — sem duplicar;
      soltando antes ou esperando, voltam pra mão mantendo a
-     seleção. Sem frase nem tracejado novo. Reposicionar
-     (v80, prévia preview-reposicionar-solta aprovada): arrastar
-     de lado uma carta selecionada move o grupo selecionado
-     junto (uma só também, sem precisar segurar), as outras
-     abrem espaço e, ao soltar, a seleção do grupo é liberada
-     — as cartas descem sem brilho na nova posição, jogando ou
-     esperando. Segurar uma NÃO selecionada e arrastar de lado
-     continua reordenando ela sozinha, com o contorno vazio de
-     destino de sempre (nada disso foi removido). */
+     seleção. Reposicionar (v80+v86, prévia
+     preview-pegar-uma-lote-baixo aprovada): puxar pra baixo
+     pega pra reposicionar — não selecionada pega só ela, em
+     qualquer ponto; selecionada pega o grupo junto; deslizar
+     selecionando e puxar pra baixo sem soltar vira lote.
+     Arrastar de lado uma selecionada continua valendo. As
+     cartas acompanham o dedo pra baixo, saindo em parte da
+     tela sem tapar a mão, com o contorno tracejado de destino
+     de cada uma visível na fileira; as outras abrem espaço e,
+     ao soltar, a seleção é liberada — descem sem brilho na
+     nova posição, jogando ou esperando. Segurar uma NÃO
+     selecionada e arrastar de lado continua reordenando ela
+     sozinha, com o contorno vazio de sempre. */
   var arrasto = null;
   function alvoDoArrasto(centroX) {
     var n = lequeCartas(ui.view).length;
@@ -7473,11 +7483,13 @@
     }
     a.ultimoIndice = alvo;
   }
-  function prepararArrastoConjunto(a) {
+  function prepararArrastoConjunto(a, grupo) {
     var leque = lequeCartas(ui.view);
-    a.conjunto = ui.selecionadas.filter(function (s) {
-      return !s.frente;
-    }).map(function (s) {
+    var uids = grupo || selecionadasMao().map(function (s) {
+      return s.uid;
+    });
+    a.conjunto = uids.map(function (uid) {
+      var s = { uid: uid };
       var el = elDoLeque(s.uid);
       if (!el) return null;
       el.classList.add('selecionada-mao');
@@ -7497,16 +7509,22 @@
   /* v80: começa o reposicionar do grupo selecionado — as
      selecionadas da mão (1 a 3) andam juntas com o dedo; as
      escolhidas da frente não entram nem são apagadas */
-  function prepararArrastoGrupo(a) {
+  function prepararArrastoGrupo(a, grupo) {
     var leque = lequeCartas(ui.view).map(function (c) {
       return c.uid;
     });
     var naMao = {};
-    selecionadasMao().forEach(function (s) { naMao[s.uid] = true; });
+    (grupo || selecionadasMao().map(function (s) {
+      return s.uid;
+    })).forEach(function (uid) { naMao[uid] = true; });
     a.grupo = leque.filter(function (uid) { return naMao[uid]; });
     a.modo = 'reposicionar';
-    prepararArrastoConjunto(a);
+    prepararArrastoConjunto(a, a.grupo);
     desenharReposicionarGrupo(a);
+  }
+  function limparContornosGrupo(a) {
+    (a.contornos || []).forEach(function (c) { c.remove(); });
+    a.contornos = [];
   }
   function desenharReposicionarGrupo(a) {
     var leque = lequeCartas(ui.view);
@@ -7524,9 +7542,29 @@
       filhos[j].style.transform = posicaoLeque(vaga, n, false);
       filhos[j].style.zIndex = 10 + vaga;
     });
+    /* tracejado de destino de cada carta do lote, na vaga
+       onde ela fica ao soltar (comportamento antigo resgatado) */
+    var caixa = document.querySelector('.mao-leque');
+    a.contornos = a.contornos || [];
+    while (a.contornos.length > a.grupo.length) {
+      a.contornos.pop().remove();
+    }
+    a.grupo.forEach(function (uid, i) {
+      if (!a.contornos[i] && caixa) {
+        var c = document.createElement('div');
+        c.className = 'contorno-destino';
+        c.setAttribute('aria-hidden', 'true');
+        caixa.appendChild(c);
+        a.contornos[i] = c;
+      }
+      if (a.contornos[i]) {
+        a.contornos[i].style.transform =
+          posicaoLeque(ordem.indexOf(uid), n, false);
+      }
+    });
     (a.conjunto || []).forEach(function (item) {
       item.el.style.transform = 'translate(' + a.mx + 'px,' +
-        Math.min(0, a.my) + 'px) ' + item.base;
+        Math.max(-30, Math.min(165, a.my)) + 'px) ' + item.base;
     });
   }
   /* reposicionando e o dedo sobe de vez: vira arrastar o
@@ -7541,7 +7579,16 @@
       filhos[j].style.transform = posicaoLeque(j, leque.length, false);
       filhos[j].style.zIndex = 10 + j;
     });
+    /* pegou uma só puxando pra baixo e subiu de vez: ela entra
+       na seleção e sobe junto, como sempre; se não couber
+       (3 já na frente), continua reposicionando */
+    if (!estaSelecionada(a.uid) && !escolherCarta(a.uid, false)) {
+      desenharReposicionarGrupo(a);
+      return;
+    }
+    limparContornosGrupo(a);
     a.modo = 'conjunto';
+    prepararArrastoConjunto(a);
   }
   function iniciarArrastoLeque(ev, el) {
     if (!ui.view || !ui.view.you || ui.animando || ui.foraAberta ||
@@ -7557,7 +7604,7 @@
       w: 0, h: 0, alvo: indice, ativo: false, modo: null,
       contorno: null, segurado: false, segurarTimer: null,
       ultimoIndice: indice, passouDoMaximo: false, conjunto: null,
-      eraSelecionada: selecionadasMao().some(function (s) {
+      contornos: [], eraSelecionada: selecionadasMao().some(function (s) {
         return s.uid === uid;
       }),
       grupo: null, ordemPrevia: null };
@@ -7605,12 +7652,16 @@
        mesmo gesto continua sendo deslizar selecionando */
     var deLadoGrupo = a.eraSelecionada && Math.abs(a.mx) > 14 &&
       Math.abs(a.mx) >= Math.abs(a.my);
+    /* v86: puxar pra baixo é pegar pra reposicionar */
+    var puxarBaixo = a.my > 16 && a.my > Math.abs(a.mx) * 0.6;
     if (!a.ativo) {
       if (Math.hypot(a.mx, a.my) < 10) return;
       a.ativo = true;
       clearTimeout(a.segurarTimer);
       if (a.segurado && !a.eraSelecionada) {
         ativarArrastoUnico(a, ev);
+      } else if (puxarBaixo) {
+        prepararArrastoGrupo(a, a.eraSelecionada ? null : [a.uid]);
       } else if (praCima &&
           (ui.selecionadas.length || !minhaVez(ui.view))) {
         iniciarConjunto(a);
@@ -7632,7 +7683,9 @@
         a.modo = 'espera'; /* pra baixo: ainda pode virar deslize */
       }
     } else if (a.modo === 'espera') {
-      if (praCima &&
+      if (puxarBaixo) {
+        prepararArrastoGrupo(a, a.eraSelecionada ? null : [a.uid]);
+      } else if (praCima &&
           (ui.selecionadas.length || !minhaVez(ui.view))) {
         iniciarConjunto(a);
       } else if (deLadoGrupo) {
@@ -7645,6 +7698,9 @@
     } else if (a.modo === 'reposicionar' && a.my < -80 &&
         -a.my > Math.abs(a.mx)) {
       grupoParaConjunto(a); /* subiu de vez: leva juntas pra frente */
+    } else if (a.modo === 'deslizar' && a.my > 46 &&
+        a.my > Math.abs(a.mx) * 0.6) {
+      prepararArrastoGrupo(a); /* deslizou e puxou: lote */
     } else if (a.modo === 'deslizar' && a.my < -70) {
       iniciarConjunto(a); /* deslizou selecionando e subiu: juntas */
     } else if (a.modo === 'reordenar' && minhaVez(ui.view) &&
@@ -7666,8 +7722,9 @@
       return;
     }
     if (a.modo === 'reposicionar') {
+      limparContornosGrupo(a);
       if (!soltou) { render(); return; } /* cancelou: seleção fica */
-      var ordemGrupo = ordemReposicionarGrupo(
+      var ordemGrupo = a.ordemPrevia || ordemReposicionarGrupo(
         lequeCartas(ui.view).map(function (c) { return c.uid; }),
         a.grupo, a.mx, geometriaLeque(lequeCartas(ui.view).length).passo);
       var noGrupo = {};

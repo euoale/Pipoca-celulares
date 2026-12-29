@@ -56,11 +56,17 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   texto explicativo do movimento embaixo dela — v64); arrastar
   para cima escolhe (vai para a área da frente, até 3) e para
   baixo desiste — ou segure e já arraste para cima direto do
-  leque. Arrastar de lado uma
-  carta selecionada reposiciona o grupo selecionado junto
-  (v80, abaixo); segurar uma não selecionada e arrastar de lado
-  muda só ela de posição, com o contorno vazio mostrando o
-  destino.
+  leque. Puxar pra baixo pega pra reposicionar (v86): numa
+  carta não selecionada pega só ela, em qualquer ponto; numa
+  selecionada pega o grupo junto (deslizar selecionando e
+  puxar pra baixo sem soltar também vira lote; arrastar uma
+  selecionada de lado continua valendo). Arrastando, as cartas
+  acompanham o dedo pra baixo e saem em parte da tela sem
+  tapar a mão, com o contorno tracejado de destino de cada
+  uma visível na fileira; ao soltar, a seleção é liberada e
+  elas descem sem brilho na nova posição. Segurar uma não
+  selecionada e arrastar de lado muda só ela de posição, com
+  o contorno vazio mostrando o destino.
 - Opção **Escalada** ao criar a sala (dentro do botão *Criar
   uma sala*, na pipoca da foto/logo, sem ícone; ligada, ela
   doura e a chave fica vermelha), regra da casa de
