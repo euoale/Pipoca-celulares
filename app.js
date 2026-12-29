@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 107;
+  var VERSAO_ATUAL = 108;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2088,7 +2088,7 @@
     declararAtualUid: null, // carta declarando agora, uma por vez (v69)
     declararConfirmadas: {}, // uid -> valor já confirmado (selo vale N)
     declararMexeu: false, // mexeu no valor: qualquer toque confirma
-    declararTimer: null, // debounce curto (650ms), sem barra na tela
+    declararTimer: null, // debounce de 1s (v108), sem barra na tela
     declararReabertaSemMudar: false, // reaberta: sem sumir até mudar
     declararRenderPendente: false,
     evidenciaUid: null,  // carta do leque flutuando à frente, se houver
@@ -6936,7 +6936,7 @@
      em outra parte da tela confirma na hora e avança pra
      próxima — tocar direto noutra carta escolhida confirma
      a atual e abre a declaração dela. Sem tocar, só um
-     debounce curto de 650ms entre mexidas confirma, pra
+     debounce de 1s entre mexidas confirma (v108), pra
      não cortar os toques rápidos nas setinhas (cada toque
      reinicia). Tocar numa já declarada reabre o campo sem
      tempo pra sumir enquanto o valor não mudar; mudou,
@@ -7036,16 +7036,17 @@
     if (renderizar !== false) render();
     return true;
   }
-  /* sem espera: só debounce curto entre mexidas — toque
-     rápido repetido nas setinhas reinicia e não é cortado;
-     parou de mexer, confirma e o popup avança/some */
+  /* sem espera pra mexer: só debounce de 1s depois de parar
+     (v108, pedido dele; antes 650ms) — toque rápido repetido
+     nas setinhas reinicia e não é cortado; parou de mexer
+     por 1s, confirma e o popup avança/some */
   function agendarConfirmarDeclaracao() {
     limparTimerDeclarar();
     if (!ui.declararMexeu || !ui.declararAtualUid) return;
     ui.declararTimer = setTimeout(function () {
       ui.declararTimer = null;
       confirmarDeclaracaoAtual();
-    }, 650);
+    }, 1000);
   }
   function marcarMexeuDeclarar(uid) {
     ui.declararAtualUid = uid;

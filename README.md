@@ -603,3 +603,6 @@ privacidade do detalhe do passe).
   preview-fora-atras-panela aprovada): descida reta, sem
   levantadinha, com as cartas atrás da carta da Panela o
   voo inteiro — a Panela cobre conforme descem. Sem push.
+- **Declarar: 1s depois de parar** (versão 108): o tempo
+  pra confirmar a potência depois de parar de mexer nas
+  setinhas subiu de 0,65s pra 1s. Sem push.
