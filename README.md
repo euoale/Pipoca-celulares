@@ -340,7 +340,9 @@ convite/código/criptografia e sala de teste secreta XXX
 (v83: código reservado/nunca sorteado, configuração 2/4/6,
 cores distintas, fluxo jogando/passando alternando a tela
 com peer local sem envios, isolamento e Como jogar sem
-revelar).
+revelar; v85: replay ao trocar de tela — fila por jogador,
+efeitos/durações por perspectiva, poda do histórico e
+privacidade do detalhe do passe).
 
 ## Limites conhecidos (v21)
 
@@ -387,3 +389,22 @@ revelar).
   retomar). Não aparece no Como jogar. Claro/escuro coerentes.
   NÃO publicada ainda (sem push).
 - **Caret do código + título da sala de teste** (versão 84): no iOS o caret azul aparecia fora do campo do código no popup "Entrar numa sala" — com o código focado, o véu perde o backdrop-filter (fundo escurece um pouco para compensar). Títulos de teste: "Sala teste". Só interface.
+- **Replay ao trocar de tela na sala de teste** (versão 85): na
+  sala `XXX`, trocar de tela/perspectiva reproduz antes da
+  vez/interação as ações públicas que aconteceram enquanto
+  aquela tela não estava sendo vista, na ordem e na
+  perspectiva de quem entra — sorteio/nova rodada, formação
+  jogada no centro com aviso de quem jogou/superou,
+  Evoluiu/Estourou pra quem foi superado, passe com o voo da
+  formação pra fora pro dono, apresentação de 3s da trinca de
+  16, fim de rodada com som e a animação do vencedor (espera
+  o toque que fecha). Faixa “Revendo N de M” com *Pular*;
+  durante a fila a mesa/cabeçalho ficam inertes e “Sua vez”,
+  som/borda da vez, Jogar/Passar e seleção só aparecem no
+  fim. Histórico só em memória no teste (foto do estado por
+  ação pública, podada quando todas as telas viram);
+  reordenar a mão/trocar de cor não reproduzem (sem animação
+  pros outros) e o detalhe privado do passe continua só de
+  quem passou. Jogo real, rede e partida salva intactos;
+  claro/escuro coerentes e movimento reduzido encurta os
+  passos. NÃO publicada ainda (sem push).

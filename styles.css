@@ -361,6 +361,53 @@ video.scanner { width: 100%; max-height: 62dvh; object-fit: contain;
 .teste-tela-opcao { width: 100%; }
 .teste-tela-opcao .vez-marca { margin-left: auto; }
 
+/* replay ao trocar de tela no teste (v85): véu transparente
+   captura os toques enquanto a fila reproduz (mesa e cabeçalho
+   inertes, sem escurecer — a animação é o conteúdo); faixa
+   pequena no topo com a contagem e Pular. Superfície/texto/
+   borda/sombra pelas variáveis do tema: claro e escuro
+   coerentes, laranja só no Pular, como o resto do jogo.
+   Abaixo do estouro (80), do modal (90), do toast (100) e do
+   vencedor (110), que continuam por cima. */
+.teste-replay {
+  position: fixed; inset: 0; z-index: 70;
+  background: transparent; touch-action: none;
+}
+.teste-replay-faixa {
+  position: absolute; left: 50%;
+  top: calc(64px * var(--esc) + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: .6rem;
+  max-width: min(92vw, 420px); white-space: nowrap;
+  padding: .35rem .45rem .35rem .85rem; border-radius: 999px;
+  background: var(--superficie-2); color: var(--texto);
+  border: 1px solid var(--borda); box-shadow: var(--sombra);
+  font-weight: 800; font-size: calc(14px * var(--esc));
+}
+html[data-tema="claro"] .teste-replay-faixa {
+  background: rgba(255, 248, 231, .94);
+}
+.teste-replay-pular {
+  padding: .3rem .8rem; border-radius: 999px;
+  background: linear-gradient(180deg, var(--laranja),
+    var(--laranja-escuro));
+  color: #fff7e6; font-weight: 900;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.teste-replay-pular:active { transform: scale(.95); }
+/* formação do passo entra acendendo no centro (sem mexer no
+   giro das cartas, que é transform da mesa) */
+body.replay-teste .centro-cartas .carta {
+  animation: replay-teste-carta .55s ease-out 1;
+}
+@keyframes replay-teste-carta {
+  from { opacity: .2; filter: brightness(1.5); }
+  to { opacity: 1; filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.replay-teste .centro-cartas .carta { animation: none; }
+}
+
 /* ---------- mesa (prévia aprovada) ---------- */
 /* linha da rodada e da vez, como no Sea Salt */
 /* respiro abaixo da linha do cabeçalho: a linha da rodada

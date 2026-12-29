@@ -1064,6 +1064,104 @@
     }
     return state;
   }
+  /* Replay da sala de teste (v85): enquanto uma tela não está
+     sendo vista, as ações públicas dos outros (jogar, passar,
+     sorteio, nova rodada) ficam guardadas com uma foto do
+     estado logo depois de cada uma. Ao trocar pra aquela tela,
+     a interface reproduz a fila na ordem, na perspectiva de
+     quem entra, antes de liberar vez/interação — em vez de já
+     cair na vez dele sem ter visto o que os outros fizeram.
+     Só no teste local: nada disto entra no estado replicado,
+     na rede ou na partida salva. Reordenar a própria mão e
+     trocar de cor não têm animação pros outros (a cor nova já
+     aparece na foto seguinte/final), então não entram na fila;
+     detalhe privado do passe (qual carta voltou/estourou) só
+     o dono vê, como na sala de verdade (viewFor filtra). */
+  function eventoReplayTeste(evento) {
+    return !!evento && ['play', 'pass', 'sorteio', 'novaRodada']
+      .indexOf(evento.kind) !== -1;
+  }
+  function registrarHistoricoTeste(historico, state, actorId) {
+    if (!Array.isArray(historico) || !state ||
+        !eventoReplayTeste(state.lastEvent)) {
+      return historico;
+    }
+    var jaTem = historico.some(function (item) {
+      return item && item.seq === state.seq;
+    });
+    if (jaTem) return historico;
+    historico.push({ seq: state.seq,
+      actorId: actorId ||
+        (state.lastEvent && state.lastEvent.actorId) || null,
+      evento: cloneJson(state.lastEvent),
+      estado: cloneJson(state) });
+    return historico;
+  }
+  /* O que aquela tela ainda não viu: ações depois do último seq
+     visto por ela, sem as dela mesma (quem agiu estava com a
+     tela aberta e já viu ao vivo), na ordem em que aconteceram. */
+  function replayPendenteTeste(historico, vistoSeq, jogadorId) {
+    var visto = typeof vistoSeq === 'number' ? vistoSeq : -1;
+    return (Array.isArray(historico) ? historico : [])
+      .filter(function (item) {
+        return item && item.seq > visto &&
+          eventoReplayTeste(item.evento) &&
+          item.actorId !== jogadorId;
+      })
+      .sort(function (a, b) { return a.seq - b.seq; });
+  }
+  /* Foto que todas as telas já viram pode sair da memória; a de
+     quem ainda não viu fica, mesmo que demore a trocar. */
+  function podarHistoricoTeste(historico, visto, ids) {
+    if (!Array.isArray(historico) || !Array.isArray(ids) ||
+        !ids.length) {
+      return historico;
+    }
+    var menor = Math.min.apply(null, ids.map(function (id) {
+      return visto && typeof visto[id] === 'number' ? visto[id] : -1;
+    }));
+    return historico.filter(function (item) {
+      return item && item.seq > menor;
+    });
+  }
+  /* Efeitos daquela ação NA TELA de quem está revendo, os mesmos
+     da sala real: estouro só pra quem foi superado, voo pra fora
+     só pro dono da formação que ficou, vencedor pra todos. */
+  function efeitosReplayTeste(item, jogadorId) {
+    var ev = (item && item.evento) || {};
+    var estado = (item && item.estado) || {};
+    return {
+      estouro: ev.kind === 'play' && ev.superouId === jogadorId &&
+          ev.estouradas && ev.estouradas.length
+        ? ev.estouradas : null,
+      vooFora: ev.kind === 'pass' && ev.donoId === jogadorId,
+      vencedor: ev.kind === 'play' && !!ev.vitoria &&
+        estado.phase === 'matchEnd' &&
+        estado.matchWinnerId === ev.actorId,
+      insuperavel: ev.kind === 'play' && !!ev.insuperavel &&
+        !ev.vitoria
+    };
+  }
+  /* Tempo de cada passo do replay: o bastante pra observar a
+     formação/aviso e a animação que a ação tem na sala real
+     (estouro ~1,9s, voo ~1,55s, apresentação da trinca de 16
+     os mesmos 3s). Vencedor devolve null: espera o toque que
+     fecha a animação, como na sala real. Movimento reduzido
+     encurta os passos sem animação, mas mantém a leitura. */
+  function duracaoReplayTeste(item, jogadorId, movimentoReduzido) {
+    var ev = (item && item.evento) || {};
+    var efeitos = efeitosReplayTeste(item, jogadorId);
+    if (efeitos.vencedor) return null;
+    if (efeitos.insuperavel) return 3000;
+    if (movimentoReduzido) return 900;
+    if (efeitos.estouro) return 2100;
+    if (efeitos.vooFora) return 1750;
+    if (ev.kind === 'play' && ev.vitoria) return 2200;
+    if (ev.kind === 'sorteio' || ev.kind === 'novaRodada') {
+      return 1600;
+    }
+    return 1500;
+  }
   function sha256Bytes(parts) {
     var total = 0;
     parts.forEach(function (part) { total += part.length; });
@@ -1267,7 +1365,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 84;
+  var VERSAO_ATUAL = 85;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1822,6 +1920,12 @@
     normalizeRoomCode: normalizeRoomCode,
     randomRoomCode: randomRoomCode, roomCodeTopic: roomCodeTopic,
     ehCodigoTeste: ehCodigoTeste, criarEstadoTeste: criarEstadoTeste,
+    eventoReplayTeste: eventoReplayTeste,
+    registrarHistoricoTeste: registrarHistoricoTeste,
+    replayPendenteTeste: replayPendenteTeste,
+    podarHistoricoTeste: podarHistoricoTeste,
+    efeitosReplayTeste: efeitosReplayTeste,
+    duracaoReplayTeste: duracaoReplayTeste,
     encryptInviteForCode: encryptInviteForCode,
     decryptInviteWithCode: decryptInviteWithCode,
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
@@ -1959,7 +2063,8 @@
     videoToqueTimer: null,
     videoToqueLado: null,
     videoToqueQuando: 0,
-    teste: null,         // sala de teste XXX (v83): {selecoes:{}}
+    teste: null,         // sala de teste XXX (v83/v85): {selecoes,
+                         // historico, visto, replay} — só memória
     testeConfig: null,   // rascunho da configuração do teste
     retomandoSalva: false // reabriu a página: retomando a sala
   };
@@ -2034,7 +2139,9 @@
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    if (ui.vencedorEl && ui.vencedorPronta) fecharVencedor();
+    if (replayTesteAtivo() && !ui.vencedorEl) {
+      concluirReplayTeste(true);
+    } else if (ui.vencedorEl && ui.vencedorPronta) fecharVencedor();
     else if ($modal.classList.contains('aberto')) closeModal();
     else if (ui.evidenciaUid) {
       ui.evidenciaUid = null;
@@ -2553,7 +2660,9 @@
     cancelCodeLookup();
     if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
     stopRelay(); /* teste é local: nenhum MQTT */
-    ui.teste = { selecoes: {} };
+    cancelarReplayTeste();
+    ui.teste = { selecoes: {}, historico: [], visto: {},
+      replay: null };
     ui.testeConfig = null;
     ui.codigoDigitado = '';
     ui.selecionadas = [];
@@ -2595,7 +2704,7 @@
     requestWakeLock();
   }
   function abrirTrocarTelaTeste() {
-    if (!ui.teste || !ui.view) return;
+    if (!ui.teste || !ui.view || replayTesteAtivo()) return;
     var linhas = ui.view.players.map(function (p) {
       var atual = p.id === ui.view.youId;
       return '<button type="button" class="cor-opcao ' +
@@ -2616,9 +2725,15 @@
       'data-action="fechar-modal">Fechar</button>');
   }
   function trocarTelaTeste(id) {
-    if (!ui.teste || !ui.peer || !ui.peer.state) return;
+    if (!ui.teste || !ui.peer || !ui.peer.state ||
+        replayTesteAtivo()) return;
     var jogador = findPlayer(ui.peer.state, id);
     if (!jogador) return;
+    if (id === ui.myId) { closeModal(); return; }
+    /* v85: o que aconteceu enquanto esta tela não estava sendo
+       vista reproduz antes da vez/interação dela */
+    var filaReplay = replayPendenteTeste(ui.teste.historico,
+      ui.teste.visto[id], id);
     /* guarda a seleção de quem estava na tela e restaura a de
        quem entra: cada um mantém a sua, como em aparelhos
        separados */
@@ -2654,6 +2769,11 @@
     ui.jogarDesde = 0;
     ui.jogarAssinatura = '';
     closeModal();
+    if (filaReplay.length) {
+      iniciarReplayTeste(id, filaReplay);
+      return;
+    }
+    ui.teste.visto[id] = ui.peer.state.seq;
     refreshView();
     render();
     /* trocou pra quem perdeu a trinca de 16 depois da
@@ -2662,6 +2782,240 @@
     if (ui.view && ativaInsuperavel(ui.view) &&
         minhaVez(ui.view) && !apresentandoInsuperavel(ui.view)) {
       terminarApresentacaoInsuperavel();
+    }
+  }
+
+  /* ---------- replay ao trocar de tela no teste (v85) ----------
+     A fila guarda foto do estado depois de cada ação pública;
+     cada passo desenha a mesa NA PERSPECTIVA de quem entrou
+     (viewFor da foto: mão/Panela dele, formação da época, sem
+     contagem alheia nem detalhe privado do passe) e dispara os
+     mesmos avisos/animações que ele veria na sala real —
+     formação no centro, toast de quem jogou/superou/passou,
+     Evoluiu/Estourou pra quem foi superado, voo pra fora pro
+     dono, apresentação da trinca de 16, fim de rodada com som
+     e a panela do vencedor. Um véu transparente captura os
+     toques (mesa/cabeçalho inertes, Jogar/Passar/seleção nem
+     aparecem) e a faixa "Revendo N de M" tem Pular. Só depois
+     da fila a mesa final desenha com vez, som/borda da vez e
+     interação. Nada disto roda fora do teste: todas as guardas
+     passam por replayTesteAtivo(), que exige ui.teste. */
+  function replayTesteAtivo() {
+    return !!(ui.teste && ui.teste.replay);
+  }
+  function limparVooForaTeste() {
+    ui.vooForaTimers.forEach(clearTimeout);
+    ui.vooForaTimers = [];
+    document.querySelectorAll('.carta-voadora-fora')
+      .forEach(function (e) { e.remove(); });
+  }
+  function mostrarFaixaReplayTeste() {
+    var velha = document.getElementById('teste-replay');
+    if (velha) velha.remove();
+    var veu = document.createElement('div');
+    veu.id = 'teste-replay';
+    veu.className = 'teste-replay';
+    veu.innerHTML = '<div class="teste-replay-faixa" ' +
+      'role="status" aria-live="polite">' +
+      '<span class="teste-replay-texto">Revendo o que ' +
+      'aconteceu</span>' +
+      '<button type="button" class="teste-replay-pular" ' +
+      'data-action="teste-replay-pular">Pular</button></div>';
+    document.body.appendChild(veu);
+    document.body.classList.add('replay-teste');
+  }
+  function atualizarFaixaReplayTeste() {
+    var replay = ui.teste && ui.teste.replay;
+    var texto = document.querySelector('.teste-replay-texto');
+    if (!replay || !texto) return;
+    texto.textContent = 'Revendo ' + (replay.indice + 1) +
+      ' de ' + replay.fila.length;
+  }
+  function removerFaixaReplayTeste() {
+    var veu = document.getElementById('teste-replay');
+    if (veu) veu.remove();
+    document.body.classList.remove('replay-teste');
+  }
+  /* sair do teste / começar outro: nenhum timer nem véu sobra */
+  function cancelarReplayTeste() {
+    var replay = ui.teste && ui.teste.replay;
+    if (replay && replay.timer) clearTimeout(replay.timer);
+    if (ui.teste) ui.teste.replay = null;
+    removerFaixaReplayTeste();
+    esconderEstouro();
+    limparVooForaTeste();
+  }
+  function iniciarReplayTeste(id, fila) {
+    ui.teste.replay = { jogadorId: id, fila: fila, indice: 0,
+      timer: null };
+    /* animação da tela anterior não atravessa pra esta: a dela
+       é a da fila (o vencedor, por exemplo, nasce de novo no
+       passo dele) */
+    esconderEstouro();
+    fecharVencedor();
+    limparVooForaTeste();
+    $toast.classList.remove('show');
+    limparVoltou();
+    ui.voltouSeq = -1;
+    ui.insuperavelChave = '';
+    ui.insuperavelAte = 0;
+    ui.insuperavelAbriu = '';
+    /* vez e fim de rodada anunciam de novo na perspectiva de
+       quem entrou, no passo/fim certos — não na troca */
+    ui.vezAtiva = false;
+    ui.vezDesde = 0;
+    ui.faseAnterior = 'playing';
+    ui.fimRodadaChave = '';
+    mostrarFaixaReplayTeste();
+    executarPassoReplayTeste();
+  }
+  function anunciarReplayTeste(item, view, duracao) {
+    var ev = view.lastEvent;
+    if (!ev) return;
+    var efeitos = efeitosReplayTeste(item, view.youId);
+    var ms = duracao == null ? 4200 : duracao + 600;
+    if (efeitos.vencedor) {
+      esconderEstouro();
+      mostrarVencedor(nomeDoJogador(view, ev.actorId),
+        corDoJogador(view, ev.actorId), item.seq);
+      return;
+    }
+    if (ev.kind === 'sorteio') {
+      toastHtml('Sorteio: ' + nomeCorToastHtml(
+        nomeDoJogador(view, ev.starterId),
+        corDoJogador(view, ev.starterId)) + ' começa!', ms);
+    } else if (ev.kind === 'novaRodada') {
+      toastHtml('Rodada ' + ev.round + ': ' + nomeCorToastHtml(
+        nomeDoJogador(view, ev.starterId),
+        corDoJogador(view, ev.starterId)) + ' abre.', ms);
+    } else if (ev.kind === 'play') {
+      if (efeitos.estouro && ev.estouradas) {
+        animarEstouro(ev.estouradas);
+      }
+      if (efeitos.insuperavel) {
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) + ' jogou ' +
+          esc(formacaoEventoTexto(ev.formacao)) +
+          ' — formação insuperável, ganhou a disputa!' +
+          (view.currentId === view.youId
+            ? ' Você passa.' : ''), 3600);
+      } else if (ev.superouId && ev.actorId !== view.youId) {
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) + ' superou a formação de ' +
+          nomeCorToastHtml(nomeDoJogador(view, ev.superouId),
+            corDoJogador(view, ev.superouId)) + '.', ms);
+      } else if (!ev.vitoria && ev.actorId !== view.youId) {
+        /* abertura sem superado não tem toast na sala real (a
+           formação aparece ao vivo); no replay o aviso diz quem
+           jogou o quê, senão o passo é só a carta no centro */
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) + ' jogou ' +
+          esc(formacaoEventoTexto(ev.formacao)) + '.', ms);
+      }
+      if (ev.vitoria && ev.actorId !== view.youId &&
+          view.phase !== 'matchEnd') {
+        toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+          corDoJogador(view, ev.actorId)) +
+          ' ficou sem Pipoca dentro e venceu a rodada!', ms);
+      }
+    } else if (ev.kind === 'pass' && ev.actorId !== view.youId) {
+      /* o voo pra fora (se o dono é quem revê) foi capturado
+         antes do redesenho do passo, como na sala real */
+      toastHtml(nomeCorToastHtml(nomeDoJogador(view, ev.actorId),
+        corDoJogador(view, ev.actorId)) + ' passou.', ms);
+    }
+  }
+  function executarPassoReplayTeste() {
+    var replay = ui.teste && ui.teste.replay;
+    if (!replay) return;
+    if (replay.indice >= replay.fila.length) {
+      concluirReplayTeste(false);
+      return;
+    }
+    var item = replay.fila[replay.indice];
+    var efeitos = efeitosReplayTeste(item, replay.jogadorId);
+    /* passe que devolve a formação pro dono: captura os clones
+       do centro AINDA desenhado (passo anterior ou mesa de quem
+       estava na tela — o centro é o mesmo) antes de redesenhar
+       o passo, igual ao anunciarEvento da sala real */
+    if (efeitos.vooFora) animarFormacaoPraFora();
+    ui.view = viewFor(item.estado, replay.jogadorId, presenceMap());
+    ui.state = item.estado;
+    if (efeitos.estouro) {
+      /* borda laranja nas que voltaram pra dentro, contando do
+         replay (não do momento em que a ação aconteceu) */
+      ui.voltouSeq = -1;
+      registrarVoltou(item.estado, { kind: 'action' });
+    }
+    atualizarFaixaReplayTeste();
+    render();
+    var reduzido = !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var duracao = duracaoReplayTeste(item, replay.jogadorId,
+      reduzido);
+    anunciarReplayTeste(item, ui.view, duracao);
+    function avancar() {
+      if (!ui.teste || ui.teste.replay !== replay) return;
+      replay.timer = null;
+      ui.teste.visto[replay.jogadorId] = item.seq;
+      replay.indice += 1;
+      executarPassoReplayTeste();
+    }
+    if (duracao == null) {
+      /* vencedor: espera o toque que fecha a animação, como na
+         sala real; só então o replay continua/termina */
+      (function esperarVencedor() {
+        if (!ui.teste || ui.teste.replay !== replay) return;
+        if (!ui.vencedorEl) { avancar(); return; }
+        replay.timer = setTimeout(esperarVencedor, 200);
+      })();
+    } else {
+      replay.timer = setTimeout(avancar, duracao);
+    }
+  }
+  function concluirReplayTeste(pulou) {
+    var replay = ui.teste && ui.teste.replay;
+    if (!replay) return;
+    if (replay.timer) clearTimeout(replay.timer);
+    ui.teste.replay = null;
+    removerFaixaReplayTeste();
+    if (pulou) {
+      esconderEstouro();
+      fecharVencedor();
+      limparVooForaTeste();
+      $toast.classList.remove('show');
+    }
+    if (!ui.peer || !ui.peer.state) return;
+    ui.teste.visto[replay.jogadorId] = ui.peer.state.seq;
+    ui.ultimoEventoSeq = ui.peer.state.seq;
+    ui.teste.historico = podarHistoricoTeste(
+      ui.teste.historico, ui.teste.visto,
+      ui.peer.state.players.map(function (pl) { return pl.id; }));
+    ui.vezAtiva = false;
+    ui.vezDesde = 0;
+    refreshView();
+    if (pulou && ui.view &&
+        (ui.view.phase === 'roundEnd' ||
+         ui.view.phase === 'matchEnd')) {
+      /* pulou a fila: sem som de fim de rodada atrasado */
+      ui.fimRodadaChave = ui.view.phase + ':' + ui.view.round +
+        ':' + ui.view.roundWinnerId;
+    }
+    render();
+    /* trinca de 16 esperando quem entrou: se o replay mostrou
+       a apresentação inteira, a escolha do passe abre já; se
+       pulou, a apresentação de 3s roda agora, como na troca
+       sem replay */
+    if (ui.view && ativaInsuperavel(ui.view) &&
+        minhaVez(ui.view)) {
+      if (!pulou) {
+        ui.insuperavelChave = chaveInsuperavel(ui.view);
+        ui.insuperavelAte = 0;
+        ui.insuperavelAbriu = '';
+        terminarApresentacaoInsuperavel();
+      } else if (!apresentandoInsuperavel(ui.view)) {
+        terminarApresentacaoInsuperavel();
+      }
     }
   }
   /* cor que vale ao criar/entrar: a escolhida manualmente, senão o
@@ -2910,6 +3264,7 @@
     return map;
   }
   function refreshView() {
+    if (replayTesteAtivo()) return; /* passo do replay manda */
     if (ui.peer && ui.peer.state && ui.myId &&
         findPlayer(ui.peer.state, ui.myId)) {
       ui.state = ui.peer.state;
@@ -2997,12 +3352,23 @@
           ' entrou na sala!');
       }
     }
+    if (ui.teste && cause.kind === 'action') {
+      /* v85: guarda a ação pública pra replay nas outras telas;
+         quem está na tela viu ao vivo */
+      registrarHistoricoTeste(ui.teste.historico, state,
+        cause.actor);
+      ui.teste.visto[ui.myId] = state.seq;
+      ui.teste.historico = podarHistoricoTeste(
+        ui.teste.historico, ui.teste.visto,
+        state.players.map(function (pl) { return pl.id; }));
+    }
     registrarVoltou(state, cause);
     anunciarEvento(state, cause);
     persistGame();
     if (ui.view) render();
   }
   function doAction(action) {
+    if (replayTesteAtivo()) return false;
     if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
       toast('Ainda sincronizando com a sala…');
       return false;
@@ -5188,7 +5554,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=84')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=85')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5565,6 +5931,7 @@
       Date.now() < ui.insuperavelAte;
   }
   function prepararInsuperavel(view) {
+    if (replayTesteAtivo()) return;
     if (!ativaInsuperavel(view)) {
       ui.insuperavelChave = '';
       ui.insuperavelAte = 0;
@@ -5585,6 +5952,7 @@
     setTimeout(terminarApresentacaoInsuperavel, 3050);
   }
   function terminarApresentacaoInsuperavel() {
+    if (replayTesteAtivo()) return;
     var view = ui.view;
     if (!ativaInsuperavel(view)) return;
     if (Date.now() < ui.insuperavelAte) {
@@ -5619,7 +5987,15 @@
          nome longo não cortar o PASSAR A VEZ. A Rodada mora
          num dentinho abaixo do cabeçalho (v51). Delay
          negativo retoma a fase do pisca no redesenho. */
-      if (view.currentId === view.youId) {
+      if (replayTesteAtivo()) {
+        /* a vez só aparece depois da fila: durante o replay a
+           linha mostra de quem é a ação sendo revista */
+        var evReplay = view.lastEvent;
+        var atorReplay = evReplay &&
+          (evReplay.actorId || evReplay.starterId);
+        vez = atorReplay
+          ? nomeIdHtml(view, atorReplay) : '';
+      } else if (view.currentId === view.youId) {
         var atraso = ui.vezDesde
           ? -(((Date.now() - ui.vezDesde) % 1800) / 1000) : 0;
         vez = '<span class="sua-vez" style="animation-delay:' +
@@ -5634,7 +6010,7 @@
        desabilitado — nunca espaço invisível (v39/v45) */
     var imgPassar = '<img class="botao-img" src="' +
       BOTAO_PASSAR_VEZ_IMG + '" alt="" draggable="false">';
-    var passar = minhaVez(view)
+    var passar = minhaVez(view) && !replayTesteAtivo()
       ? '<button type="button" class="botao passar topo' +
         (ativaInsuperavel(view) ? ' piscando' : '') + '" ' +
         'data-action="passar" aria-label="Passar a vez"' +
@@ -5650,10 +6026,12 @@
   }
   function formacaoAtivaHtml(view) {
     if (!view.active) {
-      var abre = view.currentId === view.youId
-        ? 'Nova disputa — você abre a formação'
-        : 'Nova disputa — ' + nomeIdHtml(view, view.currentId) +
-          ' abre a formação';
+      var abre = replayTesteAtivo()
+        ? 'Nova disputa'
+        : view.currentId === view.youId
+          ? 'Nova disputa — você abre a formação'
+          : 'Nova disputa — ' + nomeIdHtml(view, view.currentId) +
+            ' abre a formação';
       return '<section class="centro"><div class="centro-cartas-wrap">' +
         '<div class="centro-cartas">' +
         '<div class="centro-vazio">' + abre + '</div></div>' +
@@ -5689,6 +6067,7 @@
   /* esperando (ou formação insuperável): nada fica na frente;
      a seleção volta pra mão com brilho, sem sumir */
   function normalizarSelecao(view) {
+    if (replayTesteAtivo()) return;
     if (!view || !minhaVez(view) || ativaInsuperavel(view)) {
       ui.selecionadas.forEach(function (s) { s.frente = false; });
     }
@@ -5866,6 +6245,7 @@
   }
   function declararPopupHtml(view) {
     if (!view || view.phase !== 'playing' || !view.you ||
+        replayTesteAtivo() ||
         !minhaVez(view) || ativaInsuperavel(view)) return '';
     var cartas = sincronizarDeclarar(view);
     if (!cartas.length || !ui.declararAtualUid) return '';
@@ -5912,6 +6292,11 @@
       '</div></section>';
   }
   function escolhidasHtml(view) {
+    if (replayTesteAtivo()) {
+      return '<section class="escolhidas-wrap" aria-hidden="true">' +
+        '<div class="escolhidas"><div class="escolhidas-vazio">' +
+        '</div></div></section>';
+    }
     if (!minhaVez(view)) return '';
     var dentro = {};
     view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
@@ -6006,6 +6391,7 @@
      escolhida da frente sai daqui e o leque fecha, sem
      parecer que existe outra carta igual embaixo */
   function lequeCartas(view) {
+    if (replayTesteAtivo()) return view.you.dentro.slice();
     var frente = {};
     selecionadasFrente().forEach(function (s) {
       frente[s.uid] = true;
@@ -6015,6 +6401,7 @@
     });
   }
   function estaSelecionada(uid) {
+    if (replayTesteAtivo()) return false;
     return ui.selecionadas.some(function (s) { return s.uid === uid; });
   }
   function voltouClasse(uid) {
@@ -6232,7 +6619,7 @@
           '<p class="legenda">Aguardando ' +
           nomeIdHtml(view, vencedor) +
           ' iniciar a nova rodada</p>') +
-        (souVencedor
+        (souVencedor && !replayTesteAtivo()
           ? '<button type="button" class="botao grande" ' +
             'data-action="proxima-rodada">Nova rodada</button>'
           : '') +
@@ -6245,8 +6632,9 @@
         ' venceu a partida!</p>' +
         '<p class="legenda">Duas rodadas vencidas — a Panela é ' +
         'dele(a).</p>' +
-        '<button type="button" class="botao grande" ' +
-        'data-action="nova-partida">Nova partida</button>' +
+        (replayTesteAtivo() ? ''
+          : '<button type="button" class="botao grande" ' +
+            'data-action="nova-partida">Nova partida</button>') +
         '</section>';
     }
     return '';
@@ -6256,7 +6644,9 @@
      Fica só o aviso que explica por que NÃO dá pra jogar. O <p>
      vazio mantém a altura, pra mesa não pular quando o aviso vem. */
   function statusHtml(view) {
-    if (!minhaVez(view)) return '<p class="acoes-dica"></p>';
+    if (replayTesteAtivo() || !minhaVez(view)) {
+      return '<p class="acoes-dica"></p>';
+    }
     var f = selecaoFormacao(view);
     var ativa = formacaoAtiva(view);
     /* montando a formação (v67): com 1–2 cartas escolhidas e
@@ -6426,6 +6816,7 @@
     el.classList.add('brilhando');
   }
   function atualizarVez() {
+    if (replayTesteAtivo()) return;
     var ativa = !!(ui.role && ui.view && minhaVez(ui.view));
     if (ativa === ui.vezAtiva) return;
     ui.vezAtiva = ativa;
@@ -6742,6 +7133,7 @@
     } catch (e) { /* ok */ }
   }
   function voltarAoInicio() {
+    cancelarReplayTeste();
     var eraTeste = !!ui.teste;
     var convitePendente = ui.pendingInvite;
     ui.retomandoSalva = false;
@@ -7834,7 +8226,8 @@
   document.addEventListener('pointerdown', function (ev) {
     /* reaberta sem mudar não some sozinha, mas tocar fora
        confirma o valor que já estava (prévia v71) */
-    if ((!ui.declararMexeu && !ui.declararReabertaSemMudar) ||
+    if (replayTesteAtivo() ||
+        (!ui.declararMexeu && !ui.declararReabertaSemMudar) ||
         !ev.target.closest) return;
     if (ev.target.closest('.declarar-popup') ||
         ev.target.closest('.escolhidas .carta.escolhida')) return;
@@ -7858,6 +8251,9 @@
     var el = ev.target.closest ? ev.target.closest('[data-action]') : null;
     if (!el) return;
     var action = el.getAttribute('data-action');
+    if (replayTesteAtivo() && action !== 'teste-replay-pular') {
+      return;
+    }
     if (el.hasAttribute('data-exige-nome') && !nomePreenchido()) {
       avisarFaltaNome();
       return;
@@ -7906,6 +8302,7 @@
         abrirPopupEntrar(); /* volta ao código, preservado */
         break;
       case 'teste-abrir-trocar': abrirTrocarTelaTeste(); break;
+      case 'teste-replay-pular': concluirReplayTeste(true); break;
       case 'teste-trocar-tela':
         trocarTelaTeste(el.getAttribute('data-id'));
         break;
