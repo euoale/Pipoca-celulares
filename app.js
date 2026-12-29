@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 78;
+  var VERSAO_ATUAL = 79;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1789,7 +1789,8 @@
     })(),
     qrAberto: false,     // QR Code do convite (sala/pop-up)
     conviteAberto: false,
-    selecionadas: [],    // [{uid, declared}] escolhidas na área da frente
+    selecionadas: [],    // [{uid, declared, frente}] selecionadas;
+                         // frente=true é a opção lá em cima (v79)
     declararAtualUid: null, // carta declarando agora, uma por vez (v69)
     declararConfirmadas: {}, // uid -> valor já confirmado (selo vale N)
     declararMexeu: false, // mexeu no valor: qualquer toque confirma
@@ -4151,9 +4152,13 @@
          '— a selecionada sobe um pouco e fica com <strong>brilho ' +
          'nas bordas</strong>, também esperando a vez.',
        '<strong>Arraste as selecionadas juntas pra cima</strong> ' +
-         'pra jogar, ou toque no <strong>JOGAR</strong> ao lado das ' +
-         'escolhidas; ele só acende se a formação superar a da mesa.',
-       'Toque numa selecionada pra desmarcar; arraste uma escolhida ' +
+         'pra virarem a opção na frente — elas <strong>saem da ' +
+         'mão</strong>, sem ficar outra igual embaixo. Toque no ' +
+         '<strong>JOGAR</strong> ao lado das escolhidas; ele só ' +
+         'acende se a formação superar a da mesa.',
+       'Toque numa selecionada pra desmarcar; toque numa ' +
+         'escolhida pra ela voltar pra mão (a de declarar ' +
+         'reabre a declaração), ou arraste uma escolhida ' +
          'pra baixo pra desistir dela.']) +
     passo(
       '<span class="tela-leque">' +
@@ -4593,7 +4598,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=78')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=79')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5118,10 +5123,24 @@
         : '') +
       '</section>';
   }
-  /* seleção atual -> formação (ou null) e se pode jogar */
+  /* v79 (prévia aprovada): selecionada na mão é uma coisa;
+     escolhida na frente, outra. Só a da frente forma a opção
+     da jogada — e ela não continua representada na mão. */
+  function selecionadasFrente() {
+    return ui.selecionadas.filter(function (s) { return s.frente; });
+  }
+  /* esperando (ou formação insuperável): nada fica na frente;
+     a seleção volta pra mão com brilho, sem sumir */
+  function normalizarSelecao(view) {
+    if (!view || !minhaVez(view) || ativaInsuperavel(view)) {
+      ui.selecionadas.forEach(function (s) { s.frente = false; });
+    }
+  }
+  /* opção da frente -> formação (ou null) e se pode jogar */
   function selecaoFormacao(view) {
-    if (!ui.selecionadas.length) return null;
-    var declarados = ui.selecionadas.map(function (s) {
+    var frente = selecionadasFrente();
+    if (!frente.length) return null;
+    var declarados = frente.map(function (s) {
       return s.declared;
     });
     if (declarados.some(function (d) { return d == null; })) return null;
@@ -5130,8 +5149,9 @@
   /* a seleção usa TODAS as cartas de dentro? Apresentar esvazia
      a Panela e vence a rodada — libera a abertura com Escalada */
   function selecaoEsvazia(view) {
-    return !!(view && view.you && ui.selecionadas.length &&
-      ui.selecionadas.length === view.you.dentro.length);
+    var frente = selecionadasFrente();
+    return !!(view && view.you && frente.length &&
+      frente.length === view.you.dentro.length);
   }
   function podeJogar(view) {
     if (!view || view.phase !== 'playing' ||
@@ -5179,7 +5199,7 @@
   function cartasDeclararEscolhidas(view) {
     var dentro = {};
     view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
-    return ui.selecionadas.map(function (sel, ordem) {
+    return selecionadasFrente().map(function (sel, ordem) {
       return { sel: sel, carta: dentro[sel.uid], ordem: ordem };
     }).filter(function (c) {
       return c.carta && nivelCarta(c.carta) >= 3;
@@ -5338,7 +5358,7 @@
     if (!minhaVez(view)) return '';
     var dentro = {};
     view.you.dentro.forEach(function (c) { dentro[c.uid] = c; });
-    var cartas = ui.selecionadas.filter(function (s) {
+    var cartas = selecionadasFrente().filter(function (s) {
       return dentro[s.uid];
     });
     var miolo = cartas.length
@@ -5378,7 +5398,7 @@
        a fase sem reiniciar nem repetir piscada. */
     var jogavel = minhaVez(view) && cartas.length && podeJogar(view);
     var assinatura = jogavel
-      ? ui.selecionadas.map(function (x) {
+      ? cartas.map(function (x) {
           return x.uid + ':' + x.declared;
         }).join('|') + '#' + (view.active
           ? view.active.cards.map(function (c) {
@@ -5425,11 +5445,17 @@
       'px)) translateY(' + (-sobe).toFixed(1) + 'px) rotate(' +
       ang.toFixed(1) + 'deg)' + (selecionada ? ' scale(1.04)' : '');
   }
-  /* v78: a selecionada continua na mão, levantada e com
-     brilho nas bordas (prévia aprovada); a área da frente
-     segue mostrando as escolhidas e o JOGAR na sua vez */
+  /* v79: o leque mostra só quem ainda está na mão — a
+     escolhida da frente sai daqui e o leque fecha, sem
+     parecer que existe outra carta igual embaixo */
   function lequeCartas(view) {
-    return view.you.dentro.slice();
+    var frente = {};
+    selecionadasFrente().forEach(function (s) {
+      frente[s.uid] = true;
+    });
+    return view.you.dentro.filter(function (c) {
+      return !frente[c.uid];
+    });
   }
   function estaSelecionada(uid) {
     return ui.selecionadas.some(function (s) { return s.uid === uid; });
@@ -5451,7 +5477,10 @@
               ((sel ? 30 : 10) + i) + '"'
           });
         }).join('')
-      : '<p class="mao-vazia no-leque">Nenhuma Pipoca dentro.</p>';
+      : (view.you.dentro.length
+          ? '' /* todas na frente: mão vazia, sem frase nova */
+          : '<p class="mao-vazia no-leque">Nenhuma Pipoca ' +
+            'dentro.</p>');
     /* cartas de fora em leque bem fechado ATRÁS da Panela */
     var fora = view.you.fora;
     var nFora = fora.length;
@@ -5680,8 +5709,9 @@
        par de 16 e depois subir os outros dois 15). O aviso
        só sai com a seleção completa: 3 cartas ou todas as
        de dentro. */
-    var selecaoCompleta = ui.selecionadas.length >= 3 ||
-      ui.selecionadas.length >= view.you.dentro.length;
+    var frente = selecionadasFrente();
+    var selecaoCompleta = frente.length >= 3 ||
+      frente.length >= view.you.dentro.length;
     var dica = '';
     if (ativaInsuperavel(view)) {
       var opcoesPassar = view.passOptions || { tipo: 'nada' };
@@ -5698,8 +5728,8 @@
             : 'Você passa sem trazer carta.';
     } else if (!view.you.dentro.length) {
       dica = 'Sem Pipoca dentro: você só pode passar.';
-    } else if (selecaoCompleta && ui.selecionadas.length && !f &&
-        !ui.selecionadas.some(function (s) {
+    } else if (selecaoCompleta && frente.length && !f &&
+        !frente.some(function (s) {
           return s.declared == null;
         })) {
       /* falta declarar/confirmar não é frase daqui: o popup
@@ -5853,6 +5883,7 @@
     document.body.classList.add('na-mesa');
     ultimaMedidaMesa = chaveMedidaTela(ajustarTelaVisivel());
     var view = ui.view;
+    normalizarSelecao(view);
     prepararInsuperavel(view);
     atualizarFimRodada();
     atualizarVez();
@@ -6204,14 +6235,18 @@
   function devolverEscolhidas() {
     ui.selecionadas = [];
   }
-  function escolherCarta(uid, avisar) {
+  function escolherCarta(uid, avisar, frente) {
     var view = ui.view;
     if (!view || view.phase !== 'playing' ||
         ativaInsuperavel(view)) {
       return false;
     }
-    if (ui.selecionadas.some(function (s) { return s.uid === uid; })) {
-      return false;
+    var existente = ui.selecionadas.filter(function (s) {
+      return s.uid === uid;
+    })[0];
+    if (existente) {
+      if (frente) existente.frente = true;
+      return !!frente;
     }
     if (ui.selecionadas.length >= 3) {
       if (avisar !== false) toast('No máximo 3 cartas');
@@ -6221,7 +6256,8 @@
       return c.uid === uid;
     })[0];
     if (!carta) return false;
-    ui.selecionadas.push({ uid: uid, declared: fixedValue(carta) });
+    ui.selecionadas.push({ uid: uid, declared: fixedValue(carta),
+      frente: !!frente });
     limparVoltou();
     return true;
   }
@@ -6274,15 +6310,17 @@
     var flutuante = document.querySelector('.carta.em-evidencia');
     if (!uid || !flutuante) { ui.evidenciaUid = null; render(); return; }
     if (escolher && (!minhaVez(ui.view) ||
-        ui.selecionadas.length >= 3)) {
-      if (ui.selecionadas.length >= 3) toast('No máximo 3 cartas');
+        (ui.selecionadas.length >= 3 && !estaSelecionada(uid)))) {
+      if (ui.selecionadas.length >= 3 && !estaSelecionada(uid)) {
+        toast('No máximo 3 cartas');
+      }
       escolher = false;
     }
     var v = cloneVoando(flutuante);
     if (escolher) v.clone.classList.add('selecionada');
     ui.evidenciaUid = null;
     ui.animando = true;
-    if (escolher) escolherCarta(uid);
+    if (escolher) escolherCarta(uid, true, true);
     render();
     voarClone(v.clone, escolher ? elEscolhida(uid) : elDoLeque(uid));
   }
@@ -6309,7 +6347,16 @@
     novoIndiceLeque = Math.max(0,
       Math.min(leque.length, novoIndiceLeque));
     leque.splice(novoIndiceLeque, 0, uid);
-    var ordem = leque;
+    /* escolhidas da frente não estão no leque, mas guardam o
+       lugar delas na mão: reordenar mexe só nas vagas visíveis */
+    var frente = {};
+    selecionadasFrente().forEach(function (s) {
+      frente[s.uid] = true;
+    });
+    var vaga = 0;
+    var ordem = view.you.dentro.map(function (c) {
+      return frente[c.uid] ? c.uid : leque[vaga++];
+    });
     var atual = view.you.dentro.map(function (c) { return c.uid; });
     if (ordem.join(',') === atual.join(',')) { render(); return; }
     doAction({ type: 'reorder', dentro: ordem });
@@ -6317,7 +6364,7 @@
 
   function jogarSelecao() {
     if (!podeJogar(ui.view)) return false;
-    var cartas = ui.selecionadas.map(function (s) {
+    var cartas = selecionadasFrente().map(function (s) {
       return { uid: s.uid, declared: s.declared };
     });
     ui.selecionadas = [];
@@ -6326,14 +6373,16 @@
     doAction({ type: 'play', cards: cartas });
     return true;
   }
-  /* arrastar no leque (v78, prévia aprovada): deslizar sobre a
-     mão seleciona por onde o dedo passa (até 3, também
-     esperando); a selecionada sobe com brilho nas bordas;
-     arrastar pra cima leva as selecionadas juntas e, soltando
-     em cima na sua vez com formação que supera, joga — soltando
-     antes ou esperando, elas voltam. Sem frase nem tracejado
-     novo. Reordenar continua: segurar a carta e arrastar de
-     lado, com o contorno vazio de destino de sempre. */
+  /* arrastar no leque (v78+v79, prévias aprovadas): deslizar
+     sobre a mão seleciona por onde o dedo passa (até 3 no
+     total, também esperando); a selecionada sobe com brilho
+     nas bordas e continua na mão. Arrastar pra cima leva as
+     selecionadas juntas e, soltando em cima na sua vez, elas
+     viram a opção na frente e somem da mão — sem duplicar;
+     soltando antes ou esperando, voltam pra mão mantendo a
+     seleção. Sem frase nem tracejado novo. Reordenar
+     continua: segurar a carta e arrastar de lado, com o
+     contorno vazio de destino de sempre. */
   var arrasto = null;
   function alvoDoArrasto(centroX) {
     var n = lequeCartas(ui.view).length;
@@ -6429,7 +6478,9 @@
   }
   function prepararArrastoConjunto(a) {
     var leque = lequeCartas(ui.view);
-    a.conjunto = ui.selecionadas.map(function (s) {
+    a.conjunto = ui.selecionadas.filter(function (s) {
+      return !s.frente;
+    }).map(function (s) {
       var el = elDoLeque(s.uid);
       if (!el) return null;
       el.classList.add('selecionada-mao');
@@ -6554,7 +6605,8 @@
       a.el.style.transform = 'rotate(' +
         Math.max(-6, Math.min(6, a.mx * 0.03)) + 'deg) scale(1.05)';
       a.el.classList.toggle('vai-escolher',
-        a.my < -55 && ui.selecionadas.length < 3);
+        a.my < -55 && (ui.selecionadas.length < 3 ||
+          estaSelecionada(a.uid)));
       return;
     }
     a.el.style.transform = 'rotate(-2deg) scale(1.03)';
@@ -6587,15 +6639,22 @@
       return;
     }
     if (a.modo === 'conjunto') {
-      /* soltou em cima na sua vez e supera: joga o conjunto;
-         antes disso, esperando ou sem superar: volta pra mão
-         mantendo a seleção (prévia aprovada) */
-      if (!(soltou && a.my < -95 && jogarSelecao())) render();
+      /* soltou em cima na sua vez: o conjunto vira a opção na
+         frente e sai da mão (v79); antes disso ou esperando,
+         volta pra mão mantendo a seleção */
+      if (soltou && a.my < -95 && minhaVez(ui.view) &&
+          !ativaInsuperavel(ui.view)) {
+        ui.selecionadas.forEach(function (sel) {
+          sel.frente = true;
+        });
+      }
+      render();
       if (a.passouDoMaximo) toast('No máximo 3 cartas');
       return;
     }
     var escolher = soltou && a.modo === 'escolher' && a.my < -55 &&
-      !ativaInsuperavel(ui.view) && ui.selecionadas.length < 3;
+      !ativaInsuperavel(ui.view) &&
+      (ui.selecionadas.length < 3 || estaSelecionada(a.uid));
     if (soltou && a.modo === 'escolher' && a.my < -55 && !escolher) {
       toast('No máximo 3 cartas');
     }
@@ -6603,7 +6662,7 @@
     if (escolher) v.clone.classList.add('selecionada');
     ui.animando = true;
     if (escolher) {
-      escolherCarta(a.uid);
+      escolherCarta(a.uid, true, true);
       render();
       voarClone(v.clone, elEscolhida(a.uid));
     } else if (soltou && a.modo === 'reordenar' &&
@@ -6702,7 +6761,10 @@
     a.el.style.transform = 'none';
   }
 
-  /* carta escolhida lá em cima: arrastar pra baixo desiste */
+  /* carta escolhida lá em cima: tocar volta pra mão (v79,
+     prévia aprovada; carta de declarar reabre a declaração),
+     arrastar pra baixo desiste e arrastar o conjunto pra
+     cima joga */
   var arrastoEsc = null;
   function iniciarArrastoEscolhida(ev, el) {
     if (!ui.view || !minhaVez(ui.view) || ui.animando ||
@@ -6782,7 +6844,7 @@
     var a = encerrarArrastoEscolhida();
     if (a.dy < -95 && jogarSelecao()) {
       return;
-    } else if (a.dy > 55) {
+    } else if (a.dy > 55 || Math.hypot(a.dx, a.dy) < 10) {
       var v = cloneVoando(a.el);
       ui.selecionadas = ui.selecionadas.filter(function (s) {
         return s.uid !== a.uid;
