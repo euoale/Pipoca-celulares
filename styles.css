@@ -885,8 +885,11 @@ html[data-tema="claro"] .carta.selecionada {
    das demais como sempre */
 .mao-leque-wrap.arrastando-frente { z-index: 63; }
 .mao-leque { position: absolute; inset: 0; }
-/* v102: cartas iniciais desdobrando (só visual, sem som) */
-.mao-leque { perspective: 900px; }
+/* v102/v113: cartas iniciais desdobrando (só visual, sem
+   som) — a perspectiva só durante o desdobramento: ela faz
+   da mão a referência dos elementos fixos, e a carta
+   arrastada (fixed) nascia deslocada pra baixo da Panela */
+.mao-leque.desdobrando-inicial { perspective: 900px; }
 .mao-leque.desdobrando-inicial .carta.na-mao { pointer-events: none; }
 .mao-leque .carta.na-mao {
   position: absolute; left: 50%; bottom: 10px;

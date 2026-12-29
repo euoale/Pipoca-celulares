@@ -621,3 +621,7 @@ privacidade do detalhe do passe).
 - **Arrasto não desce pra baixo da Panela** (versão 112):
   segurar e arrastar pra cima não joga mais a carta lá pra
   baixo; puxar pra baixo só levanta um pouco. Sem push.
+- **Arrasto no lugar certo** (versão 113): a perspectiva
+  do desdobramento inicial deslocava a carta arrastada pra
+  baixo da Panela; agora ela só existe durante o efeito.
+  Sem push.
