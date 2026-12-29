@@ -350,6 +350,19 @@ revelar; v85: replay ao trocar de tela — fila por jogador,
 efeitos/durações por perspectiva, poda do histórico e
 privacidade do detalhe do passe).
 
+- **Reposicionar natural** (versão 87): soltar grava a vaga
+  escolhida — grupo da mão (puxar pra baixo/de lado), grupo
+  erguido e deslocado de lado, carta única erguida e carta
+  ampliada/em evidência arrastada de lado descem na nova
+  posição, sem voltar pra origem. Cartas da frente arrastadas
+  pra baixo voltam **juntas, na ordem da frente, pra vaga do
+  dedo** (toque continua devolvendo só a tocada; declarar
+  reabre no toque e arrasta o grupo no arrasto). A mão abre
+  espaço animada com tracejado por carta, a área da formação
+  só acende com o arraste sobre ela e o grupo desce voando
+  pra vaga. Sem frase nova; claro/escuro coerentes. NÃO
+  publicada ainda (sem push).
+
 ## Limites conhecidos (v21)
 
 - Sem teste em aparelhos reais da v21: leque/gestos/Panela no celular,
