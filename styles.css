@@ -890,6 +890,10 @@ html[data-tema="claro"] .carta.selecionada {
 }
 /* carta que acabou de voltar de fora: borda laranja escuro
    luminosa por 30 segundos (≠ dourada de escolhida) */
+/* v101: vencida minha ainda descendo/evoluindo — a real
+   espera escondida na vaga (mão com espaço aberto) até a
+   mesma carta pousar; nada de outra igual já na mão */
+.mao-leque .carta.na-mao.aguardando-volta { visibility: hidden; }
 .mao-leque .carta.na-mao.voltou,
 .carta.em-evidencia.voltou {
   box-shadow: 0 0 0 4px #c2410c, 0 0 18px 4px rgba(234, 88, 12, .75),

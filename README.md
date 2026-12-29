@@ -553,3 +553,16 @@ privacidade do detalhe do passe).
   cobertura em leque de 11 graus, tempo mínimo sobreposta,
   abertura, vitória da rodada, movimento reduzido e arrasto
   em andamento intactos. Como mexer atualizado. Sem push.
+- **Desce, evolui, desce pra mão** (versão 101, prévia
+  preview-vencida-evolui-desce-mao aprovada; vídeo dele: a
+  vencida sumia no meio e a evoluída já estava na mão): a
+  superada desce ao meio, para ali e evolui clareando sem
+  desaparecer — na tela do dono vira o nível novo no auge
+  do impulso — e só então a mesma carta desce de novo: pra
+  mão do dono, que abre espaço deslizando e recebe ela na
+  vaga (a real fica escondida até o pouso, sem duplicar e
+  sem Evoluiu/Estourou por cima), ou saindo por baixo, em
+  direção ao adversário, na tela de quem espera/venceu.
+  Vencedora sobe pro centro enquanto ela desce. Replay da
+  sala teste reproduz (passos alongados). Como mexer
+  atualizado. Sem push.
