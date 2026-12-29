@@ -386,3 +386,4 @@ revelar).
   salva antiga com esse código ganha um código novo ao
   retomar). Não aparece no Como jogar. Claro/escuro coerentes.
   NÃO publicada ainda (sem push).
+- **Caret do código + título da sala de teste** (versão 84): no iOS o caret azul aparecia fora do campo do código no popup "Entrar numa sala" — com o código focado, o véu perde o backdrop-filter (fundo escurece um pouco para compensar). Títulos de teste: "Sala teste". Só interface.

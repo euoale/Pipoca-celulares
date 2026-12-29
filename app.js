@@ -1267,7 +1267,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 83;
+  var VERSAO_ATUAL = 84;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2520,7 +2520,7 @@
           '</div>';
       }).join('');
     openModal('<div class="teste-config" role="dialog" ' +
-      'aria-label="Teste"><h2>Teste</h2>' +
+      'aria-label="Sala teste"><h2>Sala teste</h2>' +
       '<div class="teste-quantidades">' + quantidades + '</div>' +
       nomes +
       '<button type="button" class="botao grande comecar" ' +
@@ -2611,7 +2611,7 @@
           ? '<span class="vez-marca">vez</span>' : '') +
         '</button>';
     }).join('');
-    openModal('<h2>Teste</h2><div class="teste-telas">' + linhas +
+    openModal('<h2>Sala teste</h2><div class="teste-telas">' + linhas +
       '</div><button type="button" class="botao fantasma" ' +
       'data-action="fechar-modal">Fechar</button>');
   }
@@ -5188,7 +5188,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=83')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=84')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);

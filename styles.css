@@ -1322,6 +1322,17 @@ html[data-tema="claro"] .carta.selecionada {
 html[data-tema="claro"] .modal.modal-entrar {
   background: rgba(92, 46, 4, .45);
 }
+/* v84: com o código focado, sem backdrop-filter no véu
+   (ancestral do campo) — no iOS ele deslocava o caret azul
+   para fora do campo; o fundo escurece um pouco para
+   compensar a falta do borrão enquanto digita */
+.modal.modal-entrar:focus-within {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: rgba(20, 10, 2, .72);
+}
+html[data-tema="claro"] .modal.modal-entrar:focus-within {
+  background: rgba(92, 46, 4, .55);
+}
 .modal-entrar .modal-caixa {
   width: 100%; max-width: calc(340px * var(--esc));
   /* margin: 0 desfaz o margin:auto vertical do .modal-caixa
