@@ -1064,6 +1064,24 @@
     }
     return state;
   }
+  /* Troca de tela por toque (v94): cada toque na bolinha de
+     cores avança direto pro próximo jogador, em ciclo na
+     ordem da configuração — com 2 alterna, com 4/6 avança um
+     por toque e volta ao início. Sem popup de escolha: quem
+     chama dispara o mesmo trocarTelaTeste (seleção guardada
+     + replay) que a escolha no popup disparava. */
+  function proximaTelaTeste(jogadores, atualId) {
+    if (!Array.isArray(jogadores) || jogadores.length < 2) {
+      return null;
+    }
+    for (var i = 0; i < jogadores.length; i++) {
+      if (jogadores[i] && jogadores[i].id === atualId) {
+        var proximo = jogadores[(i + 1) % jogadores.length];
+        return proximo ? proximo.id : null;
+      }
+    }
+    return null;
+  }
   /* Replay da sala de teste (v85): enquanto uma tela não está
      sendo vista, as ações públicas dos outros (jogar, passar,
      sorteio, nova rodada) ficam guardadas com uma foto do
@@ -1378,7 +1396,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 93;
+  var VERSAO_ATUAL = 94;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1950,6 +1968,7 @@
     normalizeRoomCode: normalizeRoomCode,
     randomRoomCode: randomRoomCode, roomCodeTopic: roomCodeTopic,
     ehCodigoTeste: ehCodigoTeste, criarEstadoTeste: criarEstadoTeste,
+    proximaTelaTeste: proximaTelaTeste,
     eventoReplayTeste: eventoReplayTeste,
     registrarHistoricoTeste: registrarHistoricoTeste,
     replayPendenteTeste: replayPendenteTeste,
@@ -2610,8 +2629,10 @@
      partida LOCAL com o motor de verdade (Escalada como está
      configurada na inicial) e um peer sem rede: send vazio,
      sem MQTT, sem persistGame (guardado), sem tocar na partida
-     salva nem nas configurações. Na mesa, o botãozinho de cores
-     no topo troca de quem é a tela (myId do peer local): nome,
+     salva nem nas configurações. Na mesa, cada toque no
+     botãozinho de cores no topo avança direto pra tela do
+     próximo jogador, em ciclo (v94, sem popup de escolha;
+     myId do peer local): nome,
      mão, Panela e indicação de vez passam a ser daquela
      pessoa, com a seleção de cada um guardada em memória.
      Sair volta à inicial sem resíduo. */
@@ -2736,26 +2757,16 @@
     doAction({ type: 'start' }); /* sorteio e distribuição reais */
     requestWakeLock();
   }
-  function abrirTrocarTelaTeste() {
-    if (!ui.teste || !ui.view || replayTesteAtivo()) return;
-    var linhas = ui.view.players.map(function (p) {
-      var atual = p.id === ui.view.youId;
-      return '<button type="button" class="cor-opcao ' +
-        'teste-tela-opcao' + (atual ? ' atual' : '') +
-        '" data-action="teste-trocar-tela" data-id="' + esc(p.id) +
-        '" aria-label="Tela de ' + esc(p.name) +
-        (p.isCurrent ? ' (vez)' : '') + '">' +
-        '<span class="cor-bolinha grande" style="background-color:' +
-        playerColorInfo(p.color).hex + '"></span>' +
-        '<span class="cor-opcao-nome">' + nomeDeHtml(p) +
-        (atual ? ' ✓' : '') + '</span>' +
-        (p.isCurrent
-          ? '<span class="vez-marca">vez</span>' : '') +
-        '</button>';
-    }).join('');
-    openModal('<h2>Sala teste</h2><div class="teste-telas">' + linhas +
-      '</div><button type="button" class="botao fantasma" ' +
-      'data-action="fechar-modal">Fechar</button>');
+  /* v94: tocar na bolinha de cores troca direto pro próximo
+     usuário, em ciclo — mesmo caminho de troca/replay que a
+     escolha no popup disparava (trocarTelaTeste). Durante o
+     replay o toque não troca: a fila termina (ou Pular)
+     antes de liberar, como já era com o popup. */
+  function trocarParaProximaTelaTeste() {
+    if (!ui.teste || !ui.peer || !ui.peer.state ||
+        replayTesteAtivo()) return;
+    var proximo = proximaTelaTeste(ui.peer.state.players, ui.myId);
+    if (proximo) trocarTelaTeste(proximo);
   }
   function trocarTelaTeste(id) {
     if (!ui.teste || !ui.peer || !ui.peer.state ||
@@ -8832,11 +8843,8 @@
         ui.testeConfig = null;
         abrirPopupEntrar(); /* volta ao código, preservado */
         break;
-      case 'teste-abrir-trocar': abrirTrocarTelaTeste(); break;
+      case 'teste-trocar-proxima': trocarParaProximaTelaTeste(); break;
       case 'teste-replay-pular': concluirReplayTeste(true); break;
-      case 'teste-trocar-tela':
-        trocarTelaTeste(el.getAttribute('data-id'));
-        break;
       case 'entrar-com-codigo':
         if (!codigoCompleto(ui.codigoDigitado)) {
           var campoCodigo = $modal.querySelector('.codigo-sala-input');

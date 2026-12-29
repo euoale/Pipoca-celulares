@@ -345,10 +345,10 @@ video.scanner { width: 100%; max-height: 62dvh; object-fit: contain;
   font-size: .82rem; }
 
 /* sala de teste XXX (v83): configuração (quantidade par +
-   nomes editáveis com a cor de cada um) e popup de trocar de
-   tela (nome na cor, "vez" em quem está na vez, ✓ na tela
-   atual). Superfícies/texto pelas variáveis do tema: claro e
-   escuro coerentes, sem cor nova fora da paleta. */
+   nomes editáveis com a cor de cada um). Trocar de tela é
+   toque direto na bolinha do topo, em ciclo (v94, sem
+   popup). Superfícies/texto pelas variáveis do tema: claro
+   e escuro coerentes, sem cor nova fora da paleta. */
 .teste-quantidades { display: flex; gap: .5rem;
   justify-content: center; margin: .4rem 0 .9rem; }
 .teste-quantidades .botao.mini { padding: .5rem 1.1rem;
@@ -357,9 +357,6 @@ video.scanner { width: 100%; max-height: 62dvh; object-fit: contain;
   gap: .6rem; margin: .45rem 0; text-align: left; }
 .teste-nome-linha .entrada { flex: 1; min-width: 0;
   padding: .65rem .8rem; }
-.teste-telas { display: grid; gap: .5rem; margin: .8rem 0; }
-.teste-tela-opcao { width: 100%; }
-.teste-tela-opcao .vez-marca { margin-left: auto; }
 
 /* replay ao trocar de tela no teste (v85): véu transparente
    captura os toques enquanto a fila reproduz (mesa e cabeçalho

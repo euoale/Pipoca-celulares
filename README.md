@@ -407,6 +407,19 @@ privacidade do detalhe do passe).
   formação vencedora sobe pro centro. Vale vencendo você ou
   o adversário; replay da sala teste reproduz. Como mexer
   atualizado. Sem push.
+- **Sala teste: toque cicla de usuário** (versão 94): na
+  sala `XXX`, tocar na bolinha/seletor de cores no topo já
+  muda direto para o próximo usuário, em ciclo na ordem da
+  configuração — com 2 alterna, com 4/6 avança um por toque
+  e volta ao início — sem abrir o popup de escolha da v83
+  (removido, com o CSS dele; sem frase nova na tela). A
+  troca dispara o mesmo caminho de antes: seleção de cada
+  um guardada/restaurada e replay do que aquela tela não
+  viu (faixa/Pular, interação travada até a fila acabar,
+  aviso de vez só depois); durante o replay o toque não
+  troca. Isolamento local, título "Sala teste" e `XXX`
+  nunca gerado como código real preservados. Como mexer
+  sem mudança (não menciona a sala de teste). Sem push.
 
 ## Limites conhecidos (v21)
 
