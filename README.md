@@ -618,3 +618,6 @@ privacidade do detalhe do passe).
 - **Vale N só parada** (versão 111): o selo some quando a
   carta entra em animação ou arrasto; volta quando para.
   Sem push.
+- **Arrasto não desce pra baixo da Panela** (versão 112):
+  segurar e arrastar pra cima não joga mais a carta lá pra
+  baixo; puxar pra baixo só levanta um pouco. Sem push.

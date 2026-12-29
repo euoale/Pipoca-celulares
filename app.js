@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 111;
+  var VERSAO_ATUAL = 112;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -8447,8 +8447,11 @@
     a.ordemPrevia = ordem;
     desenharAbertura(a, a.grupo, ordem, n);
     (a.conjunto || []).forEach(function (item) {
+      /* v112: nunca desce pra baixo da Panela — puxar pra
+         baixo só levanta a carta um pouco (antes descia até
+         165px e ele tinha que arrastar de lá de baixo) */
       item.el.style.transform = 'translate(' + a.mx + 'px,' +
-        Math.max(-30, Math.min(165, a.my)) + 'px) ' + item.base;
+        Math.max(-30, Math.min(36, a.my)) + 'px) ' + item.base;
     });
   }
   /* reposicionando e o dedo sobe de vez: vira arrastar o
@@ -8524,6 +8527,8 @@
     a.el.classList.add('arrastando');
     a.el.style.width = a.w + 'px';
     a.el.style.height = a.h + 'px';
+    a.el.style.bottom = 'auto';
+    a.el.style.transform = 'none';
     a.el.style.zIndex = 80;
     ativarModoArrasto(minhaVez(ui.view) &&
       !ativaInsuperavel(ui.view) && a.my < 0 &&
@@ -8634,7 +8639,7 @@
       }
       (a.conjunto || []).forEach(function (item) {
         item.el.style.transform = 'translate(' + a.mx + 'px,' +
-          a.my + 'px) ' + item.base;
+          Math.min(36, a.my) + 'px) ' + item.base;
       });
       atualizarBrilhoFrente((a.conjunto || []).map(
         function (item) { return item.el; }));
