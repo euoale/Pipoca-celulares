@@ -881,6 +881,9 @@ html[data-tema="claro"] .carta.selecionada {
    das demais como sempre */
 .mao-leque-wrap.arrastando-frente { z-index: 63; }
 .mao-leque { position: absolute; inset: 0; }
+/* v102: cartas iniciais desdobrando (só visual, sem som) */
+.mao-leque { perspective: 900px; }
+.mao-leque.desdobrando-inicial .carta.na-mao { pointer-events: none; }
 .mao-leque .carta.na-mao {
   position: absolute; left: 50%; bottom: 10px;
   width: min(30.46vw, calc(131.2px * var(--esc)), 19.92dvh); cursor: pointer;

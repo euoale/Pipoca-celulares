@@ -1192,7 +1192,7 @@
     if (efeitos.vooFora) return 1750;
     if (ev.kind === 'play' && ev.vitoria) return 2200;
     if (ev.kind === 'sorteio' || ev.kind === 'novaRodada') {
-      return 1600;
+      return 1900; /* v102: espera as 8 cartas desdobrarem */
     }
     if (ev.kind === 'play' && ev.actorId !== jogadorId) {
       /* v92/v100: entrada pela esquerda; superando, as
@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 101;
+  var VERSAO_ATUAL = 102;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2114,6 +2114,8 @@
     ultimoEventoSeq: -1, // último lastEvent já anunciado nesta tela
     vooForaTimers: [],  // voo da formação pra fora da Panela (v59)
     entradaSeq: -1,     // formação do adversário entrando (v92)
+    maoInicial: null,    // 8 cartas iniciais desdobrando (v102)
+    maoInicialTimer: null,
     voltandoUids: {},   // vencidas minhas descendo pra mão (v101)
     entradaTimers: [],  // etapas da entrada pela esquerda (v92)
     faseAnterior: null, // fase anterior (som do fim da rodada, v60)
@@ -2827,6 +2829,7 @@
     ui.foraModo = 'ver';
     ui.foraVoltandoUid = null;
     ui.animando = false;
+    cancelarMaoInicial();
     ui.jogarDesde = 0;
     ui.jogarAssinatura = '';
     closeModal();
@@ -2899,6 +2902,7 @@
   }
   /* sair do teste / começar outro: nenhum timer nem véu sobra */
   function cancelarReplayTeste() {
+    cancelarMaoInicial();
     var replay = ui.teste && ui.teste.replay;
     if (replay && replay.timer) clearTimeout(replay.timer);
     if (ui.teste) ui.teste.replay = null;
@@ -3031,6 +3035,8 @@
       animarEntradaAdversario(viewPasso, item.seq, null,
         evPasso.actorId === replay.jogadorId);
     }
+    cancelarMaoInicial();
+    detectarMaoInicial(viewPasso);
     ui.view = viewPasso;
     ui.state = item.estado;
     if (efeitos.estouro) {
@@ -3463,6 +3469,9 @@
   }
   function doAction(action) {
     if (replayTesteAtivo()) return false;
+    if (maoInicialAtiva() && action &&
+        (action.type === 'play' || action.type === 'pass' ||
+         action.type === 'reorder')) return false;
     if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
       toast('Ainda sincronizando com a sala…');
       return false;
@@ -3537,6 +3546,83 @@
     if (f.cat === 4) return 'par de ' + f.valor;
     return 'trinca de ' + f.valor;
   }
+  /* v102 (mesma prévia aprovada no Nanatoridori, SEM o som de
+     cartas batendo — ele não gostou; só o efeito visual): no
+     começo da partida e de cada nova rodada, as 8 cartas
+     iniciais saem do centro, uma a uma, desdobrando em leque
+     até pousar na mão. Redesenho no meio continua de onde
+     estava (atraso negativo); reconectar/restaurar/snapshot
+     não repete (só ação ao vivo sorteio/novaRodada e replay).
+     Enquanto desdobra, a mão não aceita gesto e a vez (frase,
+     borda e som da vez) só aparece quando pousa. */
+  var MAO_INICIAL_TOTAL = 1785;
+  function maoInicialAtiva() {
+    return !!(ui.maoInicial && ui.maoInicial.ate > Date.now());
+  }
+  function cancelarMaoInicial() {
+    if (ui.maoInicialTimer) clearTimeout(ui.maoInicialTimer);
+    ui.maoInicialTimer = null; ui.maoInicial = null;
+  }
+  function iniciarMaoInicial(chave) {
+    if (!chave || (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      return false;
+    }
+    if (ui.maoInicial && ui.maoInicial.chave === chave) return true;
+    cancelarMaoInicial();
+    var inicio = Date.now();
+    ui.maoInicial = { chave: chave, inicio: inicio,
+      ate: inicio + MAO_INICIAL_TOTAL };
+    ui.maoInicialTimer = setTimeout(function () {
+      ui.maoInicialTimer = null; ui.maoInicial = null;
+      if (ui.view) render();
+    }, MAO_INICIAL_TOTAL + 60);
+    return true;
+  }
+  function detectarMaoInicial(view) {
+    if (!view || view.phase !== 'playing' || !view.you ||
+        !view.you.dentro || view.you.dentro.length !== 8) {
+      return false;
+    }
+    var ev = view.lastEvent || {};
+    if (ev.kind !== 'sorteio' && ev.kind !== 'novaRodada') {
+      return false;
+    }
+    return iniciarMaoInicial('mao-inicial:' + view.round + ':' +
+      view.youId + ':' + view.you.dentro.map(function (c) {
+        return c.uid;
+      }).join(','));
+  }
+  function aplicarMaoInicial() {
+    if (!maoInicialAtiva()) return;
+    var leque = document.querySelector('.mao-leque');
+    if (!leque) return;
+    leque.classList.add('desdobrando-inicial');
+    var cartas = leque.querySelectorAll('.carta.na-mao');
+    if (cartas.length !== 8 || !cartas[0].animate) return;
+    var decorrido = Date.now() - ui.maoInicial.inicio;
+    var g = geometriaLeque(8), esc = g.escala;
+    Array.prototype.forEach.call(cartas, function (el, i) {
+      var d = i - g.meio, dx = d * g.passo;
+      var ang = d * g.passoAng;
+      var sobe = Math.abs(d) * Math.abs(d) * g.arco * esc;
+      var atraso = 180 + i * 155 - decorrido;
+      if (atraso + 520 <= 0) return;
+      el.animate([
+        { opacity: 0, transform: 'translateX(calc(-50% + 0px))' +
+            ' translateY(' + (-235 * esc).toFixed(1) + 'px)' +
+            ' rotate(0deg) rotateY(82deg) scale(.62)' },
+        { opacity: 1, offset: .18,
+          transform: 'translateX(calc(-50% + ' +
+            (dx * .45).toFixed(1) + 'px)) translateY(' +
+            (-150 * esc - sobe * .45).toFixed(1) + 'px) rotate(' +
+            (ang * .45).toFixed(1) + 'deg) rotateY(38deg) scale(.88)' },
+        { opacity: 1, transform: posicaoLeque(i, 8, false) }
+      ], { duration: 520, delay: atraso,
+        easing: 'cubic-bezier(.2,.85,.25,1.12)',
+        fill: 'backwards' });
+    });
+  }
   /* Avisos e animação do que acabou de acontecer, uma vez por ação
      (state.seq): sorteio informado a todos, formação superada com
      estouro girando/virando as cartas de quem recolheu, passe e
@@ -3549,6 +3635,7 @@
     var ev = ui.view.lastEvent;
     if (!ev) return;
     var view = ui.view;
+    if (cause.kind === 'action') detectarMaoInicial(view);
     /* Fim da partida (2ª estrela): a panela de pressão estoura
        para TODOS — quem jogou e quem recebeu a jogada. Só na
        ação ao vivo que encerrou: reconectar/entrar com a partida
@@ -5898,7 +5985,9 @@
       '<p><strong>Começo:</strong> na 1ª rodada, sorteio. Nas ' +
       'seguintes, quem abre gira para o próximo da ordem. Nova ' +
       'rodada redistribui as cartas no Nível 1, mantendo as ' +
-      'estrelas.</p>' +
+      'estrelas. No começo de cada rodada, suas 8 cartas se ' +
+      'desdobram na mão; a vez aparece quando terminam de ' +
+      'pousar.</p>' +
       '</div>' +
       '<div class="regras-painel" id="painel-mexer" ' +
       'role="tabpanel" aria-labelledby="aba-mexer">' +
@@ -6563,7 +6652,8 @@
   }
   function linhaVezHtml(view) {
     var vez = '';
-    if (view.phase === 'playing' && view.currentId) {
+    if (view.phase === 'playing' && view.currentId &&
+        !maoInicialAtiva()) {
       /* v58: na MINHA vez é "Sua vez" em vermelho luminoso
          piscando (como antes; regrediu na v45/v47 pra
          "Vez de MEU NOME"); esperando o outro, "Vez de NOME"
@@ -6594,7 +6684,8 @@
        desabilitado — nunca espaço invisível (v39/v45) */
     var imgPassar = '<img class="botao-img" src="' +
       BOTAO_PASSAR_VEZ_IMG + '" alt="" draggable="false">';
-    var passar = minhaVez(view) && !replayTesteAtivo()
+    var passar = minhaVez(view) && !replayTesteAtivo() &&
+      !maoInicialAtiva()
       ? '<button type="button" class="botao passar topo' +
         (ativaInsuperavel(view) ? ' piscando' : '') + '" ' +
         'data-action="passar" aria-label="Passar a vez"' +
@@ -7450,7 +7541,7 @@
     el.classList.add('brilhando');
   }
   function atualizarVez() {
-    if (replayTesteAtivo()) return;
+    if (replayTesteAtivo() || maoInicialAtiva()) return;
     var ativa = !!(ui.role && ui.view && minhaVez(ui.view));
     if (ativa === ui.vezAtiva) return;
     ui.vezAtiva = ativa;
@@ -7482,6 +7573,7 @@
       evidenciaHtml(view);
     animarAberturaFora();
     animarEvidencia();
+    aplicarMaoInicial();
   }
   function render() {
     if (ui.vencedorEl &&

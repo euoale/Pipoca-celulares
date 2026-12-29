@@ -566,3 +566,15 @@ privacidade do detalhe do passe).
   Vencedora sobe pro centro enquanto ela desce. Replay da
   sala teste reproduz (passos alongados). Como mexer
   atualizado. Sem push.
+- **Cartas iniciais desdobrando** (versão 102, mesma prévia
+  aprovada no Nanatoridori, SEM o som de cartas batendo —
+  ele não gostou; só o efeito visual): no começo da partida
+  e de cada nova rodada, as 8 cartas saem do centro, uma a
+  uma, desdobrando em leque até pousar na mão (~1,8s).
+  Redesenho no meio continua de onde estava;
+  reconexão/restauração/snapshot não repetem (só ação ao
+  vivo sorteio/novaRodada e replay da sala teste, que espera
+  1900ms). Enquanto desdobra, a mão não aceita gesto,
+  Jogar/Passar/reordenar travados e a vez (frase, borda e
+  som da vez) só aparece quando pousa; movimento reduzido
+  sem animação. Como jogar atualizado. Sem push.
