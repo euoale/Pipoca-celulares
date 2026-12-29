@@ -1365,7 +1365,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 89;
+  var VERSAO_ATUAL = 90;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5123,7 +5123,9 @@
          'nas bordas</strong>, também esperando a vez. ' +
          'Deslizar sobre a mão não seleciona nada.',
        '<strong>Arraste as selecionadas juntas pra cima</strong> ' +
-         'pra virarem a opção na frente — elas <strong>saem da ' +
+         'pra virarem a opção na frente — pode ser <strong>rápido ' +
+         'e meio de lado</strong>, pegando a carta e já subindo. ' +
+         'Elas <strong>saem da ' +
          'mão</strong>, sem ficar outra igual embaixo. Toque no ' +
          '<strong>JOGAR</strong> ao lado das escolhidas; ele só ' +
          'acende se a formação superar a da mesa.',
@@ -5587,7 +5589,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=89')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=90')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -7650,7 +7652,8 @@
       contornos: [], eraSelecionada: selecionadasMao().some(function (s) {
         return s.uid === uid;
       }),
-      grupo: null, ordemPrevia: null };
+      grupo: null, ordemPrevia: null, flick: false,
+      pts: [{ x: ev.clientX, y: ev.clientY, t: performance.now() }] };
     /* segurar arma o reordenar de sempre; mexer antes de lado
        já reposiciona (v89), pra cima arrasta o conjunto */
     var a = arrasto;
@@ -7673,7 +7676,7 @@
     a.el.style.zIndex = 80;
     ativarModoArrasto(minhaVez(ui.view) &&
       !ativaInsuperavel(ui.view) && a.my < 0 &&
-      -a.my >= Math.abs(a.mx) ? 'escolher' : 'reordenar');
+      -a.my > Math.abs(a.mx) * 0.55 ? 'escolher' : 'reordenar');
   }
   function iniciarConjunto(a) {
     /* pra cima com seleção (ou esperando): leva as selecionadas
@@ -7690,12 +7693,15 @@
     a.mx = ev.clientX - a.x0;
     a.my = ev.clientY - a.y0;
     a.x = ev.clientX; a.y = ev.clientY;
-    var praCima = a.my < -26 && -a.my > Math.abs(a.mx);
+    a.pts.push({ x: ev.clientX, y: ev.clientY, t: performance.now() });
+    if (a.pts.length > 8) a.pts.shift();
+    /* v90: pra cima rápido/diagonal também pega (prévia) */
+    var praCima = a.my < -18 && -a.my > Math.abs(a.mx) * 0.55;
     /* de lado reposiciona na hora, sem soltar (v89): numa
        selecionada o grupo junto; numa não selecionada, só ela
        — sem esperar segurar parada e sem selecionar as outras */
     var deLado = Math.abs(a.mx) > 14 &&
-      Math.abs(a.mx) >= Math.abs(a.my);
+      Math.abs(a.mx) >= Math.abs(a.my) * 1.15;
     /* v86: puxar pra baixo é pegar pra reposicionar */
     var puxarBaixo = a.my > 16 && a.my > Math.abs(a.mx) * 0.6;
     if (!a.ativo) {
@@ -7720,16 +7726,21 @@
         a.modo = 'espera';
       }
     } else if (a.modo === 'espera') {
+      /* v90: gesto sem destino continua avaliando — subir
+         converte mesmo na vez e sem nada selecionado */
       if (puxarBaixo) {
         prepararArrastoGrupo(a, a.eraSelecionada ? null : [a.uid]);
       } else if (praCima &&
           (ui.selecionadas.length || !minhaVez(ui.view))) {
         iniciarConjunto(a);
+      } else if (praCima &&
+          minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
+        ativarArrastoUnico(a, ev);
       } else if (deLado) {
         prepararArrastoGrupo(a, a.eraSelecionada ? null : [a.uid]);
       }
-    } else if (a.modo === 'reposicionar' && a.my < -80 &&
-        -a.my > Math.abs(a.mx)) {
+    } else if (a.modo === 'reposicionar' && a.my < -45 &&
+        -a.my > Math.abs(a.mx) * 0.55) {
       grupoParaConjunto(a); /* subiu de vez: leva juntas pra frente */
     } else if (a.modo === 'reordenar' && minhaVez(ui.view) &&
         !ativaInsuperavel(ui.view) &&
@@ -7750,7 +7761,7 @@
       /* erguido e deslocado de lado (sem ir pra frente): a mão
          abre espaço na vaga escolhida e soltar desce ali (v87);
          subindo de vez na vez, só a área da formação acende */
-      var vaiFrente = a.my < -95 && minhaVez(ui.view) &&
+      var vaiFrente = a.my < -55 && minhaVez(ui.view) &&
         !ativaInsuperavel(ui.view);
       var grupoConjunto = selecionadasMao().map(function (sel) {
         return sel.uid;
@@ -7843,7 +7854,7 @@
          frente e sai da mão (v79). Ergueu e deslocou de lado
          sem ir pra frente: desce na vaga escolhida e a seleção
          sai (v87). Sem deslocar, volta mantendo a seleção. */
-      if (soltou && a.my < -95 && minhaVez(ui.view) &&
+      if (soltou && (a.my < -55 || a.flick) && minhaVez(ui.view) &&
           !ativaInsuperavel(ui.view)) {
         ui.selecionadas.forEach(function (sel) {
           sel.frente = true;
@@ -7873,10 +7884,12 @@
       if (a.passouDoMaximo) toast('No máximo 3 cartas');
       return;
     }
-    var escolher = soltou && a.modo === 'escolher' && a.my < -55 &&
+    var escolher = soltou && a.modo === 'escolher' &&
+      (a.my < -55 || a.flick) &&
       !ativaInsuperavel(ui.view) &&
       (ui.selecionadas.length < 3 || estaSelecionada(a.uid));
-    if (soltou && a.modo === 'escolher' && a.my < -55 && !escolher) {
+    if (soltou && a.modo === 'escolher' &&
+        (a.my < -55 || a.flick) && !escolher) {
       toast('No máximo 3 cartas');
     }
     var v = cloneVoando(a.el);
@@ -7901,6 +7914,36 @@
   }
   function soltarArrastoLeque(ev) {
     if (!arrasto || ev.pointerId !== arrasto.id) return;
+    var a = arrasto;
+    /* v90: a posição e a velocidade do soltar contam, não só
+       o último move — flick rápido e curto pra cima também
+       leva pra frente (prévia aprovada) */
+    a.mx = ev.clientX - a.x0;
+    a.my = ev.clientY - a.y0;
+    a.x = ev.clientX; a.y = ev.clientY;
+    a.pts.push({ x: ev.clientX, y: ev.clientY, t: performance.now() });
+    var vy = 0, p = a.pts;
+    for (var i = p.length - 1; i > 0; i--) {
+      var dt = p[p.length - 1].t - p[i - 1].t;
+      if (dt > 0 && dt <= 120) {
+        vy = (p[p.length - 1].y - p[i - 1].y) / dt;
+        break;
+      }
+    }
+    a.flick = a.my < -24 && vy < -0.45 &&
+      -a.my > Math.abs(a.mx) * 0.55;
+    if (a.flick && a.modo === 'reposicionar') {
+      grupoParaConjunto(a);
+    } else if (a.flick && a.modo === 'espera') {
+      if (ui.selecionadas.length || !minhaVez(ui.view)) {
+        iniciarConjunto(a);
+      } else if (minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
+        ativarArrastoUnico(a, ev);
+      }
+    } else if (a.flick && a.modo === 'reordenar' &&
+        minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
+      ativarModoArrasto('escolher');
+    }
     encerrarArrastoLeque(true);
   }
   function cancelarArrastoLeque(ev) {

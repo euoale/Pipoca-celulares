@@ -372,6 +372,11 @@ privacidade do detalhe do passe).
   e já arrastar de lado, sem soltar nem segurar parada,
   reposiciona na hora — só ela se não estava selecionada, o
   grupo junto se estava. Sem push.
+- **Arrastar rápido pra cima** (versão 90, prévia aprovada):
+  pegar uma carta e já subir rápido, mesmo diagonal e curto,
+  leva pra frente/JOGAR — gesto sem destino continua sendo
+  avaliado, reposicionando subir converte com limiar menor e
+  a posição/velocidade do soltar contam (flick). Sem push.
 
 ## Limites conhecidos (v21)
 
