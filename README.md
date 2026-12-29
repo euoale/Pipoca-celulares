@@ -336,7 +336,11 @@ com/sem escalada e passe de quem perdeu), vitória/estrela/2ª vitória, par/ím
 (até 20), distribuição por decks sem misturar, sorteio e rotação do
 starter, privacidade da visão, peer-to-peer (sequência/snapshot/
 presença, recuperação de ação perdida no relay) e
-convite/código/criptografia.
+convite/código/criptografia e sala de teste secreta XXX
+(v83: código reservado/nunca sorteado, configuração 2/4/6,
+cores distintas, fluxo jogando/passando alternando a tela
+com peer local sem envios, isolamento e Como jogar sem
+revelar).
 
 ## Limites conhecidos (v21)
 
@@ -363,3 +367,22 @@ convite/código/criptografia.
 - **Reposicionar o grupo selecionado + reconexão ao retornar** (versão 80): prévia `preview-reposicionar-solta` aprovada — arrastar de lado uma carta selecionada move o grupo selecionado junto (2–3 cartas, continua junto; uma só também, sem segurar ~0,28s), as outras abrem espaço e, ao soltar, a seleção do grupo é liberada e as cartas descem sem brilho na nova posição, jogando ou esperando, claro ou escuro, sem frase nem tracejado novo. Deslizar sobre não selecionadas continua selecionando (brilho dourado) e arrastar pra cima continua levando as selecionadas juntas pra frente, sumindo da mão sem duplicar; segurar uma não selecionada e arrastar de lado continua reordenando só ela com o contorno vazio, e escolhida da frente não é apagada ao reposicionar o grupo da mão. Junto, a regra permanente de reconexão ao retornar (acima, em Arquitetura). Como mexer atualizado. NÃO publicada ainda (sem push).
 - **Popup do Entrar + piscar do nome** (versão 81): prévia `preview-entrar-popup-interativo` aprovada — *Entrar numa sala* abre popup na frente com fundo apagado/borrado (não expande mais na tela inicial), código de 3 letras, *Entrar* só com o código completo (incompleto cinza tocável treme o campo), *Ler QR Code* (câmera existente) e *Cancelar*; cancelar câmera/busca e *Tentar de novo* reabrem o popup com o código preservado, sem empilhar véus (mesmo véu único do modal), popup centrado na área visível pro teclado não cobrir, claro/escuro coerentes. Corrige o piscar quebrado: `avisarFaltaNome` usava `ok` indefinido e quebrava antes de piscar/focar, e digitar o nome não descinzava o bloco composto do *Criar* até redesenhar — agora frase visível desde a abertura, insistir pisca/brilha com borda dourada e foco, digitar/apagar habilita/cinza na hora. Como mexer atualizado. NÃO publicada ainda (sem push).
 - **Popup do Entrar no topo** (versão 82): a janelinha *Entrar numa sala* deixa de ser centrada e fica alinhada no topo da área visível, com respiro + safe-area, teto de altura na área visível e rolagem interna se ela ficar curta — o teclado abrir/fechar não faz o popup pular nem cobre código/botões. Só o alinhamento mudou: código de 3 letras, *Entrar* só completo (incompleto treme), *Ler QR Code*, *Cancelar*, nome obrigatório com piscar corrigido, código preservado ao voltar da câmera/busca, véu único sem empilhar e claro/escuro intactos; os outros modais continuam centrados. Como mexer sem mudança (o passo já dizia só "abre uma janelinha"). NÃO publicada ainda (sem push).
+- **Sala de teste secreta XXX** (versão 83): digitar `XXX` em
+  *Entrar numa sala* abre a configuração de teste — quantidade
+  par (2, 4 ou 6) e nomes editáveis (o primeiro vem do nome da
+  inicial, cores distintas como na entrada real) — e *Começar*
+  abre a mesa local com o motor/regras de verdade, respeitando
+  a Escalada como está configurada na inicial. Na mesa, um
+  botãozinho no topo repartido nas cores dos jogadores abre o
+  popup de trocar de tela (nome na cor, marca “vez” em quem
+  está na vez, ✓ na tela atual); trocar muda nome/mão/Panela/
+  indicação de vez pra perspectiva daquela pessoa, e a seleção
+  de cada um fica guardada em memória ao alternar. Isolado:
+  peer local sem rede (`local: true`, nenhum MQTT), sem salvar
+  partida, sem encostar na partida salva/configurações reais
+  (sair preserva a marca de retomar e o convite pendente) e
+  sem botão visível novo na inicial/mesa real — `XXX` nunca é
+  sorteado nem aceito como código de sala de verdade (sala
+  salva antiga com esse código ganha um código novo ao
+  retomar). Não aparece no Como jogar. Claro/escuro coerentes.
+  NÃO publicada ainda (sem push).

@@ -1008,20 +1008,61 @@
      chooseCodeCandidates): se houver mais de uma sala com o mesmo
      código, ele escolhe pela lista de quem já está nela. */
   var ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+  /* Sala de teste secreta (v83): digitar XXX em "Entrar numa sala"
+     abre a configuração de teste local (quantidade par + nomes
+     editáveis) e a mesa roda neste aparelho, alternando a tela
+     entre os jogadores pelo botãozinho de cores no topo. XXX
+     nunca é código de sala de verdade: normalizeRoomCode o
+     recusa e randomRoomCode nunca o sorteia. Não aparece no
+     Como jogar nem em botão nenhum da inicial/mesa real. */
+  var CODIGO_TESTE = 'XXX';
+  function ehCodigoTeste(text) {
+    return String(text || '').trim().toUpperCase() === CODIGO_TESTE;
+  }
   function normalizeRoomCode(text) {
     var clean = String(text || '').toUpperCase().replace(/[^A-Z]/g, '');
-    if (clean.length !== 3) return null;
+    if (clean.length !== 3 || clean === CODIGO_TESTE) return null;
     for (var i = 0; i < clean.length; i++) {
       if (ROOM_CODE_CHARS.indexOf(clean[i]) === -1) return null;
     }
     return clean;
   }
   function randomRoomCode() {
-    var bytes = randomBytes(3), code = '';
-    for (var i = 0; i < 3; i++) {
-      code += ROOM_CODE_CHARS[bytes[i] % ROOM_CODE_CHARS.length];
+    var code = CODIGO_TESTE;
+    while (code === CODIGO_TESTE) {
+      var bytes = randomBytes(3);
+      code = '';
+      for (var i = 0; i < 3; i++) {
+        code += ROOM_CODE_CHARS[bytes[i] % ROOM_CODE_CHARS.length];
+      }
     }
     return code;
+  }
+  /* Estado da sala de teste (v83): mesmos motor/regras da sala
+     real — createGame + addPlayer, na sala de espera, pronto
+     para o 'start' (sorteio, decks por par, Escalada como
+     configurada). Quantidade par 2–20 (a tela oferece 2/4/6);
+     nome vazio vira "Jogador N"; cores distintas pela mesma
+     escolha da entrada real. Devolve null se a quantidade não
+     for par válida. Nada aqui toca rede nem armazenamento. */
+  function criarEstadoTeste(nomes, escalada, corPrimeiro, seed) {
+    if (!Array.isArray(nomes) || nomes.length < 2 ||
+        nomes.length > MAX_JOGADORES || nomes.length % 2 !== 0) {
+      return null;
+    }
+    var limpos = nomes.map(function (nome, i) {
+      return String(nome || '').trim().slice(0, 30) ||
+        'Jogador ' + (i + 1);
+    });
+    var state = createGame(limpos[0], seed, 'teste-1', corPrimeiro,
+      !!escalada);
+    for (var i = 1; i < limpos.length; i++) {
+      var r = applyAction(state, 'teste-' + (i + 1),
+        { type: 'addPlayer',
+          player: { id: 'teste-' + (i + 1), name: limpos[i] } });
+      if (!r.ok) return null;
+    }
+    return state;
   }
   function sha256Bytes(parts) {
     var total = 0;
@@ -1226,7 +1267,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 82;
+  var VERSAO_ATUAL = 83;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1483,6 +1524,9 @@
     }
 
     function emit(to, msg) {
+      /* sala de teste (v83): peer local não emite nada — nem
+         ação, presença ou pedido de snapshot saem do aparelho */
+      if (opts.local) return;
       msg.proto = PROTO;
       send(to, msg);
     }
@@ -1777,6 +1821,7 @@
     ROOM_CODE_CHARS: ROOM_CODE_CHARS,
     normalizeRoomCode: normalizeRoomCode,
     randomRoomCode: randomRoomCode, roomCodeTopic: roomCodeTopic,
+    ehCodigoTeste: ehCodigoTeste, criarEstadoTeste: criarEstadoTeste,
     encryptInviteForCode: encryptInviteForCode,
     decryptInviteWithCode: decryptInviteWithCode,
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
@@ -1914,6 +1959,8 @@
     videoToqueTimer: null,
     videoToqueLado: null,
     videoToqueQuando: 0,
+    teste: null,         // sala de teste XXX (v83): {selecoes:{}}
+    testeConfig: null,   // rascunho da configuração do teste
     retomandoSalva: false // reabriu a página: retomando a sala
   };
   try {
@@ -2249,6 +2296,7 @@
       !!(ui.role && ui.view && ui.view.phase !== 'lobby');
   }
   function verificarAtualizacao(forcar) {
+    if (ui.teste) return; /* teste local: sem rede */
     var agora = Date.now();
     if (!forcar && agora - atualizacaoUltimaChecagem < 60000) return;
     if (typeof fetch !== 'function') return;
@@ -2354,7 +2402,9 @@
     atualizarBotaoEntrarCodigo();
   }
   function codigoCompleto(texto) {
-    return !!normalizeRoomCode(texto);
+    /* XXX também completa o campo: abre a sala de teste (v83),
+       nunca uma busca de sala de verdade */
+    return !!normalizeRoomCode(texto) || ehCodigoTeste(texto);
   }
   function atualizarBotaoEntrarCodigo() {
     var btn = document.querySelector('[data-action="entrar-com-codigo"]');
@@ -2413,6 +2463,206 @@
       codigo.focus();
     }
     atualizarBotaoEntrarCodigo();
+  }
+  /* ---------- sala de teste secreta XXX (v83) ----------
+     Digitar XXX em "Entrar numa sala" abre esta configuração:
+     quantidade par (2/4/6) e nomes editáveis. Começar cria a
+     partida LOCAL com o motor de verdade (Escalada como está
+     configurada na inicial) e um peer sem rede: send vazio,
+     sem MQTT, sem persistGame (guardado), sem tocar na partida
+     salva nem nas configurações. Na mesa, o botãozinho de cores
+     no topo troca de quem é a tela (myId do peer local): nome,
+     mão, Panela e indicação de vez passam a ser daquela
+     pessoa, com a seleção de cada um guardada em memória.
+     Sair volta à inicial sem resíduo. */
+  function lerConfigTeste() {
+    var cfg = ui.testeConfig;
+    if (!cfg) return;
+    Array.prototype.forEach.call(
+      $modal.querySelectorAll('.teste-nome-input'),
+      function (input, i) { cfg.nomes[i] = input.value; });
+  }
+  function coresConfigTeste() {
+    var cfg = ui.testeConfig;
+    var state = criarEstadoTeste(
+      cfg.nomes.slice(0, cfg.quantidade), ui.escaladaCriar,
+      corParaEntrar(), 1);
+    return state ? state.players.map(function (p) {
+      return playerColorInfo(p.color).hex;
+    }) : [];
+  }
+  function abrirConfigTeste() {
+    ui.testeConfig = { quantidade: 2, nomes: [
+      myName() || 'Jogador 1', 'Jogador 2', 'Jogador 3',
+      'Jogador 4', 'Jogador 5', 'Jogador 6'] };
+    renderConfigTeste();
+  }
+  function renderConfigTeste() {
+    var cfg = ui.testeConfig;
+    if (!cfg) return;
+    var cores = coresConfigTeste();
+    var quantidades = [2, 4, 6].map(function (q) {
+      return '<button type="button" class="botao mini' +
+        (cfg.quantidade === q ? ' ligado' : '') +
+        '" data-action="teste-quantidade" data-qtd="' + q +
+        '" aria-pressed="' + (cfg.quantidade === q) + '">' + q +
+        '</button>';
+    }).join('');
+    var nomes = cfg.nomes.slice(0, cfg.quantidade)
+      .map(function (nome, i) {
+        return '<div class="teste-nome-linha">' +
+          '<span class="cor-bolinha grande teste-cor" ' +
+          'style="background-color:' + (cores[i] || '#888') +
+          '"></span>' +
+          '<input class="entrada teste-nome-input" maxlength="30" ' +
+          'value="' + esc(nome) + '" aria-label="Nome do jogador ' +
+          (i + 1) + '" autocomplete="off" spellcheck="false">' +
+          '</div>';
+      }).join('');
+    openModal('<div class="teste-config" role="dialog" ' +
+      'aria-label="Teste"><h2>Teste</h2>' +
+      '<div class="teste-quantidades">' + quantidades + '</div>' +
+      nomes +
+      '<button type="button" class="botao grande comecar" ' +
+      'data-action="teste-comecar">Começar</button>' +
+      '<button type="button" class="botao fantasma" ' +
+      'data-action="teste-cancelar">Cancelar</button></div>',
+      'modal-entrar modal-teste');
+    Array.prototype.forEach.call(
+      $modal.querySelectorAll('.teste-nome-input'),
+      function (input) {
+        input.addEventListener('input', function () {
+          lerConfigTeste();
+          var novas = coresConfigTeste();
+          Array.prototype.forEach.call(
+            $modal.querySelectorAll('.teste-cor'),
+            function (dot, i) {
+              if (novas[i]) dot.style.backgroundColor = novas[i];
+            });
+        });
+      });
+  }
+  function iniciarTeste() {
+    lerConfigTeste();
+    var cfg = ui.testeConfig;
+    if (!cfg) return;
+    var state = criarEstadoTeste(
+      cfg.nomes.slice(0, cfg.quantidade), ui.escaladaCriar,
+      corParaEntrar());
+    if (!state) return;
+    cancelCodeLookup();
+    if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
+    stopRelay(); /* teste é local: nenhum MQTT */
+    ui.teste = { selecoes: {} };
+    ui.testeConfig = null;
+    ui.codigoDigitado = '';
+    ui.selecionadas = [];
+    ui.declararConfirmadas = {};
+    ui.declararAtualUid = null;
+    ui.declararMexeu = false;
+    ui.declararReabertaSemMudar = false;
+    limparTimerDeclarar();
+    ui.evidenciaUid = null;
+    ui.evidenciaOrigem = null;
+    ui.foraAberta = false;
+    ui.foraModo = 'ver';
+    ui.foraVoltandoUid = null;
+    ui.animando = false;
+    limparVoltou();
+    ui.placarVisivel = false;
+    ui.insuperavelChave = '';
+    ui.insuperavelAte = 0;
+    ui.insuperavelAbriu = '';
+    ui.qrAberto = false;
+    ui.conviteAberto = false;
+    ui.faseAnterior = null;
+    ui.fimRodadaChave = '';
+    ui.ultimoEventoSeq = -1;
+    fecharVencedor();
+    ui.role = 'peer';
+    ui.myId = state.players[0].id;
+    ui.peer = makePeer({
+      peerId: 'teste',
+      myId: ui.myId,
+      name: state.players[0].name,
+      local: true, /* sem rede: nada sai do aparelho */
+      send: function () {},
+      onChange: onPeerChange
+    });
+    closeModal();
+    ui.peer.setGenesis(state);
+    doAction({ type: 'start' }); /* sorteio e distribuição reais */
+    requestWakeLock();
+  }
+  function abrirTrocarTelaTeste() {
+    if (!ui.teste || !ui.view) return;
+    var linhas = ui.view.players.map(function (p) {
+      var atual = p.id === ui.view.youId;
+      return '<button type="button" class="cor-opcao ' +
+        'teste-tela-opcao' + (atual ? ' atual' : '') +
+        '" data-action="teste-trocar-tela" data-id="' + esc(p.id) +
+        '" aria-label="Tela de ' + esc(p.name) +
+        (p.isCurrent ? ' (vez)' : '') + '">' +
+        '<span class="cor-bolinha grande" style="background-color:' +
+        playerColorInfo(p.color).hex + '"></span>' +
+        '<span class="cor-opcao-nome">' + nomeDeHtml(p) +
+        (atual ? ' ✓' : '') + '</span>' +
+        (p.isCurrent
+          ? '<span class="vez-marca">vez</span>' : '') +
+        '</button>';
+    }).join('');
+    openModal('<h2>Teste</h2><div class="teste-telas">' + linhas +
+      '</div><button type="button" class="botao fantasma" ' +
+      'data-action="fechar-modal">Fechar</button>');
+  }
+  function trocarTelaTeste(id) {
+    if (!ui.teste || !ui.peer || !ui.peer.state) return;
+    var jogador = findPlayer(ui.peer.state, id);
+    if (!jogador) return;
+    /* guarda a seleção de quem estava na tela e restaura a de
+       quem entra: cada um mantém a sua, como em aparelhos
+       separados */
+    ui.teste.selecoes[ui.myId] = {
+      selecionadas: ui.selecionadas.map(function (sel) {
+        return { uid: sel.uid, declared: sel.declared,
+          frente: !!sel.frente };
+      }),
+      declararConfirmadas: Object.assign({}, ui.declararConfirmadas),
+      declararAtualUid: ui.declararAtualUid
+    };
+    var guardada = ui.teste.selecoes[id] || {};
+    ui.myId = id;
+    ui.peer.myId = id;
+    ui.peer.name = jogador.name;
+    ui.selecionadas = (guardada.selecionadas || []).map(
+      function (sel) {
+        return { uid: sel.uid, declared: sel.declared,
+          frente: !!sel.frente };
+      });
+    ui.declararConfirmadas =
+      Object.assign({}, guardada.declararConfirmadas || {});
+    ui.declararAtualUid = guardada.declararAtualUid || null;
+    ui.declararMexeu = false;
+    ui.declararReabertaSemMudar = false;
+    limparTimerDeclarar();
+    ui.evidenciaUid = null;
+    ui.evidenciaOrigem = null;
+    ui.foraAberta = false;
+    ui.foraModo = 'ver';
+    ui.foraVoltandoUid = null;
+    ui.animando = false;
+    ui.jogarDesde = 0;
+    ui.jogarAssinatura = '';
+    closeModal();
+    refreshView();
+    render();
+    /* trocou pra quem perdeu a trinca de 16 depois da
+       apresentação: a escolha do passe abre como abriria na
+       tela dele */
+    if (ui.view && ativaInsuperavel(ui.view) &&
+        minhaVez(ui.view) && !apresentandoInsuperavel(ui.view)) {
+      terminarApresentacaoInsuperavel();
+    }
   }
   /* cor que vale ao criar/entrar: a escolhida manualmente, senão o
      padrão do nome, senão azul */
@@ -2645,6 +2895,11 @@
   function presenceMap() {
     var map = {};
     if (ui.myId) map[ui.myId] = true;
+    if (ui.teste && ui.peer && ui.peer.state) {
+      /* teste local: ninguém está desconectado */
+      ui.peer.state.players.forEach(function (p) { map[p.id] = true; });
+      return map;
+    }
     if (ui.peer) {
       var now = Date.now();
       Object.keys(ui.peer.presence).forEach(function (id) {
@@ -2681,6 +2936,8 @@
     }
   }
   function persistGame() {
+    /* sala de teste nunca salva nem encosta na partida salva */
+    if (ui.teste) return;
     if (!ui.peer || !ui.peer.state || !ui.peer.joined || !ui.relay) return;
     try {
       localStorage.setItem('pipoca-partida-v1', JSON.stringify({
@@ -2765,7 +3022,8 @@
       ui.voltouSeq = state.seq; // reconectar não marca passe antigo
       return;
     }
-    if (ev && ev.kind === 'play' && ev.superouId === ui.myId &&
+    if (ev && ev.kind === 'play' &&
+        (ev.superouId === ui.myId || ui.teste) &&
         ev.estouradas && state.seq !== ui.voltouSeq) {
       /* formação superada: as cartas recolhidas voltam pra dentro
          (N3 vira curinga N4 e quem já era curinga continua N4,
@@ -3938,6 +4196,9 @@
         ui.retomandoSalva = false;
         toast('Partida restaurada. Sincronizando com quem estiver ' +
           'na sala…');
+        /* sala antiga com o código XXX (reservado ao teste desde
+           a v83): sorteia um código de verdade pra ela */
+        if (ehCodigoTeste(saved.roomCode)) gerarNovoCodigo();
       }).catch(function () {
         ui.retomandoSalva = false;
         setRelayStatus('falhou');
@@ -4284,6 +4545,10 @@
       } else {
         avisarFaltaNome();
       }
+      return;
+    }
+    if (ehCodigoTeste(rawCode)) {
+      abrirConfigTeste(); /* XXX: sala de teste local (v83) */
       return;
     }
     var code = normalizeRoomCode(rawCode);
@@ -4923,7 +5188,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=82')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=83')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -6229,7 +6494,25 @@
       rodada.textContent = naMesa ? 'Rodada ' + ui.view.round : '';
       rodada.classList.toggle('oculta', !naMesa);
     }
-    if (convite) convite.classList.toggle('oculta', !naMesa);
+    /* no teste não há convite (sem rede/código); no lugar, o
+       botãozinho repartido nas cores dos jogadores troca a tela */
+    if (convite) {
+      convite.classList.toggle('oculta', !naMesa || !!ui.teste);
+    }
+    var testeBtn = document.getElementById('teste-botao');
+    if (testeBtn) {
+      var mostrarTeste = !!(ui.teste && naMesa);
+      testeBtn.classList.toggle('oculta', !mostrarTeste);
+      if (mostrarTeste) {
+        var jogadores = ui.view.players;
+        testeBtn.style.background = 'conic-gradient(' +
+          jogadores.map(function (p, i) {
+            return playerColorInfo(p.color).hex + ' ' +
+              (i * 100 / jogadores.length) + '% ' +
+              ((i + 1) * 100 / jogadores.length) + '%';
+          }).join(', ') + ')';
+      }
+    }
     var temEstrela = naMesa && ui.view.players.some(function (p) {
       return p.star;
     });
@@ -6459,17 +6742,29 @@
     } catch (e) { /* ok */ }
   }
   function voltarAoInicio() {
+    var eraTeste = !!ui.teste;
+    var convitePendente = ui.pendingInvite;
     ui.retomandoSalva = false;
-    try { localStorage.removeItem('pipoca-retomar-v1'); }
-    catch (e) { /* ok */ }
+    /* sair do teste não apaga a marca de retomar a partida
+       salva de verdade nem o convite pendente */
+    if (!eraTeste) {
+      try { localStorage.removeItem('pipoca-retomar-v1'); }
+      catch (e) { /* ok */ }
+    }
+    ui.teste = null;
+    ui.testeConfig = null;
     cancelCodeLookup();
     if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
     stopRelay();
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
     ui.peer = null;
-    ui.pendingInvite = null;
+    ui.pendingInvite = eraTeste ? convitePendente : null;
     ui.codigoDigitado = '';
     ui.selecionadas = []; ui.evidenciaUid = null;
+    ui.declararConfirmadas = {}; ui.declararAtualUid = null;
+    ui.declararMexeu = false; ui.declararReabertaSemMudar = false;
+    limparTimerDeclarar();
+    ui.faseAnterior = null; ui.fimRodadaChave = '';
     ui.foraAberta = false; ui.foraModo = 'ver';
     ui.foraVoltandoUid = null; ui.animando = false;
     limparVoltou();
@@ -6479,26 +6774,27 @@
     ui.qrAberto = false;
     fecharVencedor();
     ui.ultimoEventoSeq = -1;
-    limparHashConvite();
+    if (!eraTeste) limparHashConvite();
     closeModal();
     renderHome();
-    verificarAtualizacao(true);
+    if (!eraTeste) verificarAtualizacao(true);
   }
   function confirmarSair() {
     var naSala = ui.view && ui.view.phase === 'lobby';
     openModal('<h2>Sair da sala?</h2>' +
-      '<p class="legenda">' + (naSala
+      (ui.teste ? '' : '<p class="legenda">' + (naSala
         ? 'Você sai da sala e os outros continuam nela. Pode entrar ' +
           'em outra sala ou criar a sua.'
         : 'Você volta à tela inicial e os outros continuam a ' +
           'partida. Se for a sua vez, ela espera você voltar pelo ' +
-          'mesmo código.') + '</p>' +
+          'mesmo código.') + '</p>') +
       '<button class="botao alerta" data-action="confirmar-sair">' +
       'Sair</button>' +
       '<button class="botao fantasma" data-action="fechar-modal">' +
       'Ficar</button>');
   }
   function sairDaSala() {
+    if (ui.teste) { voltarAoInicio(); return; }
     var relay = ui.relay;
     var view = ui.view;
     var outrosPresentes = view && view.players.some(function (p) {
@@ -7595,6 +7891,24 @@
       case 'fechar-popup-entrar':
         closeModal();
         break;
+      case 'teste-quantidade': {
+        lerConfigTeste();
+        if (ui.testeConfig) {
+          ui.testeConfig.quantidade =
+            Number(el.getAttribute('data-qtd')) || 2;
+          renderConfigTeste();
+        }
+        break;
+      }
+      case 'teste-comecar': iniciarTeste(); break;
+      case 'teste-cancelar':
+        ui.testeConfig = null;
+        abrirPopupEntrar(); /* volta ao código, preservado */
+        break;
+      case 'teste-abrir-trocar': abrirTrocarTelaTeste(); break;
+      case 'teste-trocar-tela':
+        trocarTelaTeste(el.getAttribute('data-id'));
+        break;
       case 'entrar-com-codigo':
         if (!codigoCompleto(ui.codigoDigitado)) {
           var campoCodigo = $modal.querySelector('.codigo-sala-input');
@@ -7676,10 +7990,12 @@
       case 'trocar-cor':
         if (doAction({ type: 'setColor',
             color: el.getAttribute('data-cor') })) {
-          try {
-            localStorage.setItem('pipoca-cor',
-              el.getAttribute('data-cor'));
-          } catch (e) { /* ok */ }
+          if (!ui.teste) {
+            try {
+              localStorage.setItem('pipoca-cor',
+                el.getAttribute('data-cor'));
+            } catch (e) { /* ok */ }
+          }
           closeModal();
         }
         break;

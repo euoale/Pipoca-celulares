@@ -99,6 +99,20 @@ html[data-tema="claro"] .cabecalho::before {
   60% { opacity: 1; transform: translateY(1px) scale(1.06); }
   100% { opacity: 1; transform: none; }
 }
+/* sala de teste XXX (v83): botãozinho no topo repartido nas
+   cores dos jogadores (conic-gradient montado no JS); só
+   aparece na mesa do teste, nunca na inicial/mesa real */
+.teste-botao {
+  width: calc(34px * var(--esc)); height: calc(34px * var(--esc));
+  border-radius: 50%; flex: none; padding: 0;
+  border: 2px solid rgba(255, 233, 189, .65);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+.teste-botao:active { transform: scale(.94); }
+html[data-tema="claro"] .teste-botao {
+  border-color: rgba(92, 46, 4, .55);
+  box-shadow: 0 2px 8px rgba(146, 64, 14, .35);
+}
 .status-bolinha {
   width: calc(11px * var(--esc)); height: calc(11px * var(--esc)); border-radius: 50%; flex: none;
   border: 0; padding: 0;
@@ -329,6 +343,23 @@ video.scanner { width: 100%; max-height: 62dvh; object-fit: contain;
 .cor-opcao-nome { font-weight: 800; }
 .cor-opcao-sub { width: 100%; color: var(--texto-fraco);
   font-size: .82rem; }
+
+/* sala de teste XXX (v83): configuração (quantidade par +
+   nomes editáveis com a cor de cada um) e popup de trocar de
+   tela (nome na cor, "vez" em quem está na vez, ✓ na tela
+   atual). Superfícies/texto pelas variáveis do tema: claro e
+   escuro coerentes, sem cor nova fora da paleta. */
+.teste-quantidades { display: flex; gap: .5rem;
+  justify-content: center; margin: .4rem 0 .9rem; }
+.teste-quantidades .botao.mini { padding: .5rem 1.1rem;
+  font-size: 1rem; }
+.teste-nome-linha { display: flex; align-items: center;
+  gap: .6rem; margin: .45rem 0; text-align: left; }
+.teste-nome-linha .entrada { flex: 1; min-width: 0;
+  padding: .65rem .8rem; }
+.teste-telas { display: grid; gap: .5rem; margin: .8rem 0; }
+.teste-tela-opcao { width: 100%; }
+.teste-tela-opcao .vez-marca { margin-left: auto; }
 
 /* ---------- mesa (prévia aprovada) ---------- */
 /* linha da rodada e da vez, como no Sea Salt */
@@ -1790,6 +1821,7 @@ body.na-inicio .cabecalho::before { display: none; }
 body.na-inicio .cabecalho-titulo,
 body.na-inicio .rodada-info,
 body.na-inicio .status-bolinha,
+body.na-inicio #teste-botao,
 body.na-inicio #convite-botao,
 body.na-inicio #placar-botao { display: none; }
 body.na-inicio .tema-botao {
