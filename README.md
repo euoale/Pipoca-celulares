@@ -362,6 +362,12 @@ privacidade do detalhe do passe).
   só acende com o arraste sobre ela e o grupo desce voando
   pra vaga. Sem frase nova; claro/escuro coerentes. NÃO
   publicada ainda (sem push).
+- **Selecionar só tocando** (versão 88, prévia aprovada):
+  deslizar sobre a mão não seleciona nada; toque seleciona
+  na mão com brilho, uma de cada vez até 3, tocar de novo
+  desmarca. Reposicionar uma/lote e arrastar pra cima
+  preservados; círculo demarcando onde soltar pra jogar
+  removido. Sem push.
 
 ## Limites conhecidos (v21)
 
