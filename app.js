@@ -1226,7 +1226,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 80;
+  var VERSAO_ATUAL = 81;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -1854,7 +1854,6 @@
     wakeLock: null,
     nomeDigitado: null,  // preserva o que a pessoa escreveu nos redesenhos
     codigoDigitado: '',
-    inicioAberto: null,  // 'entrar' | null (expansão da tela inicial)
     corInicial: null,    // cor escolhida antes de entrar
     corInicialManual: false,
     tema: (function () {
@@ -2019,7 +2018,9 @@
     var vv = window.visualViewport;
     return {
       largura: vv ? vv.width : window.innerWidth,
-      altura: vv ? vv.height : window.innerHeight
+      altura: vv ? vv.height : window.innerHeight,
+      topo: vv ? vv.offsetTop : 0,
+      esquerda: vv ? vv.offsetLeft : 0
     };
   }
   /* v44: no CELULAR o jogo é só em pé (retrato); paisagem só no
@@ -2084,6 +2085,10 @@
       '--altura-visivel', medida.altura + 'px');
     document.documentElement.style.setProperty(
       '--largura-visivel', medida.largura + 'px');
+    document.documentElement.style.setProperty(
+      '--topo-visivel', (medida.topo || 0) + 'px');
+    document.documentElement.style.setProperty(
+      '--esquerda-visivel', (medida.esquerda || 0) + 'px');
     var esc = escalaTela(medida.largura, medida.altura);
     document.documentElement.style.setProperty(
       '--esc', esc.toFixed(3));
@@ -2298,21 +2303,29 @@
   function nomePreenchido(nome) {
     return !!String(nome != null ? nome : myName()).trim();
   }
-  /* Sem nome, Criar/Entrar/Ler QR Code ficam cinza (aria-disabled,
-     continuam tocáveis): tocar avisa "Preencha seu nome para entrar"
-     uma vez e foca o campo do nome, sem executar a ação. */
+  /* Sem nome, Criar/Entrar ficam cinza (aria-disabled, continuam
+     tocáveis) e a frase "Preencha seu nome para entrar" já fica
+     visível desde a abertura. Insistir tocando faz a frase
+     piscar/brilhar, o campo ganha borda dourada e o foco, sem
+     executar a ação (v81, prévia aprovada). */
+  var destacaNomeTimer = null;
   function avisarFaltaNome() {
-    toast('Preencha seu nome para entrar');
-    var composto = document.querySelector('.criar-composto');
-    if (composto) composto.classList.toggle('cinza-sem-nome', !ok);
     var aviso = document.getElementById('aviso-nome');
     if (aviso) {
+      aviso.classList.remove('oculta');
       aviso.classList.remove('brilha');
-      void aviso.offsetWidth;
+      void aviso.offsetWidth; /* reinicia a piscada a cada toque */
       aviso.classList.add('brilha');
     }
     var campo = document.getElementById('nome');
-    if (campo) campo.focus();
+    if (campo) {
+      campo.classList.add('destaca-nome');
+      clearTimeout(destacaNomeTimer);
+      destacaNomeTimer = setTimeout(function () {
+        campo.classList.remove('destaca-nome');
+      }, 1200);
+      campo.focus();
+    }
   }
   function attrsExigeNome() {
     return nomePreenchido() ? '' : ' aria-disabled="true" data-exige-nome';
@@ -2332,6 +2345,10 @@
           btn.setAttribute('data-exige-nome', '');
         }
       });
+    /* o bloco inteiro do Criar (composto com a Escalada dentro)
+       descinza/cinza na hora ao digitar/apagar o nome (v81) */
+    var composto = document.querySelector('.criar-composto');
+    if (composto) composto.classList.toggle('cinza-sem-nome', !ok);
     var aviso = document.getElementById('aviso-nome');
     if (aviso) aviso.classList.toggle('oculta', ok);
     atualizarBotaoEntrarCodigo();
@@ -2342,10 +2359,58 @@
   function atualizarBotaoEntrarCodigo() {
     var btn = document.querySelector('[data-action="entrar-com-codigo"]');
     if (!btn) return;
-    /* Entrar só habilita com o código completo (e nome preenchido) */
-    btn.disabled = !(nomePreenchido() &&
-      codigoCompleto(ui.codigoDigitado));
-    btn.classList.toggle('cinza-sem-nome', !nomePreenchido());
+    /* Entrar só vale com o código completo: incompleto fica
+       cinza, continua tocável e treme o campo (v81, prévia) */
+    var completo = codigoCompleto(ui.codigoDigitado);
+    btn.classList.toggle('incompleto', !completo);
+    if (completo) btn.removeAttribute('aria-disabled');
+    else btn.setAttribute('aria-disabled', 'true');
+  }
+  /* Popup "Entrar numa sala" (v81, prévia aprovada): janelinha na
+     frente, com o fundo apagado/borrado, em vez de expandir na
+     tela inicial. Usa o MESMO véu único do modal: câmera, busca
+     e resultados substituem o conteúdo sem empilhar véus, e
+     cancelar/voltar reabre o popup com o código preservado em
+     ui.codigoDigitado. */
+  function abrirPopupEntrar() {
+    if (!nomePreenchido()) {
+      closeModal();
+      avisarFaltaNome();
+      return;
+    }
+    openModal('<div class="entrar-popup" role="dialog" ' +
+      'aria-label="Entrar numa sala">' +
+      '<h2>Entrar numa sala</h2>' +
+      '<input class="entrada codigo-sala-input" maxlength="3" ' +
+      'placeholder="ABC" aria-label="Código da sala" value="' +
+      esc(ui.codigoDigitado || '') +
+      '" autocomplete="off" autocapitalize="characters" ' +
+      'spellcheck="false" enterkeyhint="go">' +
+      '<button type="button" class="botao grande codigo-entrar" ' +
+      'data-action="entrar-com-codigo">Entrar</button>' +
+      '<button type="button" class="botao secundario ler-qr" ' +
+      'data-action="ler-qr" data-ler-qr>Ler QR Code</button>' +
+      '<button type="button" class="botao fantasma" ' +
+      'data-action="fechar-popup-entrar">Cancelar</button></div>',
+      'modal-entrar');
+    var codigo = $modal.querySelector('.codigo-sala-input');
+    if (codigo) {
+      codigo.addEventListener('input', function () {
+        codigo.value = codigo.value.toUpperCase()
+          .replace(/[^A-Z]/g, '').slice(0, 3);
+        ui.codigoDigitado = codigo.value;
+        atualizarBotaoEntrarCodigo();
+      });
+      codigo.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && codigoCompleto(ui.codigoDigitado)) {
+          enterByCode(ui.codigoDigitado);
+        }
+      });
+      /* foco no mesmo toque: o teclado abre e o popup se centra
+         na área visível (visualViewport), sem ficar coberto */
+      codigo.focus();
+    }
+    atualizarBotaoEntrarCodigo();
   }
   /* cor que vale ao criar/entrar: a escolhida manualmente, senão o
      padrão do nome, senão azul */
@@ -4258,7 +4323,7 @@
         if (Date.now() < limite) { setTimeout(tentar, 800); return; }
         toast('Não achei sala com esse código. Confira as letras e ' +
           'tente de novo.');
-        closeModal();
+        abrirPopupEntrar(); /* código preservado (v81) */
       });
     }
     tentar();
@@ -4354,8 +4419,8 @@
        '<strong>Criar uma sala</strong> mostra o código e o QR Code ' +
          'do convite; a pipoca da <strong>Escalada</strong> dentro ' +
          'do botão liga/desliga a opção.',
-       '<strong>Entrar numa sala</strong>: digite o código de 3 ' +
-         'letras ou leia o QR Code.',
+       '<strong>Entrar numa sala</strong> abre uma janelinha: ' +
+         'digite o código de 3 letras ou leia o QR Code.',
        'Começa com número par de pessoas (2, 4, 6...).',
        'Embaixo, <strong>Ver o vídeo</strong> abre o vídeo de ' +
          'como jogar: as setas das laterais trocam de capítulo ' +
@@ -4856,7 +4921,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=80')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=81')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -5060,7 +5125,6 @@
       ui.nomeDigitado != null ? ui.nomeDigitado
         : (localStorage.getItem('pipoca-nome') || ''));
     var cinza = nomeOk ? '' : ' cinza-sem-nome';
-    var entrarAberto = ui.inicioAberto === 'entrar';
     $app.innerHTML =
       '<section class="inicio">' +
       logoInicialHtml() +
@@ -5092,28 +5156,10 @@
       '<span class="interruptor" aria-hidden="true">' +
       '<span class="bolinha"></span></span></button>' +
       '</div></div>' +
+      /* Entrar abre o popup na frente (v81), não expande mais */
       '<button type="button" class="botao grande entrar' + cinza +
       '" data-action="entrar-sala" data-entrar-sala' + attrsExigeNome() +
-      ' aria-expanded="' + (entrarAberto ? 'true' : 'false') + '">' +
-      'Entrar numa sala</button>' +
-      (entrarAberto
-        ? '<div class="entrar-expande">' +
-          '<div class="codigo-entrada">' +
-          '<input class="entrada codigo-sala-input" maxlength="3" ' +
-          'placeholder="Código de 3 letras" ' +
-          'aria-label="Código da sala" value="' +
-          esc(ui.codigoDigitado || '') +
-          '" autocomplete="off" autocapitalize="characters" ' +
-          'spellcheck="false" enterkeyhint="go">' +
-          '<button type="button" class="botao codigo-entrar" ' +
-          'data-action="entrar-com-codigo"' +
-          (nomeOk && codigoCompleto(ui.codigoDigitado)
-            ? '' : ' disabled') + '>Entrar</button></div>' +
-          '<button type="button" class="botao secundario ler-qr' +
-          cinza + '" data-action="ler-qr" data-ler-qr' +
-          attrsExigeNome() + '>Ler QR Code</button>' +
-          '</div>'
-        : '') +
+      ' aria-haspopup="dialog">Entrar numa sala</button>' +
       '</div>' +
       comoJogarInicialHtml() +
       '<p class="versao">versão ' + VERSAO_ATUAL + '</p>' +
@@ -5164,20 +5210,6 @@
       nome.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' && ui.pendingInvite && nomePreenchido()) {
           acceptInvite(ui.pendingInvite);
-        }
-      });
-    }
-    var codigo = document.querySelector('.codigo-sala-input');
-    if (codigo) {
-      codigo.addEventListener('input', function () {
-        codigo.value = codigo.value.toUpperCase()
-          .replace(/[^A-Z]/g, '').slice(0, 3);
-        ui.codigoDigitado = codigo.value;
-        atualizarBotaoEntrarCodigo();
-      });
-      codigo.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' && codigoCompleto(ui.codigoDigitado)) {
-          enterByCode(ui.codigoDigitado);
         }
       });
     }
@@ -6434,7 +6466,7 @@
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
     ui.peer = null;
     ui.pendingInvite = null;
-    ui.inicioAberto = null; ui.codigoDigitado = '';
+    ui.codigoDigitado = '';
     ui.selecionadas = []; ui.evidenciaUid = null;
     ui.foraAberta = false; ui.foraModo = 'ver';
     ui.foraVoltandoUid = null; ui.animando = false;
@@ -7554,17 +7586,32 @@
         break;
       }
       case 'entrar-sala':
-        ui.inicioAberto = ui.inicioAberto === 'entrar' ? null : 'entrar';
+        /* da tela inicial e do "Tentar de novo": abre o popup
+           com o código preservado, no mesmo véu (v81) */
+        abrirPopupEntrar();
+        break;
+      case 'fechar-popup-entrar':
         closeModal();
-        renderHome();
         break;
       case 'entrar-com-codigo':
+        if (!codigoCompleto(ui.codigoDigitado)) {
+          var campoCodigo = $modal.querySelector('.codigo-sala-input');
+          if (campoCodigo) {
+            campoCodigo.classList.remove('treme');
+            void campoCodigo.offsetWidth;
+            campoCodigo.classList.add('treme');
+            campoCodigo.focus();
+          }
+          break;
+        }
         enterByCode(ui.codigoDigitado);
         break;
       case 'ler-qr':
+        /* câmera existente, sem mudar: cancelar/voltar reabre o
+           popup com o código preservado (v81) */
         openScanner(function (texto) {
           acceptInvite(texto);
-        }, function () { closeModal(); render(); });
+        }, function () { abrirPopupEntrar(); });
         break;
       case 'scanner-cancelar': break; // tratado no próprio scanner
       case 'entrar-convite':
@@ -7578,12 +7625,10 @@
       case 'cancelar-busca-codigo':
         if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
         cancelCodeLookup();
-        closeModal();
+        abrirPopupEntrar(); /* código preservado (v81) */
         break;
       case 'cancelar-entrada':
-        closeModal();
-        ui.inicioAberto = 'entrar';
-        renderHome();
+        abrirPopupEntrar(); /* código preservado (v81) */
         break;
       case 'cancelar-entrada-servidor':
         voltarAoInicio();

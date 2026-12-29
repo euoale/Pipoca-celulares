@@ -19,7 +19,16 @@ apple-touch-icon 180 e PNG 192 do manifest embutidos.
   amarelo, *Criar uma sala* vermelho com a *Escalada* dentro
   do botão (a pipoca da foto/logo, sem ícone; tocar nela
   liga/desliga, tocar no resto cria) e *Entrar numa sala* creme com
-  contorno vermelho. As pipocas decorativas ficam nos cantos de
+  contorno vermelho, que abre um popup na frente (fundo
+  apagado/borrado, v81) com o código de 3 letras, *Entrar* (só
+  vale com o código completo), *Ler QR Code* e *Cancelar* —
+  cancelar a câmera/a busca e *Tentar de novo* reabrem o popup
+  com o código preservado. Sem nome, *Criar*/*Entrar* ficam
+  cinza tocáveis com a frase “Preencha seu nome para entrar”
+  visível desde a abertura; insistir tocando faz a frase
+  piscar/brilhar, o campo ganha borda dourada e o foco, e
+  digitar/apagar o nome descinza/cinza na hora, inclusive o
+  bloco inteiro do *Criar*. As pipocas decorativas ficam nos cantos de
   cima da área do logo, nunca sobre o campo “Seu nome” (retrato,
   paisagem e iPad). Mesa e sala de espera não mudaram.
 - **Modo claro** (creme pipoca) ou **escuro** (o de sempre) pelo
@@ -351,3 +360,4 @@ convite/código/criptografia.
 - **Deslizar selecionando** (versão 78): deslizar o dedo sobre a mão seleciona as cartas por onde ele passa, até 3, também esperando a vez; a selecionada continua na mão, sobe um pouco e ganha leve brilho dourado nas bordas (claro/escuro, prévia aprovada). Arrastar pra cima leva as selecionadas juntas — soltando em cima na sua vez com formação que supera, joga; soltando antes ou esperando, voltam mantendo a seleção. Toque numa selecionada desmarca. Sem frase nem tracejado novo na mesa; reordenar continua segurando a carta e arrastando de lado.
 - **Escolhida sai da mão** (versão 79): arrastar as selecionadas pra cima e soltar em cima na sua vez faz delas a opção na frente — elas somem da mão e o leque fecha, sem parecer que existe outra carta igual embaixo (prévia aprovada). JOGAR e declarar valem só para as da frente; tocar numa escolhida devolve pra mão. Esperando, a seleção fica na mão com brilho. Sem frase nem tracejado novo.
 - **Reposicionar o grupo selecionado + reconexão ao retornar** (versão 80): prévia `preview-reposicionar-solta` aprovada — arrastar de lado uma carta selecionada move o grupo selecionado junto (2–3 cartas, continua junto; uma só também, sem segurar ~0,28s), as outras abrem espaço e, ao soltar, a seleção do grupo é liberada e as cartas descem sem brilho na nova posição, jogando ou esperando, claro ou escuro, sem frase nem tracejado novo. Deslizar sobre não selecionadas continua selecionando (brilho dourado) e arrastar pra cima continua levando as selecionadas juntas pra frente, sumindo da mão sem duplicar; segurar uma não selecionada e arrastar de lado continua reordenando só ela com o contorno vazio, e escolhida da frente não é apagada ao reposicionar o grupo da mão. Junto, a regra permanente de reconexão ao retornar (acima, em Arquitetura). Como mexer atualizado. NÃO publicada ainda (sem push).
+- **Popup do Entrar + piscar do nome** (versão 81): prévia `preview-entrar-popup-interativo` aprovada — *Entrar numa sala* abre popup na frente com fundo apagado/borrado (não expande mais na tela inicial), código de 3 letras, *Entrar* só com o código completo (incompleto cinza tocável treme o campo), *Ler QR Code* (câmera existente) e *Cancelar*; cancelar câmera/busca e *Tentar de novo* reabrem o popup com o código preservado, sem empilhar véus (mesmo véu único do modal), popup centrado na área visível pro teclado não cobrir, claro/escuro coerentes. Corrige o piscar quebrado: `avisarFaltaNome` usava `ok` indefinido e quebrava antes de piscar/focar, e digitar o nome não descinzava o bloco composto do *Criar* até redesenhar — agora frase visível desde a abertura, insistir pisca/brilha com borda dourada e foco, digitar/apagar habilita/cinza na hora. Como mexer atualizado. NÃO publicada ainda (sem push).

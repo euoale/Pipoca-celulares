@@ -201,10 +201,17 @@ body.na-mesa .app {
 .nome-linha .entrada { flex: 1; }
 .aviso-nome { color: var(--amarelo); font-weight: 700; margin: .45rem 0 0;
   text-align: left; }
-.aviso-nome.brilha { animation: brilha .8s ease-in-out 1; }
+.aviso-nome.brilha { animation: brilha .45s ease-in-out 2; }
 @keyframes brilha {
-  0%, 100% { text-shadow: none; }
-  35% { text-shadow: 0 0 14px var(--dourado), 0 0 4px var(--dourado); }
+  0%, 100% { opacity: 1; text-shadow: none; }
+  50% { opacity: .25;
+    text-shadow: 0 0 14px var(--dourado), 0 0 4px var(--dourado); }
+}
+/* insistiu sem nome: campo do nome com borda dourada (v81) */
+.entrada.destaca-nome {
+  border-color: var(--amarelo) !important;
+  box-shadow: 0 0 0 4px rgba(255, 198, 26, .35),
+    0 0 18px rgba(255, 198, 26, .8) !important;
 }
 .inicio-botoes { margin-top: 1.1rem; }
 .inicio-botoes .botao.grande { margin: .6rem 0; }
@@ -213,11 +220,7 @@ body.na-mesa .app {
 .escalada-selo { color: var(--dourado); font-weight: 800;
   text-align: center; margin: .5rem 0; }
 
-.entrar-expande {
-  background: var(--superficie); border: 1px solid var(--borda);
-  border-radius: 18px; padding: .8rem; margin: -.2rem 0 .6rem;
-}
-.codigo-entrada { display: flex; gap: .5rem; align-items: stretch; }
+/* campo do código de 3 letras (popup do Entrar, v81) */
 .codigo-sala-input { flex: 1 1 auto; min-width: 0; width: auto;
   text-transform: uppercase; letter-spacing: .3em; text-indent: .3em;
   font-size: 1.35rem; font-weight: 800; text-align: center;
@@ -228,10 +231,6 @@ body.na-mesa .app {
 .codigo-sala-input::placeholder {
   letter-spacing: normal; text-indent: 0; font-weight: 600;
   font-size: clamp(.92rem, 4.3vw, 1.05rem); opacity: .8; }
-.codigo-entrar { flex: none; width: auto; margin: 0;
-  padding: .8rem clamp(.8rem, 4vw, 1.2rem);
-  background: linear-gradient(180deg, #c2410c, #9a3412);
-  color: #fff; border: 0; }
 /* iPad e telas largas: bloco inicial mais largo e proporcional */
 @media (min-width: 700px) {
   .app { max-width: min(96vw, calc(480px * var(--esc))); }
@@ -247,7 +246,6 @@ body.na-mesa .app {
   .inicio-botoes { margin-top: .6rem; }
   .inicio-botoes .botao.grande { margin: .4rem 0; padding: .7rem 1rem; }
 }
-.entrar-expande .ler-qr { margin-bottom: 0; }
 .como-jogar-link {
   margin-top: 1rem; color: var(--texto-fraco); font-weight: 700;
   text-decoration: underline; text-underline-offset: 3px;
@@ -1089,6 +1087,7 @@ html[data-tema="claro"] .carta.selecionada {
 @media (prefers-reduced-motion: reduce) {
   .carta.estourando.girando, .carta.estourando.virando,
   .status-bolinha.tentando, .aviso-nome.brilha,
+  .modal-entrar .codigo-sala-input.treme,
   .cabecalho, .cabecalho-botao.surgiu, .vez-info .sua-vez,
   .botao.jogar.ao-lado.piscando,
   .botao.passar.topo.piscando,
@@ -1271,6 +1270,62 @@ html[data-tema="claro"] .carta.selecionada {
   overflow: hidden; overscroll-behavior: none; touch-action: none;
 }
 .modal.aberto { display: flex; }
+/* popup "Entrar numa sala" (v81, prévia aprovada): fundo
+   apagado e borrado; a caixa centra na área VISÍVEL
+   (--topo/--altura-visivel do visualViewport), então o teclado
+   aberto não cobre o popup */
+.modal.modal-entrar {
+  top: var(--topo-visivel, 0px); left: var(--esquerda-visivel, 0px);
+  right: auto; bottom: auto;
+  width: var(--largura-visivel, 100%);
+  height: var(--altura-visivel, 100dvh);
+  background: rgba(20, 10, 2, .62);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+html[data-tema="claro"] .modal.modal-entrar {
+  background: rgba(92, 46, 4, .45);
+}
+.modal-entrar .modal-caixa {
+  width: 100%; max-width: calc(340px * var(--esc));
+  text-align: center;
+}
+.modal-entrar .entrar-popup h2 { margin-bottom: 1rem; }
+.modal-entrar .codigo-sala-input {
+  width: calc(170px * var(--esc)); max-width: 100%;
+  margin: 0 auto; padding: .7rem .4rem .7rem .75rem;
+  font-size: 1.9rem; line-height: 1.15;
+  border-radius: 22px 28px 20px 30px / 28px 20px 30px 22px;
+  border: 3px solid #e01e26; background: #fff; color: #b3121a;
+}
+.modal-entrar .codigo-sala-input::placeholder { color: #c08a5a; }
+.modal-entrar .codigo-sala-input:focus {
+  border-color: #b3121a;
+  box-shadow: 0 0 0 4px rgba(255, 201, 71, .45);
+}
+.modal-entrar .codigo-sala-input.treme { animation: treme-codigo .35s; }
+@keyframes treme-codigo {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.modal-entrar .codigo-entrar {
+  margin: 14px 0 0; font-weight: 900;
+  color: #fff; background: linear-gradient(180deg, #f42730, #c8101c);
+  border: 3px solid #fffaf0;
+  border-radius: 26px 20px 28px 22px / 20px 28px 22px 26px;
+  box-shadow: 0 4px 0 #8f0a12;
+}
+/* código incompleto: Entrar cinza, ainda tocável (treme) */
+.modal-entrar .codigo-entrar.incompleto {
+  filter: grayscale(.75) opacity(.55); box-shadow: none;
+}
+.modal-entrar .ler-qr {
+  margin: 12px 0 0; padding: .7rem; font-weight: 900;
+  color: #b3121a; background: #fff3d6;
+  border: 3px dashed #e01e26;
+  border-radius: 24px 30px 22px 32px / 30px 22px 32px 24px;
+}
+.modal-entrar .botao.fantasma { margin-bottom: 0; }
 .modal-caixa {
   width: 100%; max-width: calc(520px * var(--esc)); max-height: 100%; margin: auto 0;
   overflow-y: auto; overscroll-behavior: contain;
@@ -1944,48 +1999,6 @@ body.na-inicio .inicio .botao.grande.entrar.cinza-sem-nome {
   color: #c8101c !important;
 }
 
-/* expansão do Entrar: código de 3 letras + Ler QR Code */
-body.na-inicio .inicio .entrar-expande {
-  margin: 14px 0 0; padding: 14px;
-  background: rgba(255, 250, 240, .92); color: #5b2a12;
-  border: 3px solid #f0c46b;
-  border-radius: 30px 38px 28px 40px / 38px 28px 40px 30px;
-  box-shadow: 0 6px 0 rgba(196, 123, 18, .3);
-}
-body.na-inicio .inicio .codigo-entrada { gap: 10px; }
-body.na-inicio .inicio .codigo-sala-input {
-  border-radius: 22px 28px 20px 30px / 28px 20px 30px 22px;
-  border: 3px solid #e01e26; background: #fff; color: #b3121a;
-  padding: .65rem .4rem .65rem .75rem;
-}
-body.na-inicio .inicio .codigo-sala-input::placeholder {
-  color: #c08a5a;
-}
-body.na-inicio .inicio .codigo-sala-input:focus {
-  border-color: #b3121a;
-  box-shadow: 0 0 0 4px rgba(255, 201, 71, .45);
-}
-body.na-inicio .inicio .codigo-entrar {
-  padding: .65rem 1.25rem; font-weight: 900; font-size: 1.05rem;
-  color: #fff; background: linear-gradient(180deg, #f42730, #c8101c);
-  border: 3px solid #fffaf0;
-  border-radius: 26px 20px 28px 22px / 20px 28px 22px 26px;
-  box-shadow: 0 4px 0 #8f0a12;
-}
-body.na-inicio .inicio .codigo-entrar.cinza-sem-nome {
-  background: linear-gradient(180deg, #f42730, #c8101c) !important;
-  color: #fff !important;
-}
-body.na-inicio .inicio .entrar-expande .ler-qr {
-  margin: 12px 0 0; padding: .7rem; font-weight: 900;
-  color: #b3121a; background: #fff3d6;
-  border: 3px dashed #e01e26;
-  border-radius: 24px 30px 22px 32px / 30px 22px 32px 24px;
-}
-body.na-inicio .inicio .entrar-expande .ler-qr.cinza-sem-nome {
-  background: #fff3d6 !important; color: #b3121a !important;
-}
-
 /* Como jogar com ícone, como na prévia */
 body.na-inicio .inicio .como-jogar-link { color: inherit; }
 body.na-inicio .inicio .como-jogar-inicio {
@@ -2078,10 +2091,6 @@ body.na-inicio .tema-botao:focus-visible {
   body.na-inicio .inicio .nome-linha .cor-bolinha.tocavel {
     width: 38px; height: 38px; }
   body.na-inicio .inicio .escalada-dentro { min-height: 62px; }
-  body.na-inicio .inicio .entrar-expande {
-    margin-top: 8px; padding: 9px; }
-  body.na-inicio .inicio .entrar-expande .ler-qr {
-    margin-top: 8px; padding: .5rem; }
   body.na-inicio .inicio .versao { margin-top: 3px; }
   .codigo-sala-linha strong { font-size: 2.1rem; }
   canvas.qr { width: min(78vw, 320px, 30dvh); margin: .45rem auto; }
