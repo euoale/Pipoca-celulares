@@ -525,3 +525,17 @@ privacidade do detalhe do passe).
   retângulo nenhum (na partida normal já era assim; o vazamento
   era no replay da sala teste). Como mexer atualizado.
   Sem push.
+- **Carta surge, não já está lá** (versão 99, vídeo dele):
+  no jogo e no replay da sala teste, a formação do
+  adversário não aparece na mesa antes da animação — ela
+  surge deslizando pela esquerda até pousar, sem duplicar
+  e sem piscar na vaga final. Causa no replay: o primeiro
+  passo capturava a tela final de quem jogou (a carta já
+  estava lá e ainda entrava outra igual); agora cada ação
+  guarda a foto de antes e o passo desenha ela (sem
+  pintar) como base da animação — abertura sem carta
+  nenhuma, superando com as que estavam na mesa. No jogo
+  real, os clones nascem invisíveis e só acendem já na
+  pose inicial, e o nome da formação espera o pouso em
+  vez de anunciar a jogada antes da carta. Como mexer
+  atualizado. Sem push.

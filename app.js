@@ -1099,7 +1099,8 @@
     return !!evento && ['play', 'pass', 'sorteio', 'novaRodada']
       .indexOf(evento.kind) !== -1;
   }
-  function registrarHistoricoTeste(historico, state, actorId) {
+  function registrarHistoricoTeste(historico, state, actorId,
+      estadoAntes) {
     if (!Array.isArray(historico) || !state ||
         !eventoReplayTeste(state.lastEvent)) {
       return historico;
@@ -1112,6 +1113,14 @@
       actorId: actorId ||
         (state.lastEvent && state.lastEvent.actorId) || null,
       evento: cloneJson(state.lastEvent),
+      /* v99: foto de ANTES da ação — o passo do replay
+         desenha ela primeiro (sem pintar) pra capturar a
+         mesa como quem revê a deixou: na abertura, nenhuma
+         carta; superando, as que estavam na mesa. Sem ela,
+         o primeiro passo capturava a tela final de quem
+         jogou e a carta já estava lá antes de surgir,
+         duplicada com a que entra pela esquerda */
+      estadoAntes: estadoAntes ? cloneJson(estadoAntes) : null,
       estado: cloneJson(state) });
     return historico;
   }
@@ -1399,7 +1408,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 98;
+  var VERSAO_ATUAL = 99;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2986,6 +2995,19 @@
     }
     var item = replay.fila[replay.indice];
     var efeitos = efeitosReplayTeste(item, replay.jogadorId);
+    /* v99: a mesa de quem revê, como ela estava ANTES da
+       ação, é a base da animação — desenhada aqui, no mesmo
+       fôlego, sem pintar: na abertura não há carta nenhuma
+       e a nova surge entrando pela esquerda até pousar;
+       superando, as antigas são as que estavam na mesa (não
+       a tela final de quem jogou, que o primeiro passo
+       capturava e duplicava a carta) */
+    if (item.estadoAntes) {
+      ui.view = viewFor(item.estadoAntes, replay.jogadorId,
+        presenceMap());
+      ui.state = item.estadoAntes;
+      render();
+    }
     /* passe que devolve a formação pro dono: captura os clones
        do centro AINDA desenhado (passo anterior ou mesa de quem
        estava na tela — o centro é o mesmo) antes de redesenhar
@@ -3406,6 +3428,7 @@
     } catch (e) { return false; }
   }
   function onPeerChange(state, cause) {
+    var estadoAntes = ui.state;
     ui.state = state;
     if (ui.relay && ui.relay.joining && cause.kind === 'snapshot') {
       decidirEntrada();
@@ -3423,7 +3446,7 @@
       /* v85: guarda a ação pública pra replay nas outras telas;
          quem está na tela viu ao vivo */
       registrarHistoricoTeste(ui.teste.historico, state,
-        cause.actor);
+        cause.actor, estadoAntes);
       ui.teste.visto[ui.myId] = state.seq;
       ui.teste.historico = podarHistoricoTeste(
         ui.teste.historico, ui.teste.visto,
@@ -3664,6 +3687,10 @@
       cl.style.width = larg + 'px';
       cl.style.height = alt + 'px';
       cl.style.zIndex = z;
+      /* v99: nasce invisível e só acende já na pose inicial
+         (fora da tela, à esquerda, ou sobre a mesa) — nunca
+         pisca na vaga final antes de a animação começar */
+      cl.style.opacity = '0';
       document.body.appendChild(cl);
       return { cl: cl, r: r, larg: larg, alt: alt };
     }
@@ -3690,6 +3717,7 @@
         o.pose = 'translate(' + o.dx + 'px,0px) rotate(' +
           o.giro + 'deg)';
         o.cl.style.transform = o.poseInicial;
+        o.cl.style.opacity = '';
         if (o.dx && o.cl.animate) {
           o.cl.animate([
             { transform: o.poseInicial },
@@ -3795,6 +3823,7 @@
             o.inicio = o.cobertura;
           }
           o.cl.style.transform = o.inicio;
+          o.cl.style.opacity = '';
           return o;
         });
       /* v96: desliza até a cobertura vindo de onde estava —
@@ -5459,8 +5488,10 @@
          'ela</strong>, pra vaga que você escolher na mão — as ' +
          'outras ficam na frente; a mão abre espaço e o ' +
          'tracejado mostra onde ela desce.',
-       'Quando o adversário joga, a formação dele ' +
-         '<strong>entra pela esquerda</strong> e pousa sobre a ' +
+       'Quando o adversário joga, a carta dele ' +
+         '<strong>não está na mesa antes</strong>: a formação ' +
+         '<strong>entra pela esquerda</strong>, surge ' +
+         'deslizando e pousa sobre a ' +
          'que estava na mesa por um instante. Quem vence a ' +
          'disputa cobre as superadas: elas <strong>clareiam e ' +
          'saem por trás</strong>, pelo meio da mesa, ' +

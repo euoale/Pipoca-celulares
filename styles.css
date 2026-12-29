@@ -622,8 +622,14 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 .centro.com-frente .centro-cartas {
   transform: translateX(calc(18px * var(--esc))); }
 /* v92: formação do adversário entrando pela esquerda — a
-   real espera escondida atrás dos clones até pousar */
+   real espera escondida atrás dos clones até pousar.
+   v99: o nome (e o selo de insuperável) também esperam: a
+   carta não está lá antes de surgir deslizando, e o nome
+   dela não anuncia a jogada antes do pouso */
 .centro-cartas.entrando .carta { visibility: hidden; }
+.centro:has(.centro-cartas.entrando) .formacao-nome,
+.centro:has(.centro-cartas.entrando) .insuperavel-selo {
+  visibility: hidden; }
 /* v96: .carta.carta-* (especificidade maior) — .carta
    { position: relative } vem depois no arquivo e, com a
    mesma especificidade, jogava os clones pro fluxo da
