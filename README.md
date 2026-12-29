@@ -582,3 +582,10 @@ privacidade do detalhe do passe).
   símbolo ✓ amarelo no canto superior direito das cartas
   colocadas lá em cima — já está claro que elas estão lá;
   fica só o brilho dourado da escolhida. Sem push.
+- **Evolui/estoura girando no meio** (versão 104, prévia
+  preview-evolui-girando aprovada): a superada desce até o
+  meio, para ali e gira/vira a face como antes (N2 vira,
+  outros giram 360°), cada carta com seu Evoluiu/Estourou
+  no topo, nível novo no meio do giro; depois desce pra mão
+  do dono ou sai por baixo. Vale jogando e esperando, claro
+  e escuro; frase do curinga só pro dono. Sem push.

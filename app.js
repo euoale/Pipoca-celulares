@@ -1184,7 +1184,7 @@
        só então as superadas descem ao meio e evoluem — o
        passo espera entrada+descida+evolução */
     if (efeitos.insuperavel) {
-      return efeitos.estouro ? 4500 : (ev.superouId ? 3900 : 3000);
+      return efeitos.estouro ? 4500 : (ev.superouId ? 4500 : 3000);
     }
     if (movimentoReduzido) return 900;
     /* v100: entrada + vencidas descendo ao meio + evolução */
@@ -1198,14 +1198,14 @@
       /* v92/v100: entrada pela esquerda; superando, as
          vencidas descem ao meio e evoluem antes de a nova
          subir ao centro */
-      return ev.superouId ? 3900 : 1750;
+      return ev.superouId ? 4500 : 1750;
     }
     if (ev.kind === 'play' && ev.actorId === jogadorId &&
         ev.superouId) {
       /* v96: no replay não há frente desenhada, a sua
          formação entra pela esquerda como na tela do
          adversário — mesmo tempo do passo de terceiro */
-      return 3900;
+      return 4500;
     }
     return 1500;
   }
@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 103;
+  var VERSAO_ATUAL = 104;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3730,8 +3730,9 @@
      vencedoras até o meio da tela (uma atrás da outra, no
      mesmo tamanho das cartas da mesa — clones com
      offsetWidth/offsetHeight reais) e evoluem ali,
-     clareando com um leve impulso/brilho, sem desaparecer
-     (v101, prévia preview-vencida-evolui-desce-mao): depois
+     param ali e giram/viram a face com o Evoluiu/Estourou
+     de cada uma no topo, sem desaparecer (v104, prévia
+     preview-evolui-girando aprovada): depois
      de evoluir, a mesma carta desce e se junta à mão do
      dono — a real fica escondida (aguardando-volta) até o
      pouso, a mão abre espaço e nada duplica; sendo do
@@ -3745,7 +3746,8 @@
     ui.entradaTimers.forEach(clearTimeout);
     ui.entradaTimers = [];
     ui.entradaSeq = -1;
-    document.querySelectorAll('.carta-entrando, .carta-superada')
+    document.querySelectorAll(
+      '.carta-entrando, .carta-superada, .superada-sub')
       .forEach(function (e) { e.remove(); });
     document.querySelectorAll('.centro-cartas.entrando')
       .forEach(function (e) { e.classList.remove('entrando'); });
@@ -3778,8 +3780,10 @@
     var evEntrada = view.lastEvent || {};
     var minhasVencidas = !!evEntrada.superouId &&
       evEntrada.superouId === view.youId;
-    var estouradasEntrada = minhasVencidas &&
-      evEntrada.estouradas ? evEntrada.estouradas : [];
+    /* v104: estouradas em todas as telas — no meio, cada
+       carta gira/vira com o seu Evoluiu/Estourou, jogando
+       ou esperando (prévia preview-evolui-girando) */
+    var estouradasEntrada = evEntrada.estouradas || [];
     var maoAntes = {};
     if (minhasVencidas) {
       estouradasEntrada.forEach(function (e) {
@@ -3877,13 +3881,14 @@
        a própria já estava na frente (prévia: 650ms); a do
        adversário entra e pousa (v92: ~1,1s no total) */
     var espera = entraEsquerda ? 1100 : 650;
-    /* v101: desce ao meio (900ms, uma atrás da outra),
-       evolui ali sem desaparecer (impulso/brilho e troca
-       pro nível novo no auge, na tela do dono) e só então
+    /* v104: desce ao meio (900ms, uma atrás da outra),
+       para ali e gira/vira a face como antes (900ms) com
+       o Evoluiu/Estourou no topo de cada carta, troca pro
+       nível novo no meio do giro, segura 450ms e só então
        desce de novo (900ms): pra vaga na mão do dono, que
        abre espaço, ou saindo por baixo, pro adversário */
     var voltaTotal = antigas.length
-      ? 2700 + 90 * (antigas.length - 1) : 0;
+      ? 3150 + 90 * (antigas.length - 1) : 0;
     var desceu = false;
     function descerSuperadas() {
       if (desceu) return;
@@ -3898,40 +3903,72 @@
         var dyMeio = window.innerHeight / 2 -
           (o.r.top + o.r.height / 2);
         o.meio = 'translate(' + dxMeio + 'px,' + dyMeio +
-          'px) rotate(' + o.giro + 'deg)';
+          'px) rotate(0deg)';
         o.dxMeio = dxMeio;
         o.dyMeio = dyMeio;
         if (o.cl.animate) {
           o.cl.animate([
-            { transform: o.pose, opacity: 1,
-              filter: 'brightness(1)', offset: 0 },
-            { transform: o.meio, opacity: 1,
-              filter: 'brightness(1)', offset: 0.5 },
-            { transform: o.meio + ' scale(1.06)', opacity: 1,
-              filter: 'brightness(1.4) ' +
-                'drop-shadow(0 0 18px rgba(255,224,102,.95))',
-              offset: 0.639 },
-            { transform: o.meio + ' scale(1)', opacity: 1,
-              filter: 'brightness(1.25) ' +
-                'drop-shadow(0 0 10px rgba(255,224,102,.65))',
-              offset: 0.806 },
-            { transform: o.meio + ' scale(1)', opacity: 1,
-              filter: 'brightness(1.25) ' +
-                'drop-shadow(0 0 10px rgba(255,224,102,.65))',
-              offset: 1 }
-          ], { duration: 1800, delay: i * 90,
+            { transform: o.pose, opacity: 1 },
+            { transform: o.meio, opacity: 1 }
+          ], { duration: 900, delay: i * 90,
             easing: 'cubic-bezier(.25,.8,.25,1)',
             fill: 'forwards' });
         } else {
           o.cl.style.transform = o.meio;
-          o.cl.style.filter = 'brightness(1.25)';
         }
-        /* no auge do impulso, a carta vira o nível novo —
-           a mesma carta, já evoluída, é que desce pra mão */
         var est = estouradasEntrada.filter(function (e) {
           return e.uid === o.uid;
         })[0];
-        if (est && est.para !== est.de) {
+        if (!est) return;
+        /* parou no meio: sobe pra frente das vencedoras,
+           ganha o rótulo dela e gira/vira como antes —
+           N2 vira a face, os outros giram 360 graus */
+        ui.entradaTimers.push(setTimeout(function () {
+          if (ui.entradaSeq !== seq) return;
+          o.cl.style.zIndex = 70 + i;
+          o.cl.style.transformOrigin = '50% 50%';
+          var rotulo = rotuloEstouro(est);
+          var selo = document.createElement('div');
+          selo.className = 'estouro-rotulo superada-rotulo' +
+            (rotulo === 'Estourou' ? ' estourou' : '');
+          selo.textContent = rotulo;
+          o.cl.appendChild(selo);
+          if (selo.animate) {
+            selo.animate([
+              { opacity: 0,
+                transform: 'translateX(-50%) rotate(-4deg) ' +
+                  'scale(.6)' },
+              { opacity: 1,
+                transform: 'translateX(-50%) rotate(-4deg) ' +
+                  'scale(1.12)', offset: 0.6 },
+              { opacity: 1,
+                transform: 'translateX(-50%) rotate(-4deg) ' +
+                  'scale(1)' }
+            ], { duration: 320, easing: 'ease-out',
+              fill: 'forwards' });
+          } else {
+            selo.style.opacity = '1';
+          }
+          if (o.cl.animate) {
+            var baseMeio = 'translate(' + dxMeio + 'px,' +
+              dyMeio + 'px)';
+            o.cl.animate(est.de === 2 ? [
+              { transform: baseMeio + ' rotateY(0deg) scale(1)' },
+              { transform: baseMeio +
+                  ' rotateY(90deg) scale(1.1)', offset: 0.5 },
+              { transform: baseMeio + ' rotateY(0deg) scale(1)' }
+            ] : [
+              { transform: baseMeio + ' rotate(0deg) scale(1)' },
+              { transform: baseMeio +
+                  ' rotate(180deg) scale(1.12)', offset: 0.45 },
+              { transform: baseMeio + ' rotate(360deg) scale(1)' }
+            ], { duration: 900, easing: 'ease-in-out',
+              fill: 'forwards' });
+          }
+        }, 900 + i * 90));
+        /* no meio do giro, a carta vira o nível novo — a
+           mesma carta, já evoluída, é que desce pra mão */
+        if (est.para !== est.de) {
           ui.entradaTimers.push(setTimeout(function () {
             if (ui.entradaSeq !== seq) return;
             var tmp = document.createElement('div');
@@ -3939,21 +3976,71 @@
               { uid: est.uid, deck: est.deck, idx: est.idx,
                 nivel: est.para }, { classe: 'carta-superada' });
             if (tmp.firstChild) {
+              var selo = o.cl.querySelector('.superada-rotulo');
               o.cl.innerHTML = tmp.firstChild.innerHTML;
+              if (selo) o.cl.appendChild(selo);
               o.cl.setAttribute('aria-label',
                 cartaRotulo({ uid: est.uid, deck: est.deck,
                   idx: est.idx, nivel: est.para }));
             }
-          }, 1150 + i * 90));
+          }, 1350 + i * 90));
         }
       });
+      /* frase do curinga só na tela do dono, como antes */
+      if (minhasVencidas) {
+        var frases = [];
+        if (estouradasEntrada.some(function (e) {
+            return e.de < 4 && e.para === 4;
+          })) {
+          frases.push('Virou curinga: voltou para dentro ' +
+            'da sua Panela.');
+        }
+        if (estouradasEntrada.some(function (e) {
+            return e.de === 4;
+          })) {
+          frases.push('Já era curinga: voltou para dentro ' +
+            'da sua Panela, pra usar de novo.');
+        }
+        if (frases.length && antigas.length) {
+          var sub = document.createElement('div');
+          sub.className = 'estouro-sub superada-sub';
+          sub.textContent = frases.join(' ');
+          sub.style.top = 'calc(50% + ' +
+            (antigas[0].alt / 2 + 14) + 'px)';
+          document.body.appendChild(sub);
+          ui.entradaTimers.push(setTimeout(function () {
+            if (ui.entradaSeq !== seq) return;
+            if (sub.animate) {
+              sub.animate([{ opacity: 0 }, { opacity: 1 }],
+                { duration: 350, fill: 'forwards' });
+            } else {
+              sub.style.opacity = '1';
+            }
+          }, 1400));
+        }
+      }
     }
     /* segunda descida: da evolução no meio pra vaga na mão
        do dono (mesma carta, encaixando no tamanho/ângulo do
        leque; a real só aparece no pouso, quando o clone sai
        sem desaparecer) ou saindo por baixo da tela */
     function voltarSuperadas() {
+      document.querySelectorAll('.superada-sub')
+        .forEach(function (e) {
+          if (e.animate) {
+            e.animate([{ opacity: 1 }, { opacity: 0 }],
+              { duration: 300, fill: 'forwards' });
+          } else {
+            e.style.opacity = '0';
+          }
+        });
       antigas.forEach(function (o, i) {
+        o.cl.style.transformOrigin = '50% 88%';
+        var seloVolta = o.cl.querySelector('.superada-rotulo');
+        if (seloVolta && seloVolta.animate) {
+          seloVolta.animate([{ opacity: 1 }, { opacity: 0 }],
+            { duration: 300, delay: i * 90, fill: 'forwards' });
+        }
         var real = minhasVencidas
           ? document.querySelector(
               '.mao-leque .carta.na-mao[data-uid="' + o.uid + '"]')
@@ -3984,19 +4071,13 @@
         }
         if (o.cl.animate) {
           o.cl.animate([
-            { transform: o.meio + ' scale(1)', opacity: 1,
-              filter: 'brightness(1.25) ' +
-                'drop-shadow(0 0 10px rgba(255,224,102,.65))' },
-            { transform: destino, opacity: 1,
-              filter: real ? 'brightness(1)' :
-                'brightness(1.25) ' +
-                'drop-shadow(0 0 10px rgba(255,224,102,.65))' }
+            { transform: o.meio + ' scale(1)', opacity: 1 },
+            { transform: destino, opacity: 1 }
           ], { duration: 900, delay: i * 90,
             easing: 'cubic-bezier(.25,.8,.25,1)',
             fill: 'forwards' });
         } else {
           o.cl.style.transform = destino;
-          o.cl.style.filter = real ? '' : 'brightness(1.25)';
         }
         if (real) {
           ui.entradaTimers.push(setTimeout(function () {
@@ -4043,7 +4124,7 @@
               { transform: 'translate(' + ddx + 'px,' + ddy +
                   'px) ' + pose },
               { transform: pose }
-            ], { duration: 700, delay: espera + 1600,
+            ], { duration: 700, delay: espera + 2050,
               easing: 'cubic-bezier(.25,.8,.25,1)',
               fill: 'backwards' });
           });
@@ -4112,14 +4193,13 @@
         if (ui.entradaSeq !== seq) return;
         descerSuperadas();
       }, espera));
-      /* evoluiu no meio: a mesma carta desce pra mão do
-         dono (ou sai por baixo) */
+      /* girou/evoluiu no meio: a mesma carta desce pra mão
+         do dono (ou sai por baixo) */
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq !== seq) return;
         voltarSuperadas();
-      }, espera + (antigas.length ? 1800 : 0)));
-      /* vencedoras sobem ao centro enquanto ela desce
-         (prévia: logo depois de começar a segunda descida) */
+      }, espera + (antigas.length ? 2250 : 0)));
+      /* vencedoras sobem ao centro enquanto ela desce */
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq !== seq) return;
         if (aoPousar) aoPousar();
@@ -4137,7 +4217,7 @@
             o.cl.style.transform = destino;
           }
         });
-      }, espera + (antigas.length ? 2050 : 0)));
+      }, espera + (antigas.length ? 2250 : 0)));
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq === seq) limparEntradaAdversario();
       }, espera + (antigas.length ? voltaTotal + 100 : 500)));
@@ -5763,7 +5843,9 @@
          'disputa cobre as superadas: elas <strong>descem por ' +
          'trás da vencedora até o meio da tela</strong>, ' +
          '<strong>no mesmo tamanho</strong>, uma atrás da ' +
-         'outra, e <strong>evoluem ali</strong>, clareando, ' +
+         'outra, <strong>param ali e giram</strong> (ou viram ' +
+         'a face), cada uma com <strong>Evoluiu</strong> ou ' +
+         '<strong>Estourou</strong> no topo dela, ' +
          '<strong>sem desaparecer</strong>. Depois de evoluir, ' +
          'a mesma carta <strong>desce e se junta à mão do ' +
          'dono</strong> — a mão abre espaço e ela encaixa na ' +

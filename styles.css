@@ -1157,6 +1157,11 @@ html[data-tema="claro"] .carta.selecionada {
 }
 .estouro-animacao.show { opacity: 1; }
 .estouro-sub { color: var(--texto); font-weight: 700; }
+/* v104: frase do curinga sob as cartas girando no meio */
+.superada-sub { position: fixed; left: 0; right: 0;
+  text-align: center; z-index: 75; pointer-events: none;
+  opacity: 0; padding: 0 18px; }
+.superada-rotulo { opacity: 0; }
 .estouro-cartas { display: flex; gap: .7rem; flex-wrap: wrap;
   justify-content: center; padding: 0 1rem; }
 .estouro-item { position: relative; flex: none; }
