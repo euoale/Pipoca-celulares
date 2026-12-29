@@ -603,10 +603,10 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
   .placar-slots { font-size: 29px; }
 }
 
-/* formação ativa no centro. v92: leque de 11 graus (giro no
-   HTML), cartas juntas — a seguinte cobre o número da
-   direita da anterior, só o da esquerda aparece, e o trio
-   inteiro cabe na tela. Sem z-index na seção: nome (42) e
+/* formação ativa no centro. v95 (fotos físicas): atrás
+   quase reta (giro no HTML), cartas juntas — a seguinte
+   cobre o número da direita da anterior, só o da esquerda
+   aparece, e o trio inteiro cabe na tela. Sem z-index na seção: nome (42) e
    popup de declarar (60) ficam acima das escolhidas (41),
    que sobrepõem as cartas da mesa (40). */
 .centro { position: relative; display: flex;
@@ -617,7 +617,10 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
   align-items: flex-end; }
 .centro-cartas .carta { width: min(23vw, calc(100px * var(--esc)), 12dvh);
   transform-origin: 50% 88%; }
-.centro-cartas .carta + .carta { margin-left: calc(-34px * var(--esc)); }
+.centro-cartas .carta + .carta { margin-left: calc(-46px * var(--esc)); }
+/* v95: com frente por cima, a de trás anda pra direita */
+.centro.com-frente .centro-cartas {
+  transform: translateX(calc(18px * var(--esc))); }
 /* v92: formação do adversário entrando pela esquerda — a
    real espera escondida atrás dos clones até pousar */
 .centro-cartas.entrando .carta { visibility: hidden; }
@@ -649,14 +652,25 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
   flex: none;
   display: flex; align-items: center; justify-content: center;
   gap: 14px; }
-/* v92: já tem carta na mesa — sem tracejado/flecha, as
-   escolhidas sobem e sobrepõem a formação da mesa (cobrem
-   um pouco mais da metade de baixo dela, sem cobrir o nome
-   nem os números de cima), ganhando espaço; a margem de
-   baixo compensa pra mão/Panela não mudarem de lugar */
+/* v95: já tem carta na mesa — sem tracejado/flecha, as
+   escolhidas sobrepõem a formação da mesa como nas fotos
+   (mesmo tamanho, pra baixo/esquerda, cruzando logo abaixo
+   dos números de cima, sem cobrir o nome); altura/margens
+   compensam pra mão/Panela não mudarem de lugar */
 .escolhidas-wrap.sobre-mesa {
-  margin-top: calc(-1 * min(calc(86px * var(--esc)), 11dvh));
-  margin-bottom: min(calc(86px * var(--esc)), 11dvh); }
+  height: min(calc(140px * var(--esc)), 16.8dvh);
+  margin-top: calc(-1 * min(calc(91px * var(--esc)), 10.9dvh));
+  margin-bottom: min(calc(69px * var(--esc)), 8.2dvh); }
+/* v95: frente no mesmo tamanho da mesa, deslocada pra baixo
+   e pra esquerda (o JOGAR ao lado já desloca; +11 centra a
+   pose das fotos), borda de cima cruzando as de trás logo
+   abaixo dos números de cima (35% da altura) */
+.escolhidas-wrap.sobre-mesa .escolhidas {
+  transform: translateX(calc(11px * var(--esc))); }
+.escolhidas-wrap.sobre-mesa .carta.escolhida {
+  width: min(23vw, calc(100px * var(--esc)), 12dvh); }
+.escolhidas-wrap.sobre-mesa .carta.escolhida + .carta.escolhida {
+  margin-left: calc(-46px * var(--esc)); }
 /* v88: sem círculo demarcando onde soltar pra jogar */
 .mao-leque-wrap.recebendo-grupo .contorno-destino {
   background: rgba(255, 210, 62, .10);
@@ -1172,6 +1186,10 @@ html[data-tema="claro"] .carta.selecionada {
   .insuperavel-selo { font-size: 13px; padding: 3px 12px; }
   .centro-vazio { padding: 18px 10px; }
   .escolhidas-wrap { height: 64px; }
+  .escolhidas-wrap.sobre-mesa { height: 134px;
+    margin-top: -87px; margin-bottom: 17px; }
+  .escolhidas-wrap.sobre-mesa .carta.escolhida {
+    width: min(23vw, 96px, 12.5dvh); }
   .escolhidas .carta.escolhida { width: min(16vw, 60px, 6.5dvh); }
   .escolhidas-vazio { width: min(16vw, 60px, 6.5dvh); }
   .acoes-dica { min-height: 18px; font-size: 14px;
@@ -1185,6 +1203,10 @@ html[data-tema="claro"] .carta.selecionada {
   .acoes-dica { margin-top: clamp(.7rem, 2.5dvh, 1.1rem); }
   .centro-cartas .carta { width: min(23vw, 96px, 11.5dvh); }
   .escolhidas-wrap { height: 56px; }
+  .escolhidas-wrap.sobre-mesa { height: 16dvh;
+    margin-top: -10.4dvh; margin-bottom: 22px; }
+  .escolhidas-wrap.sobre-mesa .carta.escolhida {
+    width: min(23vw, 96px, 11.5dvh); }
   .panela-zona { height: 96px; }
   .panela-carta { width: min(18.95vw, 53px); bottom: 18px; }
   .fora-leque .carta.fora-atras { width: min(18.95vw, 53px);

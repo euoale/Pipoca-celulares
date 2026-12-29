@@ -1396,7 +1396,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 94;
+  var VERSAO_ATUAL = 95;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3664,16 +3664,30 @@
     }
     /* formação anterior ainda desenhada (antes do redesenho):
        clones dela ficam atrás, na mesa, pra nova cobrir */
+    var poseAntigas = poseSobreposicao(
+      document.querySelectorAll('.centro-cartas .carta').length,
+      false);
     var antigas = Array.prototype.map.call(
       document.querySelectorAll('.centro-cartas .carta'),
       function (c, i, todas) {
         var o = cloneMesa(c, 'carta-superada', 54 + i);
-        o.giro = (i - (todas.length - 1) / 2) * 11;
-        o.cl.style.transform = 'rotate(' + o.giro + 'deg)';
+        o.giro = poseAntigas.angulos[i];
+        o.dy = o.alt * poseAntigas.dys[i] / 100;
+        /* v95: atrás deslocada pra direita, como nas fotos —
+           vencendo eu ela já estava assim (com-frente); vindo
+           do adversário, o clone anda pra direita ao cobrir */
+        o.dx = propria ? 0 : o.larg * 0.22;
+        o.pose = 'translate(' + o.dx + 'px,' + o.dy +
+          'px) rotate(' + o.giro + 'deg)';
+        o.cl.style.transform = o.pose;
         return o;
       });
     var dy = antigas.length ? antigas[0].alt * 0.35 : 0;
-    var dx = antigas.length ? -antigas[0].larg * 0.52 : 0;
+    /* frente deslocada pra esquerda: centro dela a -36/118 da
+       largura do centro da tela na prévia; vencendo eu, as
+       escolhidas já estavam lá (JOGAR ao lado desloca) */
+    var dx = antigas.length
+      ? -antigas[0].larg * (propria ? 0.40 : 0.36) : 0;
     /* tempo mínimo cobrindo antes de as superadas saírem:
        a própria já estava na frente (prévia: 650ms); a do
        adversário entra e pousa (v92: ~1,1s no total) */
@@ -3688,10 +3702,10 @@
         o.cl.style.filter = 'brightness(1.4)';
         var destino = 'translate(' +
           (window.innerWidth - o.r.left + 48) + 'px,' +
-          (-o.alt * 0.18) + 'px) rotate(' + o.giro + 'deg)';
+          (o.dy - o.alt * 0.18) + 'px) rotate(' + o.giro + 'deg)';
         if (o.cl.animate) {
           o.cl.animate([
-            { transform: 'rotate(' + o.giro + 'deg)', opacity: 1,
+            { transform: o.pose, opacity: 1,
               filter: 'brightness(1)' },
             { transform: destino, opacity: 0,
               filter: 'brightness(1.4)' }
@@ -3714,18 +3728,25 @@
         if (aoPousar) aoPousar();
         return;
       }
+      var poseNovasFrente = poseSobreposicao(reais.length, true);
+      var poseNovasMesa = poseSobreposicao(reais.length, false);
       var novas = Array.prototype.map.call(reais,
         function (c, i, todas) {
           var o = cloneMesa(c, 'carta-entrando', 58 + i);
-          o.giro = (i - (todas.length - 1) / 2) * 11;
-          /* pose de cobertura da prévia: inclinada pra
-             esquerda, leque de 11 graus (-11, 0, +11) */
-          o.giroCobre = antigas.length ? -11 + i * 11 : o.giro;
-          o.cobertura = 'translate(' + dx + 'px,' + dy +
+          o.giro = poseNovasMesa.angulos[i];
+          o.dyMesa = o.alt * poseNovasMesa.dys[i] / 100;
+          /* pose de cobertura das fotos: frente inclinada pra
+             esquerda (-11, 0, +11), topos subindo pra direita,
+             borda de cima cruzando as de trás a 35% da altura */
+          o.giroCobre = antigas.length
+            ? poseNovasFrente.angulos[i] : o.giro;
+          var dyCobre = dy + (antigas.length
+            ? o.alt * poseNovasFrente.dys[i] / 100 : o.dyMesa);
+          o.cobertura = 'translate(' + dx + 'px,' + dyCobre +
             'px) rotate(' + o.giroCobre + 'deg)';
           o.cl.style.transform = propria ? o.cobertura
-            : 'translate(' + (-(o.r.right + 48)) + 'px,' + dy +
-              'px) rotate(' + o.giroCobre + 'deg)';
+            : 'translate(' + (-(o.r.right + 48)) + 'px,' +
+              dyCobre + 'px) rotate(' + o.giroCobre + 'deg)';
           return o;
         });
       if (!propria) {
@@ -3756,7 +3777,8 @@
         if (ui.entradaSeq !== seq) return;
         if (aoPousar) aoPousar();
         novas.forEach(function (o) {
-          var destino = 'rotate(' + o.giro + 'deg)';
+          var destino = 'translateY(' + o.dyMesa +
+            'px) rotate(' + o.giro + 'deg)';
           if (o.cl.animate) {
             o.cl.animate([
               { transform: o.cobertura },
@@ -5366,8 +5388,10 @@
          'abertura, ao encostar na <strong>área tracejada</strong>, ' +
          'ela e a flecha <strong>acendem</strong>; já tendo carta ' +
          'na mesa, não há tracejado — as escolhidas ficam ' +
-         '<strong>sobrepostas à formação da mesa</strong>, em ' +
-         'leque. Toque no ' +
+         '<strong>sobrepostas à formação da mesa</strong>, no ' +
+         '<strong>mesmo tamanho</strong> dela, deslocadas pra ' +
+         'baixo e pra esquerda e inclinadas em leque — uma só ' +
+         'já nasce inclinada. Toque no ' +
          '<strong>JOGAR</strong> ao lado das escolhidas; ele só ' +
          'acende se a formação superar a da mesa.',
        'Toque numa selecionada pra desmarcar; toque numa ' +
@@ -6309,6 +6333,23 @@
       '<span class="vez-info">' + vez + '</span>' +
       passar + '</div>';
   }
+  /* v95 (prévia preview-sobreposicao-fotos-v2 aprovada, igual
+     às fotos físicas): atrás, em cima e deslocada pra direita,
+     a formação que já estava na mesa, quase reta; na frente e
+     por cima, deslocada pra baixo e pra esquerda, a recém-
+     colocada — uma só já inclinada a -11 graus, duas a -11/0,
+     três a -11/0/+11, topos subindo pra direita. dy é fração
+     da altura da carta (translateY em % / clone em px). */
+  function poseSobreposicao(n, frente) {
+    var angulos = frente
+      ? { 1: [-11], 2: [-11, 0], 3: [-11, 0, 11] }
+      : { 1: [0], 2: [-2, 1], 3: [-4, -1, 3] };
+    var dys = frente
+      ? { 1: [6], 2: [7.2, 0], 3: [8.4, 4.2, 0] }
+      : { 1: [0], 2: [3.6, 0], 3: [7.2, 3.6, 0] };
+    return { angulos: angulos[n] || angulos[3],
+      dys: dys[n] || dys[3] };
+  }
   function formacaoAtivaHtml(view) {
     if (!view.active) {
       var abre = replayTesteAtivo()
@@ -6325,20 +6366,27 @@
     var a = view.active;
     /* v41: sem rótulo "NOME jogou"/"Você jogou" sobre a
        formação ativa, nos dois lados (pedido dele) */
-    /* v92: leque de 11 graus, cartas juntas (a seguinte cobre
-       o número da direita da anterior); entrando pela esquerda,
-       a real fica escondida atrás dos clones até pousar */
-    return '<section class="centro">' +
+    /* v95: atrás quase reta, deslocada pra direita quando há
+       frente por cima (classe com-frente); cartas juntas, a
+       seguinte cobre o número da direita da anterior; entrando
+       pela esquerda, a real fica escondida atrás dos clones */
+    var comFrente = !replayTesteAtivo() && minhaVez(view) &&
+      selecionadasFrente().length > 0;
+    var poseMesa = poseSobreposicao(a.cards.length, false);
+    return '<section class="centro' +
+      (comFrente ? ' com-frente' : '') + '">' +
       '<span class="formacao-nome">' +
       esc(formacaoTexto(formacaoAtiva(view))) + '</span>' +
       '<div class="centro-cartas-wrap"><div class="centro-cartas' +
       (ui.entradaSeq === view.seq ? ' entrando' : '') + '">' +
       a.cards.map(function (c, j) {
-        var giro = (j - (a.cards.length - 1) / 2) * 11;
         return cartaHtml(c, { classe: 'na-mesa',
           declared: c.declared,
-          extraAttrs: ' style="transform:rotate(' + giro +
-            'deg);z-index:' + (10 + j) + '"' });
+          extraAttrs: ' style="transform:translateY(' +
+            poseMesa.dys[j] + '%) rotate(' +
+            poseMesa.angulos[j] + 'deg);z-index:' +
+            (10 + j) + '"'
+        });
       }).join('') + '</div>' + declararPopupHtml(view) + '</div>' +
       (a.insuperavel
         ? '<span class="insuperavel-selo" role="status">' +
@@ -6602,7 +6650,9 @@
     });
     var miolo = cartas.length
       ? cartas.map(function (s, j) {
-          var giro = (j - (cartas.length - 1) / 2) * 11; /* v92: leque de 11 graus */
+          /* v95: frente das fotos — uma só já a -11 graus */
+          var poseFrente = poseSobreposicao(cartas.length, true);
+          var giro = poseFrente.angulos[j];
           var precisaDeclarar = nivelCarta(dentro[s.uid]) >= 3 &&
             minhaVez(view) && !ativaInsuperavel(view);
           /* determinou o valor: selo já embaixo e carta pra
@@ -6622,7 +6672,8 @@
             extraHtml: comValor
               ? '<span class="selo-vale">vale ' + s.declared +
                 '</span>' : '',
-            extraAttrs: ' style="transform:rotate(' + giro +
+            extraAttrs: ' style="transform:translateY(' +
+              poseFrente.dys[j] + '%) rotate(' + giro +
               'deg);z-index:' +
               (comValor ? (ehAtual ? 40 : 30 + j) : 10 + j) + '"'
           });

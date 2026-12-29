@@ -485,3 +485,20 @@ privacidade do detalhe do passe).
   quem passou. Jogo real, rede e partida salva intactos;
   claro/escuro coerentes e movimento reduzido encurta os
   passos. NÃO publicada ainda (sem push).
+- **Sobreposição das fotos físicas** (versão 95, prévia
+  preview-sobreposicao-fotos-v2 aprovada): atrás, em cima e
+  deslocada pra direita, a formação que já estava na mesa,
+  quase reta (0°; −2/+1°; −4/−1/+3°), números de cima
+  aparecendo; na frente e por cima, deslocada pra baixo e
+  pra esquerda, a recém-colocada no **mesmo tamanho** das
+  cartas da mesa, borda de cima cruzando as de trás logo
+  abaixo dos números de cima (35% da altura), em leque de
+  11 graus — uma só já inclinada a −11°, duas a −11/0°,
+  três a −11/0/+11°, topos subindo pra direita, cada
+  seguinte por cima cobrindo o número da direita da
+  anterior. Vale pras escolhidas sobre a mesa e pra
+  animação de quem vence (entrada do adversário pela
+  esquerda, tempo mínimo, superadas saindo por trás no
+  mesmo tamanho e subida ao centro preservados). Retirar
+  só uma, declarar e JOGAR ao lado intactos. Como mexer
+  atualizado. Sem push.
