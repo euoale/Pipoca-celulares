@@ -1365,7 +1365,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 90;
+  var VERSAO_ATUAL = 91;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5126,7 +5126,9 @@
          'pra virarem a opção na frente — pode ser <strong>rápido ' +
          'e meio de lado</strong>, pegando a carta e já subindo. ' +
          'Elas <strong>saem da ' +
-         'mão</strong>, sem ficar outra igual embaixo. Toque no ' +
+         'mão</strong>, sem ficar outra igual embaixo. Ao ' +
+         'encostar na <strong>área tracejada</strong>, ela e a ' +
+         'flecha <strong>acendem</strong>. Toque no ' +
          '<strong>JOGAR</strong> ao lado das escolhidas; ele só ' +
          'acende se a formação superar a da mesa.',
        'Toque numa selecionada pra desmarcar; toque numa ' +
@@ -5589,7 +5591,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=90')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=91')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -7634,6 +7636,25 @@
     a.modo = 'conjunto';
     prepararArrastoConjunto(a);
   }
+  /* v91: área tracejada da frente acende (tom mais claro,
+     brilho sutil) enquanto a carta arrastada encosta nela;
+     afastou ou soltou, apaga. Só o brilho — sem frase. */
+  function atualizarBrilhoFrente(els) {
+    var area = document.querySelector('.escolhidas-vazio');
+    if (!area) return;
+    var r = area.getBoundingClientRect();
+    var encosta = (els || []).some(function (el) {
+      if (!el) return false;
+      var c = el.getBoundingClientRect();
+      return c.left < r.right && c.right > r.left &&
+        c.top < r.bottom && c.bottom > r.top;
+    });
+    area.classList.toggle('acesa', encosta);
+  }
+  function apagarBrilhoFrente() {
+    var area = document.querySelector('.escolhidas-vazio');
+    if (area) area.classList.remove('acesa');
+  }
   function iniciarArrastoLeque(ev, el) {
     if (!ui.view || !ui.view.you || ui.animando || ui.foraAberta ||
         ui.evidenciaUid || arrasto) return;
@@ -7784,9 +7805,14 @@
         item.el.style.transform = 'translate(' + a.mx + 'px,' +
           a.my + 'px) ' + item.base;
       });
+      atualizarBrilhoFrente((a.conjunto || []).map(
+        function (item) { return item.el; }));
       return;
     }
-    if (a.modo !== 'escolher' && a.modo !== 'reordenar') return;
+    if (a.modo !== 'escolher' && a.modo !== 'reordenar') {
+      apagarBrilhoFrente();
+      return;
+    }
     a.el.style.left = (ev.clientX - a.dx) + 'px';
     a.el.style.top = (ev.clientY - a.dy) + 'px';
     if (a.modo === 'escolher') {
@@ -7795,13 +7821,16 @@
       a.el.classList.toggle('vai-escolher',
         a.my < -55 && (ui.selecionadas.length < 3 ||
           estaSelecionada(a.uid)));
+      atualizarBrilhoFrente([a.el]);
       return;
     }
+    apagarBrilhoFrente();
     a.el.style.transform = 'rotate(-2deg) scale(1.03)';
     var alvo = alvoDoArrasto(ev.clientX - a.dx + a.w / 2);
     if (alvo !== a.alvo) { a.alvo = alvo; desenharDestino(); }
   }
   function encerrarArrastoLeque(soltou) {
+    apagarBrilhoFrente();
     var a = arrasto;
     arrasto = null;
     clearTimeout(a.segurarTimer);
@@ -7991,6 +8020,7 @@
     a.el.classList.toggle('vai-escolher', pode && a.dy < -45);
     a.el.classList.toggle('vai-desistir',
       a.dy > 45 && !reposicionando);
+    atualizarBrilhoFrente([a.el]);
     if (reposicionando) {
       var leque = lequeCartas(ui.view);
       a.ordemPrevia = ordemReposicionarGrupo(
@@ -8013,6 +8043,7 @@
     }
   }
   function encerrarArrastoEvidencia() {
+    apagarBrilhoFrente();
     var a = arrastoEv;
     arrastoEv = null;
     a.el.removeEventListener('pointermove', moverArrastoEvidencia);

@@ -693,6 +693,18 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
   border: 2px dashed rgba(255, 233, 189, .28); border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
   color: rgba(255, 233, 189, .45); font-size: 22px; font-weight: 800;
+  transition: border-color .15s ease, color .15s ease,
+    background-color .15s ease, box-shadow .15s ease;
+}
+/* v91: carta arrastada encostou na área tracejada — ela e a
+   flecha acendem num tom mais claro, brilho sutil; afastou,
+   apagam (prévia aprovada, sem frase nova) */
+.escolhidas-vazio.acesa {
+  border-color: rgba(255, 243, 214, .95);
+  color: #fff3d6;
+  background: rgba(255, 210, 62, .10);
+  box-shadow: 0 0 18px rgba(255, 210, 62, .35);
+  text-shadow: 0 0 10px rgba(255, 210, 62, .8);
 }
 
 /* carta escolhida que precisa declarar (N3/curinga): sem
@@ -1791,6 +1803,11 @@ html[data-tema="claro"] .desconectado { color: #a11c12; }
 html[data-tema="claro"] .centro-vazio { color: #7a5a2e; }
 html[data-tema="claro"] .escolhidas-vazio {
   border-color: rgba(180, 83, 9, .45); color: rgba(180, 83, 9, .6); }
+html[data-tema="claro"] .escolhidas-vazio.acesa {
+  border-color: rgba(234, 88, 12, .95); color: #ea580c;
+  background: rgba(255, 210, 62, .20);
+  box-shadow: 0 0 18px rgba(234, 88, 12, .35);
+  text-shadow: 0 0 10px rgba(255, 210, 62, .9); }
 html[data-tema="claro"] .acoes-dica { color: #5c2e04; }
 html[data-tema="claro"] .acoes-dica .fraco { color: #c2410c; }
 html[data-tema="claro"] .evidencia-dica { color: #5c2e04;

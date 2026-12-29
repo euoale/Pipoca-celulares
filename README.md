@@ -377,6 +377,11 @@ privacidade do detalhe do passe).
   leva pra frente/JOGAR — gesto sem destino continua sendo
   avaliado, reposicionando subir converte com limiar menor e
   a posição/velocidade do soltar contam (flick). Sem push.
+- **Área tracejada acende** (versão 91, prévia aprovada):
+  arrastando pra cima, ao encostar na área tracejada ela e a
+  flecha acendem num tom mais claro, com brilho sutil;
+  afastando ou soltando, apagam. Só o brilho, sem frase nova.
+  Sem push.
 
 ## Limites conhecidos (v21)
 
