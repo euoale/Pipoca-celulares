@@ -368,6 +368,10 @@ privacidade do detalhe do passe).
   desmarca. Reposicionar uma/lote e arrastar pra cima
   preservados; círculo demarcando onde soltar pra jogar
   removido. Sem push.
+- **Tocar e arrastar de lado** (versão 89): tocar numa carta
+  e já arrastar de lado, sem soltar nem segurar parada,
+  reposiciona na hora — só ela se não estava selecionada, o
+  grupo junto se estava. Sem push.
 
 ## Limites conhecidos (v21)
 

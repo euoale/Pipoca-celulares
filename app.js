@@ -1365,7 +1365,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 88;
+  var VERSAO_ATUAL = 89;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5156,10 +5156,10 @@
          '<strong>contorno tracejado</strong> mostra onde cada uma ' +
          'fica. Ao soltar, a seleção sai — as cartas descem sem ' +
          'brilho na nova posição, jogando ou esperando.',
-       '<strong>Segure</strong> uma carta não selecionada e ' +
-         'arraste <strong>de lado</strong> pra mudar só ela de ' +
-         'lugar: o <strong>contorno vazio</strong> mostra onde ' +
-         'ela fica se você soltar agora. Ergueu uma carta ou o ' +
+       '<strong>Toque numa carta e já arraste de lado</strong>, ' +
+         'sem soltar: ela reposiciona <strong>na hora</strong>, ' +
+         'sozinha se não estava selecionada, ou com o grupo se ' +
+         'estava. Ergueu uma carta ou o ' +
          'grupo e deslocou de lado, ao soltar desce na ' +
          '<strong>nova posição</strong> — não volta pra origem.']) +
     passo(
@@ -5587,7 +5587,7 @@
     1166660, 1166660, 1166660, 1166660, 1166660, 1166661,
     1166662, 1166662, 1166662, 1166658];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=88')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=89')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
@@ -7476,7 +7476,7 @@
     doAction({ type: 'play', cards: cartas });
     return true;
   }
-  /* arrastar no leque (v88, prévia aprovada): selecionar é só
+  /* arrastar no leque (v89): selecionar é só
      tocando numa carta de cada vez (até 3, também esperando) —
      deslizar sobre a mão não seleciona nada. A selecionada sobe
      com brilho nas bordas e continua na mão. Arrastar pra cima
@@ -7491,8 +7491,10 @@
      com o contorno tracejado de destino de cada uma visível na
      fileira; as outras abrem espaço e, ao soltar, a seleção é
      liberada — descem sem brilho na nova posição, jogando ou
-     esperando. Segurar uma NÃO selecionada e arrastar de lado
-     continua reordenando ela sozinha, com o contorno vazio. */
+     esperando. Tocar numa NÃO selecionada e já arrastar de
+     lado, sem soltar nem segurar parada, reposiciona ela
+     sozinha na hora (v89); segurar parada e arrastar de lado
+     continua reordenando com o contorno vazio. */
   var arrasto = null;
   function alvoDoArrasto(centroX) {
     var n = lequeCartas(ui.view).length;
@@ -7649,8 +7651,8 @@
         return s.uid === uid;
       }),
       grupo: null, ordemPrevia: null };
-    /* segurar arma o reordenar de sempre; mexer antes é
-       reposicionar, arrastar o conjunto ou nada (deslize) */
+    /* segurar arma o reordenar de sempre; mexer antes de lado
+       já reposiciona (v89), pra cima arrasta o conjunto */
     var a = arrasto;
     a.segurarTimer = setTimeout(function () {
       if (arrasto === a && !a.ativo) a.segurado = true;
@@ -7689,10 +7691,10 @@
     a.my = ev.clientY - a.y0;
     a.x = ev.clientX; a.y = ev.clientY;
     var praCima = a.my < -26 && -a.my > Math.abs(a.mx);
-    /* de lado numa selecionada reposiciona o grupo (passa de
-       14px e o lado manda); numa não selecionada, deslizar não
-       seleciona nada (v88) */
-    var deLadoGrupo = a.eraSelecionada && Math.abs(a.mx) > 14 &&
+    /* de lado reposiciona na hora, sem soltar (v89): numa
+       selecionada o grupo junto; numa não selecionada, só ela
+       — sem esperar segurar parada e sem selecionar as outras */
+    var deLado = Math.abs(a.mx) > 14 &&
       Math.abs(a.mx) >= Math.abs(a.my);
     /* v86: puxar pra baixo é pegar pra reposicionar */
     var puxarBaixo = a.my > 16 && a.my > Math.abs(a.mx) * 0.6;
@@ -7710,11 +7712,11 @@
       } else if (praCima &&
           minhaVez(ui.view) && !ativaInsuperavel(ui.view)) {
         ativarArrastoUnico(a, ev); /* uma só: escolhe como sempre */
-      } else if (deLadoGrupo) {
-        prepararArrastoGrupo(a);
+      } else if (deLado) {
+        prepararArrastoGrupo(a, a.eraSelecionada ? null : [a.uid]);
       } else {
-        /* v88: deslizar sobre a mão não seleciona nada — só
-           toque, uma de cada vez; gesto sem destino espera */
+        /* deslizar sobre a mão não seleciona nada — só toque,
+           uma de cada vez; gesto sem destino espera */
         a.modo = 'espera';
       }
     } else if (a.modo === 'espera') {
@@ -7723,8 +7725,8 @@
       } else if (praCima &&
           (ui.selecionadas.length || !minhaVez(ui.view))) {
         iniciarConjunto(a);
-      } else if (deLadoGrupo) {
-        prepararArrastoGrupo(a);
+      } else if (deLado) {
+        prepararArrastoGrupo(a, a.eraSelecionada ? null : [a.uid]);
       }
     } else if (a.modo === 'reposicionar' && a.my < -80 &&
         -a.my > Math.abs(a.mx)) {
