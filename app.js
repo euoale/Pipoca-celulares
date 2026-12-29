@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 109;
+  var VERSAO_ATUAL = 110;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5929,8 +5929,8 @@
          'dedo, o número vai sozinho, cada vez mais rápido; ' +
          'soltou, parou.',
        'Determinou o valor, o selo <strong>vale N</strong> já ' +
-         'aparece na carta (na lateral, se a vizinha tampar ' +
-         'embaixo) e ela vem pra frente. ' +
+         'aparece na carta (menor, no canto do rodapé, se a ' +
+         'vizinha tampar embaixo) e ela vem pra frente. ' +
          '<strong>Tocar em qualquer outra parte da tela ' +
          'confirma</strong> na hora e avança pra próxima; sem ' +
          'tocar, confirma logo que você para de mexer (sem ' +
@@ -6058,9 +6058,10 @@
       'adversário, com a sua mão acesa e dá pra continuar ' +
       'escolhendo as outras cartas em qualquer ordem. ' +
       'Determinou o valor, o selo vale N já aparece na ' +
-      'carta (na lateral, se a vizinha tampar embaixo) e ela ' +
-      'vem pra frente; tocar em qualquer ' +
-      'outra parte da tela confirma na hora (ou confirma ' +
+      'carta (menor, no canto do rodapé, se a vizinha ' +
+      'tampar embaixo) e ela vem pra frente; tocar em ' +
+      'qualquer outra parte da tela confirma na hora (ou ' +
+      'confirma ' +
       'logo que você para de mexer, sem espera) e avança ' +
       'pra próxima. Tocar numa já declarada reabre o campo, ' +
       'que não some enquanto o valor não mudar. O Jogar só ' +
@@ -6881,11 +6882,12 @@
   /* v79 (prévia aprovada): selecionada na mão é uma coisa;
      escolhida na frente, outra. Só a da frente forma a opção
      da jogada — e ela não continua representada na mão. */
-  /* v109 (prévia preview-selo-lateral aprovada): o "vale N"
-     sempre visível — carta tampada pela vizinha mostra o
-     selo na lateral que aparece (esquerda, ou direita quando
-     quem tampa é a atual da frente, pelo outro lado); a da
-     frente mantém o selo embaixo, como antes */
+  /* v109/v110 (prévia preview-selo-lateral aprovada): o
+     "vale N" sempre visível — carta tampada pela vizinha
+     mostra o selo menor, na horizontal, no canto do rodapé
+     que aparece (esquerda, ou direita quando quem tampa é a
+     atual da frente, pelo outro lado, inclusive com 2
+     cartas); a da frente mantém o selo embaixo, como antes */
   function classeSeloVale(j, total, indiceAtual) {
     if (j === indiceAtual) return 'selo-vale';
     if (indiceAtual >= 0 && indiceAtual < j) {

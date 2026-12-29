@@ -611,3 +611,7 @@ privacidade do detalhe do passe).
   vizinha mostra o selo na lateral que aparece — esquerda,
   ou direita quando quem tampa é a atual da frente. Vale
   pras escolhidas e pra formação da mesa. Sem push.
+- **Vale N no canto do rodapé** (versão 110): o selo
+  girado da v109 cortava na borda; agora as pontas mostram
+  o vale N menor, na horizontal, alinhado ao canto que
+  aparece — inclusive a da direita com 2 cartas. Sem push.
