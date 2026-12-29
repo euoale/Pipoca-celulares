@@ -624,7 +624,11 @@ html[data-tema="claro"] .placar-historico b { color: #3a1c05; }
 /* v92: formação do adversário entrando pela esquerda — a
    real espera escondida atrás dos clones até pousar */
 .centro-cartas.entrando .carta { visibility: hidden; }
-.carta-superada, .carta-entrando { position: fixed;
+/* v96: .carta.carta-* (especificidade maior) — .carta
+   { position: relative } vem depois no arquivo e, com a
+   mesma especificidade, jogava os clones pro fluxo da
+   página: cartas embaixo da tela e tela dividida */
+.carta.carta-superada, .carta.carta-entrando { position: fixed;
   pointer-events: none; margin: 0;
   transform-origin: 50% 88%;
   box-shadow: 0 12px 24px rgba(0, 0, 0, .55);
@@ -1120,12 +1124,12 @@ html[data-tema="claro"] .carta.selecionada {
   display: block; font-size: 13px; font-weight: 600;
   color: #c9b18c; margin-top: 3px;
 }
-.voando { position: fixed; z-index: 60; pointer-events: none;
+.carta.voando { position: fixed; z-index: 60; pointer-events: none;
   margin: 0; will-change: left, top, width, transform; }
 /* v59: formação vencedora voando pra trás/fora da Panela —
    clone fixo no body, abaixo da Panela (z-index 10) pra pousar
    atrás dela; redesenho da mesa não apaga nem reinicia */
-.carta-voadora-fora { position: fixed; z-index: 8;
+.carta.carta-voadora-fora { position: fixed; z-index: 8;
   pointer-events: none; margin: 0;
   box-shadow: 0 10px 24px rgba(0, 0, 0, .55);
   will-change: transform, opacity; }

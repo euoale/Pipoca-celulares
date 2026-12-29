@@ -1189,7 +1189,10 @@
     }
     if (ev.kind === 'play' && ev.actorId === jogadorId &&
         ev.superouId) {
-      return 2200; /* v93: vencidas saem por trás das suas */
+      /* v96: no replay não há frente desenhada, a sua
+         formação entra pela esquerda como na tela do
+         adversário — mesmo tempo do passo de terceiro */
+      return 2600;
     }
     return 1500;
   }
@@ -1396,7 +1399,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 95;
+  var VERSAO_ATUAL = 96;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3654,6 +3657,8 @@
       cl.classList.add(classe);
       cl.removeAttribute('data-uid');
       cl.setAttribute('aria-hidden', 'true');
+      cl.style.position = 'fixed';
+      cl.style.margin = '0';
       cl.style.left = (r.left + r.width / 2 - larg / 2) + 'px';
       cl.style.top = (r.top + r.height / 2 - alt / 2) + 'px';
       cl.style.width = larg + 'px';
@@ -3672,16 +3677,43 @@
       function (c, i, todas) {
         var o = cloneMesa(c, 'carta-superada', 54 + i);
         o.giro = poseAntigas.angulos[i];
-        o.dy = o.alt * poseAntigas.dys[i] / 100;
-        /* v95: atrás deslocada pra direita, como nas fotos —
-           vencendo eu ela já estava assim (com-frente); vindo
-           do adversário, o clone anda pra direita ao cobrir */
+        /* v96: o clone nasce centrado no retângulo já
+           desenhado (que já traz o dy/giro da mesa) — a pose
+           é só o deslocamento a partir daí, sem reaplicar o
+           dy (era salto pra baixo). Atrás deslocada pra
+           direita, como nas fotos: vencendo eu ela já estava
+           assim (com-frente); vindo do adversário, ela anda
+           pra direita deslizando, enquanto a nova entra */
         o.dx = propria ? 0 : o.larg * 0.22;
-        o.pose = 'translate(' + o.dx + 'px,' + o.dy +
-          'px) rotate(' + o.giro + 'deg)';
-        o.cl.style.transform = o.pose;
+        o.poseInicial = 'translate(0px,0px) rotate(' +
+          o.giro + 'deg)';
+        o.pose = 'translate(' + o.dx + 'px,0px) rotate(' +
+          o.giro + 'deg)';
+        o.cl.style.transform = o.poseInicial;
+        if (o.dx && o.cl.animate) {
+          o.cl.animate([
+            { transform: o.poseInicial },
+            { transform: o.pose }
+          ], { duration: 650,
+            easing: 'cubic-bezier(.2,.8,.25,1)',
+            fill: 'forwards' });
+        } else {
+          o.cl.style.transform = o.pose;
+        }
         return o;
       });
+    /* v96: vencendo eu, as escolhidas ainda estão desenhadas
+       na frente — guarda o centro de cada uma pra nova
+       deslizar de lá até a cobertura, sem nascer em outro
+       lugar. Sem frente desenhada (replay da sala teste),
+       ela entra pela esquerda como na tela do adversário */
+    var frenteRects = propria
+      ? Array.prototype.map.call(
+          document.querySelectorAll(
+            '.escolhidas .carta.escolhida'),
+          function (c) { return c.getBoundingClientRect(); })
+      : [];
+    var entraEsquerda = !propria || !frenteRects.length;
     var dy = antigas.length ? antigas[0].alt * 0.35 : 0;
     /* frente deslocada pra esquerda: centro dela a -36/118 da
        largura do centro da tela na prévia; vencendo eu, as
@@ -3691,7 +3723,7 @@
     /* tempo mínimo cobrindo antes de as superadas saírem:
        a própria já estava na frente (prévia: 650ms); a do
        adversário entra e pousa (v92: ~1,1s no total) */
-    var espera = propria ? 650 : 1100;
+    var espera = entraEsquerda ? 1100 : 650;
     var saidaTotal = antigas.length
       ? 750 + 90 * (antigas.length - 1) : 0;
     var saiu = false;
@@ -3702,7 +3734,7 @@
         o.cl.style.filter = 'brightness(1.4)';
         var destino = 'translate(' +
           (window.innerWidth - o.r.left + 48) + 'px,' +
-          (o.dy - o.alt * 0.18) + 'px) rotate(' + o.giro + 'deg)';
+          (-o.alt * 0.18) + 'px) rotate(' + o.giro + 'deg)';
         if (o.cl.animate) {
           o.cl.animate([
             { transform: o.pose, opacity: 1,
@@ -3734,38 +3766,57 @@
         function (c, i, todas) {
           var o = cloneMesa(c, 'carta-entrando', 58 + i);
           o.giro = poseNovasMesa.angulos[i];
-          o.dyMesa = o.alt * poseNovasMesa.dys[i] / 100;
           /* pose de cobertura das fotos: frente inclinada pra
              esquerda (-11, 0, +11), topos subindo pra direita,
-             borda de cima cruzando as de trás a 35% da altura */
+             borda de cima cruzando as de trás a 35% da altura.
+             v96: dy relativo ao centro já desenhado da carta
+             real (que já traz o dy da mesa), sem reaplicar */
           o.giroCobre = antigas.length
             ? poseNovasFrente.angulos[i] : o.giro;
-          var dyCobre = dy + (antigas.length
-            ? o.alt * poseNovasFrente.dys[i] / 100 : o.dyMesa);
+          var dyCobre = antigas.length
+            ? dy + o.alt * (poseNovasFrente.dys[i] -
+                poseNovasMesa.dys[i]) / 100
+            : 0;
           o.cobertura = 'translate(' + dx + 'px,' + dyCobre +
             'px) rotate(' + o.giroCobre + 'deg)';
-          o.cl.style.transform = propria ? o.cobertura
-            : 'translate(' + (-(o.r.right + 48)) + 'px,' +
-              dyCobre + 'px) rotate(' + o.giroCobre + 'deg)';
+          if (entraEsquerda) {
+            o.inicio = 'translate(' + (-(o.r.right + 48)) +
+              'px,' + dyCobre + 'px) rotate(' +
+              o.giroCobre + 'deg)';
+          } else if (frenteRects[i]) {
+            var fr = frenteRects[i];
+            o.inicio = 'translate(' +
+              (fr.left + fr.width / 2 -
+                (o.r.left + o.r.width / 2)) + 'px,' +
+              (fr.top + fr.height / 2 -
+                (o.r.top + o.r.height / 2)) + 'px) rotate(' +
+              o.giroCobre + 'deg)';
+          } else {
+            o.inicio = o.cobertura;
+          }
+          o.cl.style.transform = o.inicio;
           return o;
         });
-      if (!propria) {
-        requestAnimationFrame(function () {
-          if (ui.entradaSeq !== seq) return;
-          novas.forEach(function (o) {
-            if (o.cl.animate) {
-              o.cl.animate([
-                { transform: o.cl.style.transform },
-                { transform: o.cobertura }
-              ], { duration: 650,
-                easing: 'cubic-bezier(.2,.8,.25,1)',
-                fill: 'forwards' });
-            } else {
-              o.cl.style.transform = o.cobertura;
-            }
-          });
+      /* v96: desliza até a cobertura vindo de onde estava —
+         da frente (vencendo eu) ou de fora, pela esquerda,
+         no meio da tela entre a mesa e a mão; nada nasce
+         já em outro lugar */
+      requestAnimationFrame(function () {
+        if (ui.entradaSeq !== seq) return;
+        novas.forEach(function (o) {
+          if (o.inicio === o.cobertura) return;
+          if (o.cl.animate) {
+            o.cl.animate([
+              { transform: o.inicio },
+              { transform: o.cobertura }
+            ], { duration: entraEsquerda ? 650 : 450,
+              easing: 'cubic-bezier(.2,.8,.25,1)',
+              fill: 'forwards' });
+          } else {
+            o.cl.style.transform = o.cobertura;
+          }
         });
-      }
+      });
       /* tempo mínimo sobreposta: as superadas clareiam e
          saem por trás, pelo meio, no mesmo tamanho */
       ui.entradaTimers.push(setTimeout(function () {
@@ -3777,8 +3828,8 @@
         if (ui.entradaSeq !== seq) return;
         if (aoPousar) aoPousar();
         novas.forEach(function (o) {
-          var destino = 'translateY(' + o.dyMesa +
-            'px) rotate(' + o.giro + 'deg)';
+          var destino = 'translate(0px,0px) rotate(' +
+            o.giro + 'deg)';
           if (o.cl.animate) {
             o.cl.animate([
               { transform: o.cobertura },
@@ -3825,6 +3876,8 @@
       cl.classList.add('carta-voadora-fora');
       cl.removeAttribute('data-uid');
       cl.setAttribute('aria-hidden', 'true');
+      cl.style.position = 'fixed';
+      cl.style.margin = '0';
       cl.style.left = r.left + 'px';
       cl.style.top = r.top + 'px';
       cl.style.width = r.width + 'px';
@@ -5408,7 +5461,8 @@
          'saem por trás</strong>, pelo meio da mesa, ' +
          '<strong>no mesmo tamanho</strong>, uma atrás da ' +
          'outra — só depois evoluem e a formação vencedora ' +
-         'sobe pro centro.']) +
+         'sobe pro centro. Tudo deslizando no meio da tela, ' +
+         'entre a mesa e a sua mão.']) +
     passo(
       '<span class="tela-leque">' +
         telaCartaHtml(4, 'frente', 'c1 girada') +
@@ -7605,7 +7659,8 @@
       'vai-desistir', 'vai-voltar');
     clone.classList.add('voando');
     clone.removeAttribute('data-action');
-    clone.style.cssText = 'left:' + de.left + 'px;top:' + de.top +
+    clone.style.cssText = 'position:fixed;margin:0;left:' +
+      de.left + 'px;top:' + de.top +
       'px;width:' + de.width + 'px;height:' + de.height +
       'px;transform:none';
     document.body.appendChild(clone);

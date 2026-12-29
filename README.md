@@ -502,3 +502,14 @@ privacidade do detalhe do passe).
   mesmo tamanho e subida ao centro preservados). Retirar
   só uma, declarar e JOGAR ao lado intactos. Como mexer
   atualizado. Sem push.
+- **Animações no meio, fluidas** (versão 96, vídeo dele):
+  cartas apareciam embaixo da tela e a tela se dividia —
+  `.carta { position: relative }` vinha depois dos clones
+  fixos com a mesma especificidade e eles caíam no fluxo da
+  página. Clones agora fixos de verdade (especificidade
+  maior + inline), poses relativas ao centro já desenhado
+  sem reaplicar o dy (sem salto), atrás deslizando pra
+  direita, vencedora deslizando da frente (ou entrando pela
+  esquerda no replay) até a cobertura e subindo pra vaga
+  real — tudo no meio da tela, entre a mesa e a mão. Como
+  mexer atualizado. Sem push.
