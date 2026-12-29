@@ -539,3 +539,17 @@ privacidade do detalhe do passe).
   pose inicial, e o nome da formação espera o pouso em
   vez de anunciar a jogada antes da carta. Como mexer
   atualizado. Sem push.
+- **Vencida desce ao meio e evolui** (versão 100, prévia
+  preview-vencida-desce-meio-evolui aprovada; vídeo dele:
+  a carta vencida saía pela direita): em vez de sair pela
+  direita, a formação superada desce por trás da vencedora
+  até o meio da tela — uma atrás da outra, no mesmo
+  tamanho, formações de 2/3 abertas no passo da mesa — e
+  evolui ali, clareando com leve impulso/brilho, assenta e
+  some enquanto a vencedora sobe pro centro. Só depois da
+  evolução no meio o dono vê o Evoluiu/Estourou de sempre.
+  Vale vencendo você ou o adversário; replay da sala teste
+  reproduz (passos alongados). Entrada pela esquerda,
+  cobertura em leque de 11 graus, tempo mínimo sobreposta,
+  abertura, vitória da rodada, movimento reduzido e arrasto
+  em andamento intactos. Como mexer atualizado. Sem push.

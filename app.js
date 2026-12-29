@@ -1179,29 +1179,33 @@
     var ev = (item && item.evento) || {};
     var efeitos = efeitosReplayTeste(item, jogadorId);
     if (efeitos.vencedor) return null;
-    /* v92: a formação do adversário entra pela esquerda,
-       pousa sobre a anterior um tempo mínimo e só então as
-       superadas evoluem — o passo espera entrada+evolução */
-    if (efeitos.insuperavel) return efeitos.estouro ? 4200 : 3000;
+    /* v92/v100: a formação do adversário entra pela
+       esquerda, pousa sobre a anterior um tempo mínimo e
+       só então as superadas descem ao meio e evoluem — o
+       passo espera entrada+descida+evolução */
+    if (efeitos.insuperavel) {
+      return efeitos.estouro ? 4500 : (ev.superouId ? 3400 : 3000);
+    }
     if (movimentoReduzido) return 900;
-    /* v93: entrada + superadas saindo por trás + evolução */
-    if (efeitos.estouro) return 4200;
+    /* v100: entrada + vencidas descendo ao meio + evolução */
+    if (efeitos.estouro) return 4500;
     if (efeitos.vooFora) return 1750;
     if (ev.kind === 'play' && ev.vitoria) return 2200;
     if (ev.kind === 'sorteio' || ev.kind === 'novaRodada') {
       return 1600;
     }
     if (ev.kind === 'play' && ev.actorId !== jogadorId) {
-      /* v92/v93: entrada pela esquerda; superando, as vencidas
-         ainda saem por trás antes de a nova subir ao centro */
-      return ev.superouId ? 2600 : 1750;
+      /* v92/v100: entrada pela esquerda; superando, as
+         vencidas descem ao meio e evoluem antes de a nova
+         subir ao centro */
+      return ev.superouId ? 3400 : 1750;
     }
     if (ev.kind === 'play' && ev.actorId === jogadorId &&
         ev.superouId) {
       /* v96: no replay não há frente desenhada, a sua
          formação entra pela esquerda como na tela do
          adversário — mesmo tempo do passo de terceiro */
-      return 2600;
+      return 3400;
     }
     return 1500;
   }
@@ -1408,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 99;
+  var VERSAO_ATUAL = 100;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -3015,10 +3019,10 @@
     if (efeitos.vooFora) animarFormacaoPraFora();
     var viewPasso = viewFor(item.estado, replay.jogadorId,
       presenceMap());
-    /* v92/v93: captura a formação anterior ainda desenhada; a
-       nova entra pela esquerda sobre ela (ou já cobre, se quem
-       revê venceu) e as superadas saem por trás, como na
-       sala real */
+    /* v92/v100: captura a formação anterior ainda desenhada;
+       a nova entra pela esquerda sobre ela (ou já cobre, se
+       quem revê venceu) e as superadas descem ao meio e
+       evoluem ali, como na sala real */
     var evPasso = viewPasso.lastEvent;
     if (evPasso && evPasso.kind === 'play' && !evPasso.vitoria &&
         (evPasso.actorId !== replay.jogadorId ||
@@ -3565,12 +3569,13 @@
         nomeDoJogador(view, ev.starterId),
         corDoJogador(view, ev.starterId)) + ' abre.', 4000);
     } else if (ev.kind === 'play') {
-      /* v92/v93: formação do adversário entra pela esquerda e
-         pousa sobre a que estava na mesa por um tempo mínimo;
-         vencendo eu, as minhas já cobrem as superadas. Elas
-         clareiam e saem por trás, pelo meio, no mesmo tamanho;
-         só então evoluem/estouram na animação de sempre. Só na
-         ação ao vivo — reconectar/snapshot não repete. */
+      /* v92/v100: formação do adversário entra pela esquerda
+         e pousa sobre a que estava na mesa por um tempo
+         mínimo; vencendo eu, as minhas já cobrem as
+         superadas. Elas descem por trás da vencedora até o
+         meio da tela e evoluem ali, clareando; só então o
+         dono vê o Evoluiu/Estourou de sempre. Só na ação ao
+         vivo — reconectar/snapshot não repete. */
       var propria = ev.actorId === ui.myId;
       var entrou = cause.kind === 'action' && !ev.vitoria &&
         (!propria || ev.superouId) &&
@@ -3626,22 +3631,23 @@
       animarEstouro([ev.estourou]);
     }
   }
-  /* Entrada/saída da disputa (v92/v93, prévias
-     preview-sobrepor-mesa e preview-vencer-atras-sai-meio
-     aprovadas): a formação do adversário chega pela esquerda
-     e pousa sobreposta à que estava na mesa — cobrindo um
-     pouco mais da metade de baixo dela, sem cobrir o nome,
-     inclinada pra esquerda em leque de 11 graus; vencendo
-     quem está na tela, as dele já nascem nessa pose de
-     cobertura. Depois de um tempo mínimo, as superadas
-     clareiam (evoluem) e saem por trás das vencedoras, pelo
-     meio da mesa em direção à borda, como saindo do celular,
-     uma atrás da outra e NO MESMO TAMANHO das cartas da mesa
-     (clones com offsetWidth/offsetHeight reais, sem escala em
-     nenhum transform); só então o estouro do dono (aoPousar) e
-     as vencedoras sobem pra vaga do centro. Clones fixos no
-     body: redesenho não apaga nem reinicia; a formação real
-     fica escondida (classe 'entrando') até o pouso final, sem
+  /* Entrada/descida da disputa (v92/v93/v100, prévias
+     preview-sobrepor-mesa, preview-vencer-atras-sai-meio e
+     preview-vencida-desce-meio-evolui aprovadas): a formação
+     do adversário chega pela esquerda e pousa sobreposta à
+     que estava na mesa — cobrindo um pouco mais da metade
+     de baixo dela, sem cobrir o nome, inclinada pra esquerda
+     em leque de 11 graus; vencendo quem está na tela, as
+     dele já nascem nessa pose de cobertura. Depois de um
+     tempo mínimo, as superadas descem por trás das
+     vencedoras até o meio da tela (uma atrás da outra, no
+     mesmo tamanho das cartas da mesa — clones com
+     offsetWidth/offsetHeight reais) e evoluem ali,
+     clareando com um leve impulso/brilho, antes de sumir;
+     só então o estouro do dono (aoPousar) e as vencedoras
+     sobem pra vaga do centro. Clones fixos no body:
+     redesenho não apaga nem reinicia; a formação real fica
+     escondida (classe 'entrando') até o pouso final, sem
      duplicar. Movimento reduzido: sem animação, evolução
      imediata como antes. */
   function limparEntradaAdversario() {
@@ -3752,29 +3758,52 @@
        a própria já estava na frente (prévia: 650ms); a do
        adversário entra e pousa (v92: ~1,1s no total) */
     var espera = entraEsquerda ? 1100 : 650;
-    var saidaTotal = antigas.length
-      ? 750 + 90 * (antigas.length - 1) : 0;
-    var saiu = false;
-    function sairSuperadas() {
-      if (saiu) return;
-      saiu = true;
+    /* v100: descida ao meio (900ms, uma atrás da outra) e
+       evolução ali — clareia com leve impulso/brilho,
+       assenta e só então some, enquanto a vencedora sobe */
+    var descidaTotal = antigas.length
+      ? 900 + 90 * (antigas.length - 1) : 0;
+    var evolucaoTotal = antigas.length
+      ? 1900 + 90 * (antigas.length - 1) : 0;
+    var desceu = false;
+    function descerSuperadas() {
+      if (desceu) return;
+      desceu = true;
+      var meio = (antigas.length - 1) / 2;
       antigas.forEach(function (o, i) {
-        o.cl.style.filter = 'brightness(1.4)';
-        var destino = 'translate(' +
-          (window.innerWidth - o.r.left + 48) + 'px,' +
-          (-o.alt * 0.18) + 'px) rotate(' + o.giro + 'deg)';
+        /* centro da tela, formações de 2/3 abertas no passo
+           da mesa pra não se tamparem no meio */
+        var dxMeio = window.innerWidth / 2 +
+          (i - meio) * o.larg * 0.54 -
+          (o.r.left + o.r.width / 2);
+        var dyMeio = window.innerHeight / 2 -
+          (o.r.top + o.r.height / 2);
+        var destino = 'translate(' + dxMeio + 'px,' + dyMeio +
+          'px) rotate(' + o.giro + 'deg)';
         if (o.cl.animate) {
           o.cl.animate([
             { transform: o.pose, opacity: 1,
-              filter: 'brightness(1)' },
-            { transform: destino, opacity: 0,
-              filter: 'brightness(1.4)' }
-          ], { duration: 750, delay: i * 90,
+              filter: 'brightness(1)', offset: 0 },
+            { transform: destino, opacity: 1,
+              filter: 'brightness(1)', offset: 0.474 },
+            { transform: destino + ' scale(1.06)', opacity: 1,
+              filter: 'brightness(1.4) ' +
+                'drop-shadow(0 0 18px rgba(255,224,102,.95))',
+              offset: 0.605 },
+            { transform: destino + ' scale(1)', opacity: 1,
+              filter: 'brightness(1.25) ' +
+                'drop-shadow(0 0 10px rgba(255,224,102,.65))',
+              offset: 0.763 },
+            { transform: destino + ' scale(1)', opacity: 0,
+              filter: 'brightness(1.25) ' +
+                'drop-shadow(0 0 10px rgba(255,224,102,.65))',
+              offset: 1 }
+          ], { duration: 1900, delay: i * 90,
             easing: 'cubic-bezier(.25,.8,.25,1)',
             fill: 'forwards' });
         } else {
           o.cl.style.transform = destino;
-          o.cl.style.opacity = '0';
+          o.cl.style.filter = 'brightness(1.25)';
         }
       });
     }
@@ -3846,13 +3875,14 @@
           }
         });
       });
-      /* tempo mínimo sobreposta: as superadas clareiam e
-         saem por trás, pelo meio, no mesmo tamanho */
+      /* tempo mínimo sobreposta: as superadas descem por
+         trás da vencedora até o meio e evoluem ali */
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq !== seq) return;
-        sairSuperadas();
+        descerSuperadas();
       }, espera));
-      /* saíram: estouro do dono e vencedoras sobem ao centro */
+      /* evoluíram no meio: estouro do dono e vencedoras
+         sobem ao centro (prévia: 300ms depois do impulso) */
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq !== seq) return;
         if (aoPousar) aoPousar();
@@ -3870,10 +3900,10 @@
             o.cl.style.transform = destino;
           }
         });
-      }, espera + saidaTotal));
+      }, espera + (antigas.length ? descidaTotal + 300 : 0)));
       ui.entradaTimers.push(setTimeout(function () {
         if (ui.entradaSeq === seq) limparEntradaAdversario();
-      }, espera + saidaTotal + 500));
+      }, espera + (antigas.length ? evolucaoTotal + 100 : 500)));
     });
     return true;
   }
@@ -5493,11 +5523,12 @@
          '<strong>entra pela esquerda</strong>, surge ' +
          'deslizando e pousa sobre a ' +
          'que estava na mesa por um instante. Quem vence a ' +
-         'disputa cobre as superadas: elas <strong>clareiam e ' +
-         'saem por trás</strong>, pelo meio da mesa, ' +
+         'disputa cobre as superadas: elas <strong>descem por ' +
+         'trás da vencedora até o meio da tela</strong>, ' +
          '<strong>no mesmo tamanho</strong>, uma atrás da ' +
-         'outra — só depois evoluem e a formação vencedora ' +
-         'sobe pro centro. Tudo deslizando no meio da tela, ' +
+         'outra, e <strong>evoluem ali</strong>, clareando — ' +
+         'só depois a formação vencedora sobe pro centro. ' +
+         'Tudo deslizando no meio da tela, ' +
          'entre a mesa e a sua mão.']) +
     passo(
       '<span class="tela-leque">' +
