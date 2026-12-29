@@ -867,6 +867,13 @@ html[data-tema="claro"] .carta.selecionada {
 
 /* mão em leque contido: nenhuma ponta sai da tela */
 .mao-leque-wrap { position: relative; margin-top: 2px; }
+/* v97: arrastando uma/duas pra cima pra juntar às da frente,
+   a mão inteira sobe acima da mesa (40), da frente (41) e do
+   nome (62) — o z-index 80+ das cartas arrastadas ficava preso
+   no contexto da mão e elas passavam atrás de todas lá em
+   cima; ao soltar, a classe sai e elas se posicionam junto
+   das demais como sempre */
+.mao-leque-wrap.arrastando-frente { z-index: 63; }
 .mao-leque { position: absolute; inset: 0; }
 .mao-leque .carta.na-mao {
   position: absolute; left: 50%; bottom: 10px;

@@ -513,3 +513,9 @@ privacidade do detalhe do passe).
   esquerda no replay) até a cobertura e subindo pra vaga
   real — tudo no meio da tela, entre a mesa e a mão. Como
   mexer atualizado. Sem push.
+- **Arrastando na frente de todas** (versão 97, vídeo dele):
+  subindo uma carta — ou duas juntas — pra juntar às que já
+  estão na frente, enquanto segura elas ficam na frente de
+  todas lá em cima; ao soltar, se posicionam junto das
+  demais como sempre, antes do JOGAR. Como mexer atualizado.
+  Sem push.

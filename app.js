@@ -1399,7 +1399,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 96;
+  var VERSAO_ATUAL = 97;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5436,6 +5436,9 @@
        '<strong>Arraste as selecionadas juntas pra cima</strong> ' +
          'pra virarem a opção na frente — pode ser <strong>rápido ' +
          'e meio de lado</strong>, pegando a carta e já subindo. ' +
+         'Enquanto você segura subindo, as cartas ficam ' +
+         '<strong>na frente de todas</strong> lá em cima; ao ' +
+         'soltar, elas se posicionam junto das demais. ' +
          'Elas <strong>saem da ' +
          'mão</strong>, sem ficar outra igual embaixo. Na ' +
          'abertura, ao encostar na <strong>área tracejada</strong>, ' +
@@ -7890,6 +7893,7 @@
     var a = arrasto;
     if (!a || a.modo === modo) return;
     a.modo = modo;
+    elevarMaoArrasto(modo === 'escolher');
     var leque = lequeCartas(ui.view);
     var filhos = document.querySelectorAll('.mao-leque .carta.na-mao');
     if (modo === 'escolher') {
@@ -7922,6 +7926,14 @@
     var alvo = Math.round(g.meio +
       (x - (r.left + r.width / 2)) / g.passo);
     return Math.max(0, Math.min(n - 1, alvo));
+  }
+  /* v97: enquanto segura arrastando pra cima (uma ou duas pra
+     juntar às que já estão na frente), as cartas ficam na
+     frente de todas lá em cima; soltando, a mão volta ao
+     nível de sempre e elas se posicionam junto das demais */
+  function elevarMaoArrasto(elevada) {
+    var wrap = document.querySelector('.mao-leque-wrap');
+    if (wrap) wrap.classList.toggle('arrastando-frente', !!elevada);
   }
   function prepararArrastoConjunto(a, grupo) {
     var leque = lequeCartas(ui.view);
@@ -7992,6 +8004,7 @@
     }
     a.modo = 'conjunto';
     prepararArrastoConjunto(a);
+    elevarMaoArrasto(true);
   }
   /* v91: área tracejada da frente acende (tom mais claro,
      brilho sutil) enquanto a carta arrastada encosta nela;
@@ -8064,6 +8077,7 @@
     }
     a.modo = 'conjunto';
     prepararArrastoConjunto(a);
+    elevarMaoArrasto(true);
   }
   function moverArrastoLeque(ev) {
     if (!arrasto || ev.pointerId !== arrasto.id) return;
@@ -8188,6 +8202,7 @@
   }
   function encerrarArrastoLeque(soltou) {
     apagarBrilhoFrente();
+    elevarMaoArrasto(false);
     var a = arrasto;
     arrasto = null;
     clearTimeout(a.segurarTimer);
