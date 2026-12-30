@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 116;
+  var VERSAO_ATUAL = 117;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5779,20 +5779,18 @@
           return '<li>' + item + '</li>';
         }).join('') + '</ul></div></div>';
     }
+    /* v117: revisão aprovada — textos curtos pra quem nunca
+       viu ou quer relembrar, sem narrar animação nem repetir;
+       desenhos novos de declarar e da superada */
     return passo(
       '<span class="tela-codigo">KXP</span><span class="tela-qr"></span>',
       'Entrar na sala',
       ['Preencha <strong>Seu nome</strong> e escolha sua cor na bolinha.',
-       '<strong>Criar uma sala</strong> mostra o código e o QR Code ' +
-         'do convite; a pipoca da <strong>Escalada</strong> dentro ' +
-         'do botão liga/desliga a opção.',
-       '<strong>Entrar numa sala</strong> abre uma janelinha: ' +
-         'digite o código de 3 letras ou leia o QR Code.',
-       'Começa com número par de pessoas (2, 4, 6...).',
-       'Embaixo, <strong>Ver o vídeo</strong> abre o vídeo de ' +
-         'como jogar: as setas das laterais trocam de capítulo ' +
-         'e dois toques numa metade voltam ou avançam 10 ' +
-         'segundos.']) +
+       '<strong>Criar uma sala</strong> mostra o código e o QR Code; ' +
+         'a pipoca da <strong>Escalada</strong> liga/desliga a opção.',
+       '<strong>Entrar numa sala</strong>: digite o código de ' +
+         '3 letras ou leia o QR Code.',
+       'A partida começa com número par de pessoas.']) +
     passo(
       '<span class="tela-leque">' +
         telaCartaHtml(4, 'frente', 'c1 girada') +
@@ -5801,30 +5799,11 @@
         telaCartaHtml(14, 'frente', 'c4 girada') +
         telaCartaHtml(15, 'frente', 'c5 girada') + '</span>' +
         telaCartaHtml(0, 'panelaSem', ''),
-      'Sua mão em leque',
+      'Sua mão',
       ['As cartas de <strong>dentro</strong> da Panela ficam em ' +
-         'leque, inteiras — dá pra ver os dois lados.',
-       'A carta <strong>Panela</strong> fica embaixo, separando ' +
+         'leque embaixo; a <strong>Panela</strong> separa ' +
          'dentro e fora.',
        'Ninguém vê quantas cartas você tem.']) +
-    passo(
-      '<span class="tela-flutuando">' +
-        telaCartaHtml(15, 'frente', 'girada') + '</span>' +
-        '<span class="tela-toque" aria-hidden="true">' +
-        '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" ' +
-        'fill="none" stroke="currentColor" stroke-width="3"/>' +
-        '<circle cx="20" cy="20" r="5" fill="currentColor"/>' +
-        '</svg></span>',
-      'Tocar numa carta',
-      ['Toque numa carta do leque pra <strong>selecionar</strong>: ' +
-         'ela sobe um pouco e fica com <strong>brilho nas ' +
-         'bordas</strong>. Toque nela de novo pra desmarcar.',
-       'Selecione <strong>uma de cada vez</strong>, até ' +
-         '<strong>3 cartas</strong> — deslizar sobre a mão não ' +
-         'seleciona nada. Com cartas selecionadas, arrastar uma ' +
-         'delas <strong>de lado</strong> reposiciona o grupo ' +
-         'junto: as outras abrem espaço e o tracejado marca a ' +
-         'vaga.']) +
     passo(
       '<span class="tela-escolhidas">' +
         telaCartaHtml(14, 'frente', 'escolhida girada') +
@@ -5833,56 +5812,18 @@
         '<img class="tela-botao-img" src="' + BOTAO_JOGAR_IMG +
         '" alt="" draggable="false">',
       'Escolher a formação',
-      ['<strong>Toque numa carta de cada vez</strong> pra ' +
-         'selecionar, até <strong>3 cartas</strong> — a ' +
-         'selecionada sobe um pouco e fica com <strong>brilho ' +
-         'nas bordas</strong>, também esperando a vez. ' +
-         'Deslizar sobre a mão não seleciona nada.',
-       '<strong>Arraste as selecionadas juntas pra cima</strong> ' +
-         'pra virarem a opção na frente — pode ser <strong>rápido ' +
-         'e meio de lado</strong>, pegando a carta e já subindo. ' +
-         'Enquanto você segura subindo, as cartas ficam ' +
-         '<strong>na frente de todas</strong> lá em cima; ao ' +
-         'soltar, elas se posicionam junto das demais. ' +
-         'Elas <strong>saem da ' +
-         'mão</strong>, sem ficar outra igual embaixo. Na ' +
-         'abertura, a <strong>área tracejada</strong> aparece ' +
-         'só pra quem abre a disputa — esperando o adversário, ' +
-         'não há retângulo. Ao encostar nela, ' +
-         'ela e a flecha <strong>acendem</strong>; já tendo carta ' +
-         'na mesa, não há tracejado — as escolhidas ficam ' +
-         '<strong>sobrepostas à formação da mesa</strong>, no ' +
-         '<strong>mesmo tamanho</strong> dela, deslocadas pra ' +
-         'baixo e pra esquerda e inclinadas em leque — uma só ' +
-         'já nasce inclinada. Toque no ' +
-         '<strong>JOGAR</strong> ao lado das escolhidas; ele só ' +
-         'acende se a formação superar a da mesa.',
-       'Toque numa selecionada pra desmarcar; toque numa ' +
-         'escolhida pra ela voltar pra mão (a de declarar ' +
-         'reabre a declaração). Segurando <strong>uma</strong> ' +
-         'escolhida e arrastando pra baixo, volta <strong>só ' +
-         'ela</strong>, pra vaga que você escolher na mão — as ' +
-         'outras ficam na frente; a mão abre espaço e o ' +
-         'tracejado mostra onde ela desce.',
-       'Quando o adversário joga, a carta dele ' +
-         '<strong>não está na mesa antes</strong>: a formação ' +
-         '<strong>entra pela esquerda</strong>, surge ' +
-         'deslizando e pousa sobre a ' +
-         'que estava na mesa por um instante. Quem vence a ' +
-         'disputa cobre as superadas: elas <strong>descem por ' +
-         'trás da vencedora até o meio da tela</strong>, ' +
-         '<strong>no mesmo tamanho</strong>, uma atrás da ' +
-         'outra, <strong>param ali e giram</strong> (ou viram ' +
-         'a face), cada uma com <strong>Evoluiu</strong> ou ' +
-         '<strong>Estourou</strong> no topo dela, ' +
-         '<strong>sem desaparecer</strong>. Depois de evoluir, ' +
-         'a mesma carta <strong>desce e se junta à mão do ' +
-         'dono</strong> — a mão abre espaço e ela encaixa na ' +
-         'vaga, sem outra igual já estar lá; esperando, ela ' +
-         'vai embora pela direita. ' +
-         'Enquanto isso a formação vencedora sobe pro centro. ' +
-         'Tudo deslizando no meio da tela, ' +
-         'entre a mesa e a sua mão.']) +
+      ['Toque nas cartas, <strong>uma de cada vez</strong>, pra ' +
+         'selecionar até <strong>3</strong> — brilho nas bordas; ' +
+         'tocar de novo desmarca.',
+       '<strong>Arraste as selecionadas pra cima</strong>: elas ' +
+         'viram a opção na frente. Na abertura, mire na ' +
+         '<strong>área tracejada</strong>; com carta na mesa, ' +
+         'elas se sobrepõem à formação dela.',
+       'Toque no <strong>JOGAR</strong> ao lado — ele só acende ' +
+         'se a formação superar a da mesa.',
+       'Tocar numa carta da frente devolve ela pra mão; ' +
+         'segurar e arrastar pra baixo devolve <strong>só ' +
+         'ela</strong>, pra vaga que você escolher.']) +
     passo(
       '<span class="tela-leque">' +
         telaCartaHtml(4, 'frente', 'c1 girada') +
@@ -5896,53 +5837,44 @@
         'stroke-width="4" stroke-linecap="round" ' +
         'stroke-linejoin="round"/></svg></span>',
       'Reordenar a mão',
-      ['<strong>Puxe pra baixo</strong> pra pegar e reposicionar: ' +
-         'numa carta não selecionada pega <strong>só ela</strong>, ' +
-         'em qualquer ponto dela; numa selecionada pega o ' +
-         '<strong>grupo selecionado junto</strong>. ' +
-         'Arrastar uma selecionada de lado continua valendo.',
-       'Arrastando, as cartas acompanham o dedo pra baixo e ' +
-         'saem em parte da tela, sem tapar a mão; o ' +
-         '<strong>contorno tracejado</strong> mostra onde cada uma ' +
-         'fica. Ao soltar, a seleção sai — as cartas descem sem ' +
-         'brilho na nova posição, jogando ou esperando.',
-       '<strong>Toque numa carta e já arraste de lado</strong>, ' +
-         'sem soltar: ela reposiciona <strong>na hora</strong>, ' +
-         'sozinha se não estava selecionada, ou com o grupo se ' +
-         'estava. Ergueu uma carta ou o ' +
-         'grupo e deslocou de lado, ao soltar desce na ' +
-         '<strong>nova posição</strong> — não volta pra origem.']) +
+      ['<strong>Arraste uma carta de lado</strong> pra mudar a ' +
+         'posição dela; se estiver selecionada, o grupo vai junto.',
+       '<strong>Puxar pra baixo</strong> também pega a carta ou ' +
+         'o grupo. O <strong>contorno tracejado</strong> mostra ' +
+         'a vaga; ao soltar, a seleção sai.']) +
     passo(
-      '<span class="tela-escolhidas">' +
+      '<span class="tela-declarar-novo">' +
+        '<span class="tela-carta-wrap">' +
         telaCartaHtml(14, 'verso', '') +
-        telaCartaHtml(0, 'verso', 'girada') + '</span>' +
-        '<span class="tela-declarar">' +
-        '<span class="linha">1ª carta <span class="chip aceso">' +
-        '16</span><span class="chip">2</span></span>' +
-        '<span class="linha">2ª carta ? ' +
-        '<span class="setinha">‹</span>' +
-        '<span class="valor">11</span>' +
+        '<span class="tela-selo-vale canto">vale 15</span></span>' +
+        '<span class="tela-carta-wrap atual">' +
+        telaCartaHtml(0, 'verso', '') +
+        '<span class="tela-selo-vale">vale 11</span></span>' +
+        '<span class="tela-popup-declarar">Declarar · 2ª carta ' +
+        '<span class="setinha">‹</span> 11 ' +
         '<span class="setinha">›</span></span></span>',
       'Declarar o valor',
-      ['Uma carta por vez, num popup sobre a metade de baixo ' +
-         'das cartas do adversário; a carta da vez fica com ' +
-         '<strong>borda vermelha</strong> e a sua mão continua ' +
-         'acesa.',
-       'Nível 3: toque num dos <strong>dois valores ' +
-         'impressos</strong>; tocar de novo desclica.',
-       'Curinga: <strong>setinhas ‹ ›</strong> — segurando o ' +
-         'dedo, o número vai sozinho, cada vez mais rápido; ' +
-         'soltou, parou.',
-       'Determinou o valor, o selo <strong>vale N</strong> já ' +
-         'aparece na carta (menor, no canto do rodapé, se a ' +
-         'vizinha tampar embaixo) e ela vem pra frente. ' +
-         '<strong>Tocar em qualquer outra parte da tela ' +
-         'confirma</strong> na hora e avança pra próxima; sem ' +
-         'tocar, confirma logo que você para de mexer (sem ' +
-         'espera — só não corta os toques rápidos nas ' +
-         'setinhas). Tocar numa já declarada reabre o campo, ' +
-         'que fica aberto até você mudar o valor. No fim, o ' +
-         'JOGAR habilita se superar.']) +
+      ['Carta de dois valores ou curinga declara <strong>uma ' +
+         'por vez</strong>, no popup; a carta da vez fica com ' +
+         '<strong>borda vermelha</strong>.',
+       'Nível 3: toque num dos <strong>dois valores</strong>. ' +
+         'Curinga: <strong>setinhas ‹ ›</strong> — segurar acelera.',
+       'O selo <strong>vale N</strong> mostra o valor escolhido. ' +
+         'Toque em outra parte da tela pra confirmar e ir pra ' +
+         'próxima; sem tocar, confirma <strong>1 segundo</strong> ' +
+         'depois que você para de mexer.']) +
+    passo(
+      '<span class="tela-superada-novo">' +
+        '<span class="tela-carta-wrap">' +
+        telaCartaHtml(5, 'frente', '') +
+        '<span class="tela-rotulo-superada">Estourou</span>' +
+        '</span><span class="tela-seta-direita">→</span></span>',
+      'Quando uma formação é superada',
+      ['As cartas superadas param no meio, giram com ' +
+         '<strong>Evoluiu</strong> ou <strong>Estourou</strong> ' +
+         'e voltam pra mão do dono, já no nível novo.',
+       'Esperando, as do adversário <strong>saem pela ' +
+         'direita</strong>.']) +
     passo(
       '<span class="tela-topo">' +
         '<img class="tela-botao-img" src="' + BOTAO_PASSAR_VEZ_IMG +
@@ -5950,20 +5882,12 @@
         '<img class="tela-botao-img" src="' + BOTAO_JOGAR_IMG +
         '" alt="" draggable="false"></span>',
       'Jogar ou passar',
-      ['Na sua vez aparece “Sua vez” em vermelho piscando, toca um sonzinho e a borda da tela pisca duas vezes. ' +
-        'No fim da rodada, quem ganhou ouve uma fanfarra e quem perdeu ouve três notas descendo; ' +
-         'a Rodada fica num dentinho ' +
-         'abaixo do cabeçalho.',
-       '<strong>JOGAR</strong> fica ao lado das escolhidas; se ' +
-         'demorar, ele pisca pra lembrar (10, 20 e 30 segundos).',
-       '<strong>PASSAR A VEZ</strong> fica no topo, sempre ' +
-         'visível — apagado fora da sua vez.',
-       'Passar encerra a disputa e traz uma carta de fora pra ' +
-         'dentro.',
-       'Minimizou, bloqueou a tela, trocou de aba ou reabriu a ' +
-         'página? Volte pra ela: o jogo <strong>reconecta ' +
-         'sozinho</strong> e busca a partida atualizada, sem ' +
-         'recarregar na mão.']) +
+      ['Na sua vez, <strong>“Sua vez”</strong> pisca em vermelho ' +
+         'e a borda da tela pisca.',
+       '<strong>PASSAR A VEZ</strong> fica no topo; passar ' +
+         'encerra a disputa e traz uma carta de fora pra dentro.',
+       'Minimizou ou bloqueou a tela? Volte: o jogo ' +
+         '<strong>reconecta sozinho</strong>.']) +
     passo(
       '<span class="tela-fora">' +
         telaCartaHtml(7, 'frente', '') +
@@ -5973,35 +5897,14 @@
         telaSetaCimaHtml() +
         '<span class="tela-botao-jogo">VOLTAR ESTA CARTA DA ' +
         'PANELA</span>',
-      'Panela e cartas de fora',
-      ['Toque na <strong>Panela</strong>: as cartas de fora ' +
-         'abrem em leque, com o fundo escurecido.',
-       'Ao passar, <strong>arraste a carta de fora pra ' +
-         'cima</strong> (a setinha mostra) e toque em ' +
-         '<strong>VOLTAR ESTA CARTA DA PANELA</strong>.',
-       'Ela volta no mesmo nível, sem estourar; curinga nunca ' +
-         'volta.',
-       'Quando o adversário passa, suas cartas da formação ' +
-         'descem já se encaixando atrás da Panela: foram ' +
-         'pra fora.']) +
-    passo(
-      '<span class="tela-topo"><span class="tela-selo">Convite' +
-        '</span><span class="tela-selo">Placar</span>' +
-        '<span class="tela-estrelas">★☆</span></span>' +
-        telaCartaHtml(0, 'panelaCom', ''),
-      'Placar, convite e tela',
-      ['<strong>Placar</strong> mostra as estrelas de cada um — ' +
-         'quem fizer a 2ª vence a partida.',
-       '<strong>Convite</strong> reabre o código e o QR Code ' +
-         'da sala.',
-       '☀/☾ alterna claro e escuro. No celular, jogue com a ' +
-         '<strong>tela em pé</strong>; no iPad ou tablet, deitado ' +
-         'pode — e tudo cresce <strong>proporcional à tela</strong>, ' +
-         'cartas maiores no iPad.',
-       'A tela do jogo fica <strong>fixa no tamanho do ' +
-         'aparelho</strong>: arrastar pra cima ou pra baixo não ' +
-         'move a página. Só rolam por dentro o Como jogar, as ' +
-         'janelas e a lista de quem já entrou.']);
+      'Panela, placar e convite',
+      ['Toque na <strong>Panela</strong> pra ver as cartas de fora.',
+       'Ao passar, arraste a escolhida pra cima e toque em ' +
+         '<strong>VOLTAR ESTA CARTA DA PANELA</strong> — ela ' +
+         'volta no mesmo nível; curinga nunca volta.',
+       '<strong>Placar</strong> mostra as estrelas; ' +
+         '<strong>Convite</strong> reabre código e QR Code. ' +
+         '☀/☾ alterna claro e escuro.']);
   }
   function regrasHtml() {
     var escalada = ui.view ? ui.view.escalada : ui.escaladaCriar;

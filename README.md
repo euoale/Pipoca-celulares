@@ -634,3 +634,6 @@ privacidade do detalhe do passe).
 - **Painel do vencedor entre as cartas** (versão 116):
   na frente das cartas de baixo, atrás das de cima, como
   na foto dele. Sem push.
+- **Como mexer revisado** (versão 117): textos curtos,
+  sem repetir nem narrar animação; desenhos novos de
+  declarar e da superada. Sem push.

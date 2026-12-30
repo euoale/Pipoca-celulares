@@ -1674,6 +1674,37 @@ html[data-tema="claro"] .tela-seta { color: #c2410c; }
   background: linear-gradient(180deg, #ffe9a8, #ffc947);
   border: 2.5px solid #b06a1e; border-radius: 999px;
   padding: .34rem .8rem; box-shadow: 0 3px 0 rgba(143, 10, 18, .45); }
+/* v117: desenhos novos do Como mexer (declarar atual e
+   superada saindo pela direita) */
+.tela-declarar-novo, .tela-superada-novo {
+  display: inline-flex; align-items: center; gap: .45rem;
+  flex-wrap: wrap; justify-content: center; }
+.tela-carta-wrap { position: relative; display: inline-flex; }
+.tela-carta-wrap.atual .tela-carta {
+  outline: 3px solid #e11d1d; outline-offset: 1px; }
+.tela-selo-vale { position: absolute; left: 50%; bottom: 3px;
+  transform: translateX(-50%); white-space: nowrap;
+  font-size: .58rem; font-weight: 900; color: #3a1c05;
+  background: #ffd23e; border: 1.5px solid #c2410c;
+  padding: 0 .45rem; border-radius: 999px; }
+.tela-selo-vale.canto { left: 2px; transform: none;
+  font-size: .5rem; padding: 0 .35rem; }
+.tela-popup-declarar { display: inline-flex; align-items: center;
+  gap: .4rem; font-weight: 800; font-size: .78rem;
+  color: #fff7e6; background: rgba(58, 28, 5, .96);
+  border: 1.5px solid rgba(255, 210, 62, .45);
+  border-radius: 999px; padding: .32rem .7rem; }
+.tela-popup-declarar .setinha { width: 24px; height: 24px;
+  display: grid; place-items: center; border-radius: 50%;
+  font-weight: 900; color: #3a1c05; background: #ffd23e; }
+.tela-rotulo-superada { position: absolute; left: 50%; top: -9px;
+  transform: translateX(-50%); white-space: nowrap;
+  font-size: .62rem; font-weight: 900; color: #ffd23e;
+  background: #3a1c05; border-radius: 999px;
+  padding: .05rem .55rem; }
+.tela-seta-direita { color: #ffd964; font-size: 1.7rem;
+  font-weight: 900; }
+html[data-tema="claro"] .tela-seta-direita { color: #c2410c; }
 .tela-declarar { width: 100%; max-width: 196px; }
 .tela-declarar .linha { display: flex; align-items: center;
   gap: .45rem; padding: .4rem .6rem; margin-top: .4rem;
