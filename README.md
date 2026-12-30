@@ -640,3 +640,12 @@ privacidade do detalhe do passe).
 - **Regras revisadas** (versão 118): sem repetir o Como
   mexer, sem narrar animação, quem abre após passar.
   Sem push.
+
+## v121
+Continuidade visual das bordas (mesma análise do Nanatoridori
+v99): a meta theme-color e o fundo do html acompanham a cor
+composta visível no topo — cabeçalho do tema claro/escuro
+mais o escurecimento de modal, cartas de fora, estouro ou
+aviso de retrato — e restauram ao fechar. Status bar do app
+instalado iOS translúcida, conteúdo nas safe areas. Regras,
+animações e sincronização intactos. Assets ?v=121.

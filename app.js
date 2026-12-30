@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 120;
+  var VERSAO_ATUAL = 121;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -2191,6 +2191,49 @@
   }
 
   /* ---------- modal ---------- */
+  /* Continuidade visual das bordas (mesma análise do
+     Nanatoridori v99): a meta theme-color e o fundo do html
+     acompanham a cor composta visível no topo — cabeçalho/
+     fundo da tela mais o escurecimento de modal ou animação
+     aberto, na ordem das camadas — e restauram ao fechar.
+     No app instalado iOS, a status bar translúcida deixa o
+     fundo do jogo aparecer atrás do relógio; o conteúdo
+     segue protegido pelas safe areas. */
+  function corCompostaBorda() {
+    var base = (document.documentElement.dataset.tema === 'claro' ? [247, 198, 92] : [58, 28, 5]);
+    var camadas = ['.modal.aberto', '.fora-frente.aberta',
+      '.estouro-animacao.show', '.dupla-ampliada-fundo',
+      '.podio-veu', '.aviso-retrato:not(.oculta)'];
+    camadas.forEach(function (sel) {
+      var el = document.querySelector(sel); if (!el) return;
+      var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/
+        .exec(getComputedStyle(el).backgroundColor || '');
+      if (!m) return;
+      var a = m[4] == null ? 1 : parseFloat(m[4]);
+      if (!(a > 0)) return;
+      base = base.map(function (v, i) {
+        return Math.round((+m[i + 1]) * a + v * (1 - a)); }); });
+    return '#' + base.map(function (v) {
+      return v.toString(16).padStart(2, '0'); }).join(''); }
+  var temaBordaAgendado = false;
+  function sincronizarTemaBordas() {
+    if (temaBordaAgendado) return; temaBordaAgendado = true;
+    requestAnimationFrame(function () {
+      temaBordaAgendado = false;
+      var cor = corCompostaBorda();
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && meta.getAttribute('content') !== cor)
+        meta.setAttribute('content', cor);
+      document.documentElement.style.backgroundColor = cor; }); }
+  if (typeof MutationObserver === 'function')
+    new MutationObserver(sincronizarTemaBordas).observe(
+      document.body, { attributes: true,
+        attributeFilter: ['class'], subtree: true,
+        childList: true });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) sincronizarTemaBordas(); });
+  window.addEventListener('pageshow', sincronizarTemaBordas);
+  window.addEventListener('resize', sincronizarTemaBordas);
   function openModal(html, classeExtra) {
     $modal.innerHTML = '<div class="modal-caixa">' + html + '</div>';
     $modal.className = 'modal aberto' +
