@@ -1412,7 +1412,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo
    * estado + mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var VERSAO_ATUAL = 117;
+  var VERSAO_ATUAL = 118;
   var PROTO = 1;
   /* Botões desenhados aprovados na preview-passar-vez (v45;
      v47: JOGAR um pouco maior, 88px). */
@@ -5927,86 +5927,54 @@
       'role="tabpanel" aria-labelledby="aba-regras">' +
       '<p><strong>Objetivo:</strong> apresentar uma formação e ficar ' +
       'sem nenhuma Pipoca dentro da Panela. A 1ª vitória põe a ' +
-      'estrela ★ na sua Panela; a 2ª vence a partida. Na 2ª, a ' +
-      'panela de pressão estoura para todos, as duas estrelas ' +
-      'saem uma de cada vez e aparece quem venceu, com o nome ' +
-      'na cor que ele escolheu — toque na tela depois do nome ' +
-      'para fechar.</p>' +
+      'estrela ★ na sua Panela; a 2ª vence a partida.</p>' +
       '<p><strong>Jogadores:</strong> número par (2, 4, 6... até 20). ' +
-      'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1 ' +
-      '(amarelo escuro). Ao evoluir, a cor clareia: Nível 2 ' +
-      'amarelo claro, Nível 3 amarelo pálido e Nível 4 branco. ' +
-      'As de <em>dentro</em> da Panela jogam; as de <em>fora</em>, ' +
-      'não. Ninguém vê quantas cartas o outro tem.</p>' +
+      'Cada par joga com um deck; você recebe 8 Pipocas no Nível 1. ' +
+      'Ao evoluir, a cor clareia: Nível 2 amarelo claro, Nível 3 ' +
+      'amarelo pálido e Nível 4 branco — o curinga. As de ' +
+      '<em>dentro</em> da Panela jogam; as de <em>fora</em>, não. ' +
+      'Ninguém vê quantas cartas o outro tem.</p>' +
       '<p><strong>Formações</strong> (da mais fraca à mais forte): ' +
       'carta única &lt; sequência de duas &lt; sequência de três ' +
-      '&lt; par &lt; trinca. Na mesma formação, maior valor ganha ' +
-      '(sequência pelo maior número; não dá a volta: 16 é o maior).' +
-      '</p>' +
+      '&lt; par &lt; trinca. Na mesma formação, o maior valor ' +
+      'ganha; sequência compara o maior número e não dá a volta — ' +
+      '16 é o maior. Pra responder, a formação precisa superar a ' +
+      'da mesa.</p>' +
       (escalada
         ? '<p><strong>Escalada ligada:</strong> quem abre a ' +
-          'disputa começa sempre com <strong>uma carta só</strong>, ' +
-          'de qualquer valor — é uma escalada, não se entra direto ' +
-          'na potência máxima. A resposta precisa ser mais forte ' +
-          'e respeitar a ordem da quantidade: mesma quantidade ' +
-          'ou uma carta a mais — de uma carta não se pula direto ' +
-          'pra três. Exceção de potência: categoria mais forte ' +
-          'com menos cartas pode, como o par superando a ' +
-          'sequência de três. Única ' +
-          'exceção da abertura: se forem as suas últimas cartas ' +
-          'de dentro, pode apresentar a formação inteira pra ' +
-          'esvaziar a Panela e vencer a rodada.</p>'
+          'disputa começa com <strong>uma carta só</strong>. A ' +
+          'resposta precisa ser mais forte e respeitar a ' +
+          'quantidade: mesma quantidade ou uma a mais — de uma ' +
+          'carta não se pula direto pra três. Categoria mais ' +
+          'forte com menos cartas pode, como o par superando a ' +
+          'sequência de três. Única exceção: se forem suas ' +
+          'últimas cartas de dentro, pode apresentar a formação ' +
+          'inteira pra esvaziar a Panela e vencer a rodada.</p>'
         : '<p><strong>Sem Escalada:</strong> a abertura pode ter ' +
-          'qualquer tamanho e pode responder com qualquer formação ' +
-          'mais forte, de qualquer tamanho.</p>') +
-      '<p><strong>Declarar:</strong> carta de dois valores ' +
-      'impressos (Nível 3) declara um deles; curinga (Nível 4) ' +
-      'declara qualquer valor de 1 a 16, uma carta por vez ' +
-      'num popup sobre a metade de baixo das cartas do ' +
-      'adversário, com a sua mão acesa e dá pra continuar ' +
-      'escolhendo as outras cartas em qualquer ordem. ' +
-      'Determinou o valor, o selo vale N já aparece na ' +
-      'carta (menor, no canto do rodapé, se a vizinha ' +
-      'tampar embaixo) e ela vem pra frente; tocar em ' +
-      'qualquer outra parte da tela confirma na hora (ou ' +
-      'confirma ' +
-      'logo que você para de mexer, sem espera) e avança ' +
-      'pra próxima. Tocar numa já declarada reabre o campo, ' +
-      'que não some enquanto o valor não mudar. O Jogar só ' +
-      'habilita se a formação superar a da mesa.</p>' +
+          'qualquer tamanho, e a resposta qualquer formação ' +
+          'mais forte.</p>') +
+      '<p><strong>Declarar:</strong> Nível 3 declara um dos dois ' +
+      'valores impressos; curinga declara qualquer valor de ' +
+      '1 a 16.</p>' +
       '<p><strong>Trinca de 16 é insuperável:</strong> nem outra ' +
-      'trinca de 16 empata, porque a resposta precisa superar. O ' +
-      'jogo mostra a jogada, declara que o dono ganhou a disputa e ' +
-      'o próximo só passa — o botão PASSAR A VEZ pisca e já abre a ' +
-      'escolha da carta <em>de fora</em> que volta para dentro da ' +
-      'Panela (sem carta elegível fora, estoura uma de dentro). ' +
-      'É a única formação insuperável: par de 16, por exemplo, ' +
-      'ainda pode receber uma trinca.</p>' +
+      'trinca de 16 empata, porque a resposta precisa superar. ' +
+      'O próximo só pode passar.</p>' +
       '<p><strong>Formação superada:</strong> o dono recolhe as ' +
-      'cartas pra dentro da Panela e cada uma sobe de nível ' +
-      '(Nível 1 vira 2, 2 vira 3, 3 vira 4 e o 4 continua ' +
-      'curinga) ' +
-      '(gira ou vira a face): a animação escreve <em>Evoluiu</em> ' +
-      'no topo dela; quando ela vira curinga (Nível 4), ou já ' +
-      'era curinga e é superada, escreve <em>Estourou</em>. Nos ' +
-      'dois casos ela volta pra dentro da sua Panela como ' +
-      'curinga, pra usar de novo — curinga vencido não sai ' +
-      'de vez.</p>' +
-      '<p><strong>Passar</strong> encerra a disputa: quem passa traz ' +
-      'uma carta de fora para dentro, no mesmo nível, sem ' +
-      'estourar nem evoluir — ela só volta (curinga de fora ' +
-      'nunca volta; sem carta elegível fora, evolui/estoura ' +
-      'uma de dentro — se for curinga, continua dentro como ' +
-      'curinga). Pra escolher a que volta, arraste a carta de ' +
-      'fora pra cima, como pede a seta, e toque em VOLTAR ESTA ' +
-      'CARTA DA PANELA. O dono da formação põe aquelas cartas ' +
-      'fora, sem mudar de nível, e abre-se uma nova disputa.</p>' +
-      '<p><strong>Começo:</strong> na 1ª rodada, sorteio. Nas ' +
-      'seguintes, quem abre gira para o próximo da ordem. Nova ' +
+      'cartas pra dentro da Panela e cada uma sobe de nível: ' +
+      '1 vira 2, 2 vira 3, 3 vira 4 — e o 4 continua curinga. ' +
+      'Curinga vencido volta pra dentro da sua Panela como ' +
+      'curinga, pra usar de novo; nunca sai de vez.</p>' +
+      '<p><strong>Passar</strong> encerra a disputa: quem passa ' +
+      'traz uma carta de fora pra dentro, no mesmo nível, sem ' +
+      'evoluir. Curinga de fora nunca volta; sem carta ' +
+      'elegível fora, uma de dentro evolui. O dono da formação ' +
+      'põe aquelas cartas fora, sem mudar de nível. Quem abre ' +
+      'a nova disputa: com 2 pessoas, o dono da formação; com ' +
+      'mais, o próximo depois de quem passou.</p>' +
+      '<p><strong>Começo:</strong> na 1ª rodada, sorteio; nas ' +
+      'seguintes, quem abre gira pro próximo da ordem. Nova ' +
       'rodada redistribui as cartas no Nível 1, mantendo as ' +
-      'estrelas. No começo de cada rodada, suas 8 cartas se ' +
-      'desdobram na mão; a vez aparece quando terminam de ' +
-      'pousar.</p>' +
+      'estrelas.</p>' +
       '</div>' +
       '<div class="regras-painel" id="painel-mexer" ' +
       'role="tabpanel" aria-labelledby="aba-mexer">' +

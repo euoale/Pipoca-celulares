@@ -637,3 +637,6 @@ privacidade do detalhe do passe).
 - **Como mexer revisado** (versão 117): textos curtos,
   sem repetir nem narrar animação; desenhos novos de
   declarar e da superada. Sem push.
+- **Regras revisadas** (versão 118): sem repetir o Como
+  mexer, sem narrar animação, quem abre após passar.
+  Sem push.
